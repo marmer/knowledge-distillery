@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Pre-Push-Hook: warnt vor Branches, die von einem veralteten lokalen main abzweigen. Ein Pull Request enthielte dann
+# Hunderte fremde Commits. Der Hook zählt die Commits des gepushten Branches gegenüber dem Standardbranch des Remotes
+# und bricht ab, wenn es mehr als PUSH_BASIS_SCHWELLE (Standard 50) sind. Bewusst durchlassen: PUSH_BASIS_OK=1 git push ...
+# Push auf den Standardbranch selbst und das Löschen von Branches prüft er nicht. Danach folgt der Git-LFS-Pre-Push.
+# Aktiviert wird er von ./brain selbst (core.hooksPath); Rückbau: git config --unset core.hooksPath
+set -uo pipefail
+
+remote=${1:-origin}
+eingabe=$(cat)
+schwelle=${PUSH_BASIS_SCHWELLE:-50}
+null=0000000000000000000000000000000000000000
+
+basis=$(git symbolic-ref -q --short "refs/remotes/$remote/HEAD" 2>/dev/null || true)
+[ -n "$basis" ] || basis="$remote/main"
+standard=${basis#"$remote"/}
+
+if [ "${PUSH_BASIS_OK:-}" != "1" ] && git rev-parse -q --verify "refs/remotes/$basis" >/dev/null; then
+  while read -r lokal_ref lokal_sha ziel_ref _; do
+    [ -n "${lokal_sha:-}" ] && [ "$lokal_sha" != "$null" ] || continue
+    [ "$ziel_ref" != "refs/heads/$standard" ] || continue
+    anzahl=$(git rev-list --count "refs/remotes/$basis..$lokal_sha" 2>/dev/null) || continue
+    einheit=Commits
+    [ "$anzahl" -ne 1 ] || einheit=Commit
+    echo "Push-Prüfung: $lokal_ref hat $anzahl $einheit gegenüber $basis." >&2
+    if [ "$anzahl" -gt "$schwelle" ]; then
+      echo "Push abgebrochen: mehr als $schwelle Commits, ein Pull Request enthielte fremde Commits (Branch von veraltetem lokalem $standard abgezweigt?)." >&2
+      echo "Prüfen mit: git fetch $remote && git log --oneline $basis..$lokal_ref" >&2
+      echo "Richtig neu aufsetzen: git rebase --onto $basis <alter-Abzweigpunkt> $lokal_ref" >&2
+      echo "Bewusst trotzdem pushen: PUSH_BASIS_OK=1 git push ... (Schwelle ändern: PUSH_BASIS_SCHWELLE=<zahl>)." >&2
+      exit 1
+    fi
+  done <<<"$eingabe"
+fi
+
+if command -v git-lfs >/dev/null 2>&1; then
+  printf '%s\n' "$eingabe" | git lfs pre-push "$@"
+elif grep -qs 'filter=lfs' .gitattributes; then
+  echo "Dieses Repository nutzt Git LFS, 'git-lfs' fehlt aber im PATH (Hook .githooks/pre-push)." >&2
+  exit 2
+fi
