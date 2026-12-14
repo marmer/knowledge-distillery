@@ -3,9 +3,9 @@ name: brain-lint
 description: Gesundheitsprüfung des Wikis in content/ – Skriptprüfungen mit ./brain pruefen und ./brain hinweise plus inhaltliche Prüfung durch den Agenten (veraltete Aussagen, wichtige Begriffe ohne eigene Seite, fehlende Verweise, Lücken). Behebt Funde, setzt Marken oder nennt Vorschläge und hält das Ergebnis im Log fest. Verwenden, wenn die Kuratierenden einen Lint verlangen, nach größeren Paketen oder vor einer Abnahme.
 ---
 
-# Lint (v14)
+# Lint (v15)
 
-Version: `brain-lint/v14` (Änderungshistorie in `docs/skill-historie/brain-lint.md` der Engine, nicht Teil der Anleitung). Trage die Version als `x-brain-skill` in jede Seite ein, die der Lint neu schreibt.
+Version: `brain-lint/v15` (Änderungshistorie in `docs/skill-historie/brain-lint.md` der Engine, nicht Teil der Anleitung). Trage die Version als `x-brain-skill` in jede Seite ein, die der Lint neu schreibt.
 
 Der Lint hält das Wiki gesund. Alles Festlegbare prüft `./brain`; du übernimmst nur, was ein Urteil braucht. Lies vorher `./brain schema` (Seitenformat, Belege, Marken, Verweise) und `content/ziel.md` (was für das Ziel wichtig ist). Lies und schreibe `raw/` und `index.md` nie von Hand.
 
@@ -30,12 +30,12 @@ Der Lint hält das Wiki gesund. Alles Festlegbare prüft `./brain`; du übernimm
 
 ## Stichprobe
 
-Der Lint läuft in zwei Umfängen. **Voll** (Kuratierende verlangen ihn, nach größeren Paketen, vor einer Abnahme): alle Schritte über das ganze Wiki. **Stichprobe** (Aufruf durch die Retro, siehe Skill `brain-retro`): Schritt 1 und 4 (Skript) laufen über das ganze Wiki, weil sie billig sind; die inhaltliche Prüfung (Schritt 3) und die Hinweise (Schritt 2) betreffen nur **5 Seiten** je Lauf. Auswahl: zuerst die Seiten, die seit dem letzten Lint-Eintrag in `content/log.md` neu geschrieben wurden (`git log --name-only --since=<Datum>` auf `content/`), dann aufgefüllt mit den Inhaltsseiten, deren `generated.at` am ältesten ist (Fach- und Quellenseiten; keine Antwort-, Ziel-, Retro- und Prüfkorbseiten). Im Log steht die Zeile dann mit `Stichprobe, 5 Seiten` und den Namen der Seiten.
+Der Lint läuft in zwei Umfängen. **Voll** (Kuratierende verlangen ihn, nach größeren Paketen, vor einer Abnahme): alle Schritte über das ganze Wiki. **Stichprobe** (Aufruf durch die Retro, siehe Skill `brain-retro`): Schritt 1 und 4 (Skript) laufen über das ganze Wiki, weil sie keine Tokens kosten (dauern aber mehrere Minuten); die inhaltliche Prüfung (Schritt 3) und die Hinweise (Schritt 2) betreffen nur **5 Seiten** je Lauf. Auswahl: zuerst die Seiten, die seit dem letzten Lint-Eintrag in `content/log.md` neu geschrieben wurden (`git log --name-only --since=<Datum>` auf `content/`), dann aufgefüllt mit den Inhaltsseiten, deren `generated.at` am ältesten ist (Fach- und Quellenseiten; keine Antwort-, Ziel-, Retro- und Prüfkorbseiten). Im Log steht die Zeile dann mit `Stichprobe, 5 Seiten` und den Namen der Seiten.
 
 ## Ablauf
 
 1. **Skript:** `./brain pruefen` und `./brain hinweise`. Befunde von `pruefen` zuerst beheben.
-   - Der Lauf über das ganze Wiki dauert bei großen Wikis mehrere Minuten und gibt keine Zwischenausgabe; die Ausgabe `[]` kommt erst am Ende. Für einzelne Seiten reicht `./brain pruefen content/<seite>.md` und ist deutlich schneller.
+   - Der Lauf über das ganze Wiki dauert bei großen Wikis mehrere Minuten und gibt keine Zwischenausgabe; die Ausgabe `[]` kommt erst am Ende. `./brain pruefen content/<seite>.md` begrenzt nur die ausgegebenen Befunde auf diese Seiten; der Lauf selbst dauert gleich lang (Container-Start und Regeln über das ganze Wiki).
    - Den Lauf im Hintergrund starten (Bash mit `run_in_background`) und die Ausgabe in eine Datei schreiben, etwa `./brain pruefen > .brain/pruefen.json 2>&1`; die Datei danach lesen, statt mit `| head` zu puffern.
 2. **Hinweise** nach der Tabelle oben bearbeiten:
    - `verwaist`: Seiten suchen, die das Thema nennen (Titel, Begriff), und dort verlinken; meist die Quellenseite (`## Verwendet in`) oder eine verwandte Fachseite. Gibt es keine passende Stelle, als Vorschlag nennen.
@@ -54,7 +54,7 @@ Der Lint läuft in zwei Umfängen. **Voll** (Kuratierende verlangen ihn, nach gr
    - **arc42-Deckung** (nur wenn `content/arc42/` existiert; ganzes Wiki, auch in der Stichprobe): `./brain kennzahlen` liefert unter `arc42.kapitel` je Kapitel Stand (`belegt`, `dünn`, `leer`, `nicht beurteilt`), Seitenzahl, Lücken und `veraltet`, unter `arc42.gesamt` die Summen. Das ist ein **Hinweis, kein Befund**: Meldung je Kapitel mit Stand und Lücken, zusammen mit `deckung-veraltet` aus `./brain hinweise`. Für jedes Kapitel mit Lücken (`dünn`, `leer` trotz Seiten) und jedes `nicht beurteilt` oder `veraltet` nennst du als **Vorschlag**: das Kapitel mit dem Skill `brain-arc42` beurteilen bzw. neu beurteilen, und **Quellen, die eine Lücke füllen könnten**: Quellenseiten, die den Lückentext (Begriffe, Gegenstand) behandeln und noch nicht im Kapitel verwendet werden (Index, `./brain suche <begriffe>`, `## Verwendet in`), sowie noch nicht ingestierte Quellen laut Register, wenn ihr Name oder ihre Beschreibung passt. Je Lücke höchstens drei Quellen mit einem Satz Begründung. Kapitelseiten und Urteil änderst du nicht (Skill `brain-arc42`); ohne Bezug keine Quelle erfinden.
    - **Lücken:** Was das Ziel braucht (Abschnitt „Bereiche“ und „Offene Fragen“ der Ziel-Seite), aber im Wiki fehlt → vorschlagen, möglichst mit der Art Quelle, die es schließen würde.
 4. `./brain aufbereiten`, dann `./brain pruefen` bis `[]` und `./brain hinweise` erneut; was übrig bleibt, ist ein Vorschlag.
-5. **Log:** mit `./brain protokoll "<Zeile>"` einen eigenen Eintrag anlegen (nie `content/log.md` von Hand ändern, dann `./brain aufbereiten`), die Zeile lautet `Lint (Skill brain-lint/v14): …` (bei einer Stichprobe `Lint (Skill brain-lint/v14, Stichprobe, 5 Seiten: …): …`) mit den Zahlen vorher (Befunde, Hinweise je Art), behoben (mit Verweis auf die geänderten Seiten), markiert (Marken je Art) und den Vorschlägen (bei einer Neuausrichtung die Quellen zum Nachlesen je Stufe und das unwichtig Gewordene).
+5. **Log:** mit `./brain protokoll "<Zeile>"` einen eigenen Eintrag anlegen (nie `content/log.md` von Hand ändern, dann `./brain aufbereiten`), die Zeile lautet `Lint (Skill brain-lint/v15): …` (bei einer Stichprobe `Lint (Skill brain-lint/v15, Stichprobe, 5 Seiten: …): …`) mit den Zahlen vorher (Befunde, Hinweise je Art), behoben (mit Verweis auf die geänderten Seiten), markiert (Marken je Art) und den Vorschlägen (bei einer Neuausrichtung die Quellen zum Nachlesen je Stufe und das unwichtig Gewordene).
 6. Committen wie ingestierte Inhalte (`AGENTS.md`): `git add content` und alles, was der Lauf unter `raw/` verändert hat (`raw/quellenregister.json` und die entfernte lose Kopie bei `zugeordnet`, `raw/markenregister.json` bei neuen Kennungen); Nachricht `Lint: <JJJJ-MM-TT>`.
 
 ## Ergebnis melden
