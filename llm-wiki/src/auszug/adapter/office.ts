@@ -22,6 +22,8 @@ export async function oeffnePaket(inhalt: Buffer, art: string): Promise<LiesTeil
     if (!datei) return null;
     try {
       const dokument = new DOMParser().parseFromString(await datei.async("string"), "text/xml");
+      // Doppel-Cast: xmldoms `Element` ist nicht zum DOM-`Element` von lib.dom zuweisbar (der Rest der Adapter
+      // nutzt dessen Typ); ein leeres Dokument hat kein Wurzelelement, daher `| null` (siehe `LiesTeil`).
       return dokument.documentElement as unknown as Element | null;
     } catch (fehler) {
       throw new Abbruch(`${art}-Datei nicht lesbar (${pfad}: ${(fehler as Error).message}).`, 3);

@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Unterbau des LLM-Wikis: Werkzeug-CLI ./brain (läuft im Container)",
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "dependencies": {
     "@xmldom/xmldom": "0.9.12",
@@ -26,7 +26,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
-    "@types/node": "24.19.4",
+    "@types/node": "26.6.12",
     "typescript": "7.0.2"
   }
 }

@@ -4,7 +4,7 @@
 # Den Merge selbst uebernimmt GitHub (Auto-Merge, sobald der Required Check ci-ok gruen ist); das Skript wartet nur.
 # Aufruf: tests/pr-abschliessen.sh <pr> <ticket>
 # Umgebung: PR_ABSCHLIESSEN_PAUSE (Sekunden zwischen Abfragen, Standard 15), PR_ABSCHLIESSEN_VERSUCHE (Standard 120, also etwa 30 Minuten)
-set -u
+set -euo pipefail
 [ $# -eq 2 ] || { echo "Aufruf: $0 <pr> <ticket>" >&2; exit 2; }
 pr=$1
 ticket=$2
@@ -14,14 +14,23 @@ versuche=${PR_ABSCHLIESSEN_VERSUCHE:-120}
 zustand=""
 auto_merge_gesetzt=0
 for ((versuch = 1; versuch <= versuche; versuch++)); do
-  zustand=$(gh pr view "$pr" --json state --jq .state)
+  zustand=$(gh pr view "$pr" --json state --jq .state) || {
+    echo "Zustand von PR $pr nicht abfragbar; Ticket $ticket bleibt offen." >&2
+    exit 1
+  }
   [ "$zustand" = "OPEN" ] || break
   if [ "$auto_merge_gesetzt" = 0 ]; then
-    # Schlaegt fehl, wenn Auto-Merge schon aktiv ist; entscheidend bleibt der Zustand des PR.
-    gh pr merge "$pr" --auto --squash || true
+    if ! gh pr merge "$pr" --auto --squash; then
+      # Nur "Auto-Merge ist schon aktiv" ist harmlos (gh meldet dann einen Fehler); alles andere ist ein Abbruch.
+      aktiv=$(gh pr view "$pr" --json autoMergeRequest --jq '.autoMergeRequest != null' 2>/dev/null || echo false)
+      if [ "$aktiv" != "true" ]; then
+        echo "Auto-Merge fuer PR $pr liess sich nicht anschalten; Ticket $ticket bleibt offen." >&2
+        exit 1
+      fi
+    fi
     auto_merge_gesetzt=1
   fi
-  [ "$versuch" -lt "$versuche" ] && sleep "$pause"
+  if [ "$versuch" -lt "$versuche" ]; then sleep "$pause"; fi
 done
 
 if [ "$zustand" != "MERGED" ]; then
@@ -29,9 +38,14 @@ if [ "$zustand" != "MERGED" ]; then
   exit 1
 fi
 
-gh issue close "$ticket"
+# Schlaegt das Schliessen fehl, wird trotzdem main gezogen; der Fehler bleibt aber im Exit-Status und in der Meldung.
+ticket_fehler=0
+if ! gh issue close "$ticket"; then
+  echo "PR $pr ist merged, aber Ticket $ticket wurde nicht geschlossen (gh issue close fehlgeschlagen); von Hand schliessen." >&2
+  ticket_fehler=1
+fi
 
-git fetch -q origin main || exit 1
+git fetch -q origin main
 # Wo ist main ausgecheckt? (Hauptklon oder anderer Worktree; sonst nirgends)
 main_pfad=$(git worktree list --porcelain | awk '/^worktree /{p=substr($0,10)} $0=="branch refs/heads/main"{print p; exit}')
 if [ -z "$main_pfad" ]; then
@@ -42,3 +56,4 @@ elif ! git -C "$main_pfad" merge -q --ff-only origin/main; then
   echo "Ticket $ticket ist geschlossen, aber main in $main_pfad wurde nicht gezogen (ff nicht moeglich, z. B. lokale Aenderungen). Dort klaeren: git -C $pfad_q merge --ff-only origin/main" >&2
   exit 1
 fi
+exit "$ticket_fehler"

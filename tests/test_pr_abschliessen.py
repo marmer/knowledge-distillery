@@ -17,12 +17,19 @@ GH_FAKE = """#!/bin/bash
 echo "$*" >> "$FAKE_LOG"
 case "$1 $2" in
   "pr merge")
-    [ -n "$FAKE_MERGE_FEHLER" ] && { echo "auto-merge schon aktiv" >&2; exit 1; }
+    [ -n "$FAKE_MERGE_FEHLER" ] && { echo "merge fehlgeschlagen" >&2; exit 1; }
     exit 0 ;;
   "pr view")
+    case "$*" in
+      *autoMergeRequest*) echo "${FAKE_AUTO:-false}"; exit 0 ;;
+    esac
+    [ -n "$FAKE_VIEW_FEHLER" ] && { echo "view fehlgeschlagen" >&2; exit 1; }
     # FAKE_OFFEN Abfragen lang OPEN, danach FAKE_ENDE (MERGED oder CLOSED)
-    n=$(grep -c '^pr view' "$FAKE_LOG")
+    n=$(grep -c '^pr view.*--json state' "$FAKE_LOG")
     if [ "$n" -le "$FAKE_OFFEN" ]; then echo OPEN; else echo "$FAKE_ENDE"; fi ;;
+  "issue close")
+    [ -n "$FAKE_CLOSE_FEHLER" ] && { echo "close fehlgeschlagen" >&2; exit 1; }
+    exit 0 ;;
   *) exit 0 ;;
 esac
 """
@@ -49,12 +56,18 @@ def _lauf(
     blockiert: bool = False,
     ohne_main: bool = False,
     merge_fehler: bool = False,
+    auto_aktiv: bool = False,
+    close_fehler: bool = False,
+    view_fehler: bool = False,
 ):
     """Baut Bare-Origin und Klon auf und ruft das Skript auf.
 
     worktree: Aufruf aus einem Worktree, main bleibt im Hauptklon ausgecheckt.
     ohne_main: Der Hauptklon steht auf einem anderen Branch, main ist nirgends ausgecheckt.
     merge_fehler: Der gh-Fake lehnt `pr merge` ab (Exit 1).
+    auto_aktiv: Der gh-Fake meldet nach einem abgelehnten `pr merge`, dass Auto-Merge schon aktiv ist.
+    close_fehler: Der gh-Fake lehnt `issue close` ab.
+    view_fehler: Der gh-Fake lehnt die Zustandsabfrage `pr view` ab.
     blockiert: fremde (unversionierte) Datei im Hauptklon verhindert den ff.
     """
     bin_ = tmp / "bin"
@@ -83,6 +96,9 @@ def _lauf(
         "FAKE_OFFEN": str(offen),
         "FAKE_ENDE": ende,
         "FAKE_MERGE_FEHLER": "1" if merge_fehler else "",
+        "FAKE_AUTO": "true" if auto_aktiv else "false",
+        "FAKE_CLOSE_FEHLER": "1" if close_fehler else "",
+        "FAKE_VIEW_FEHLER": "1" if view_fehler else "",
         "PR_ABSCHLIESSEN_PAUSE": "0",
         "PR_ABSCHLIESSEN_VERSUCHE": "5",
     }
@@ -135,11 +151,37 @@ def test_geschlossener_pr_ohne_merge_bricht_sofort_ab_und_laesst_ticket_offen(tm
     assert not any(c.startswith("issue close") for c in calls)
 
 
-def test_fehlgeschlagener_auto_merge_ist_kein_abbruch_wenn_der_pr_danach_merged_ist(tmp_path):
+def test_bereits_aktiver_auto_merge_ist_kein_abbruch_wenn_der_pr_danach_merged_ist(tmp_path):
     # Auto-Merge kann schon aktiv sein (gh meldet dann einen Fehler); entscheidend ist der Zustand.
-    r, calls, lokal, remote, _ = _lauf(tmp_path, 1, "MERGED", merge_fehler=True)
+    r, calls, lokal, remote, _ = _lauf(tmp_path, 1, "MERGED", merge_fehler=True, auto_aktiv=True)
     assert r.returncode == 0, r.stderr
     assert "issue close 9" in calls
+    assert lokal == remote
+
+
+def test_fehlgeschlagener_auto_merge_ohne_aktiven_auto_merge_bricht_klar_ab(tmp_path):
+    r, calls, lokal, remote, _ = _lauf(tmp_path, 3, "MERGED", merge_fehler=True)
+    assert r.returncode != 0
+    assert "Auto-Merge" in r.stderr and "Ticket 9 bleibt offen" in r.stderr
+    assert not any(c.startswith("issue close") for c in calls)
+    assert (
+        sum(c.startswith("pr view 7 --json state") for c in calls) == 1
+    )  # kein Warten auf einen toten PR
+    assert lokal != remote
+
+
+def test_fehlgeschlagene_zustandsabfrage_bricht_klar_ab(tmp_path):
+    r, calls, lokal, remote, _ = _lauf(tmp_path, 0, "MERGED", view_fehler=True)
+    assert r.returncode != 0
+    assert "Zustand" in r.stderr
+    assert not any(c.startswith("issue close") for c in calls)
+    assert lokal != remote
+
+
+def test_fehlgeschlagenes_ticket_schliessen_wird_gemeldet_und_main_trotzdem_gezogen(tmp_path):
+    r, calls, lokal, remote, _ = _lauf(tmp_path, 0, "MERGED", close_fehler=True)
+    assert r.returncode != 0
+    assert "Ticket 9" in r.stderr and "nicht geschlossen" in r.stderr
     assert lokal == remote
 
 

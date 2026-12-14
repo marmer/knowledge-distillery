@@ -1,5 +1,6 @@
 name: Knowledge Distillery
 query-filters:
+  # Prüfdatum der Filter: 2026-12-14 (Begründung je Eintrag).
   # bad-tag-filter prüft Regex-Filter, die HTML bereinigen sollen. Hier sind es Markdown-/Kommentar-Parser
   # (Auszug, CommonMark-Blockerkennung) und Tests, keine Sicherheitsgrenze; die Funde sind Fehlalarme.
   - exclude:
@@ -10,8 +11,10 @@ query-filters:
   # Ausgabe ist Markdown für den Agenten, kein Sicherheitsfilter. Bei Gelegenheit im Code beheben, dann Filter streichen.
   - exclude:
       id: js/incomplete-sanitization
-# Tests liefern absichtlich Attrappen (z. B. HTTP-Server, die die Anfrage-URL zurückgeben, js/reflected-xss in
-# llm-wiki/test/brain-proxy.test.ts). Das ist Testcode ohne Angriffsfläche; die Engine selbst bleibt voll gescannt.
+# Ausnahmen (Grundsatz, Spec #20): jede mit Begründung und Prüfdatum. Zuletzt geprüft am 2026-12-14; nächste Prüfung
+# bei Gelegenheit der Sonar-Altlasten (#30) oder spätestens 2027-06-14.
+# Der Attrappen-Server in diesem Test gibt die Anfrage-URL zurück (js/reflected-xss). Das ist Testcode ohne
+# Angriffsfläche. Ausgenommen ist nur diese eine Datei: übrige Tests, die Python-Tests und -Skripte unter tests/
+# und die Engine bleiben gescannt.
 paths-ignore:
-  - llm-wiki/test
-  - tests
+  - llm-wiki/test/brain-proxy.test.ts

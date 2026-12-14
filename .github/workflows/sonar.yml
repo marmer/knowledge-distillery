@@ -1,9 +1,13 @@
 # SonarCloud-Analyse mit Quality Gate (Ticket #436, ADR 0010). Läuft als Job sonar aus ci.yml (workflow_call,
 # damit ci-ok ihn abdeckt) und nur dort: kein eigener pull_request-/push-Trigger, sonst liefe alles doppelt.
-# Das Gate prüft nur neuen Code ("Sonar way"); Bestandscode blockiert nicht.
+# Das Gate prüft nur neuen Code ("Sonar way"); Bestandscode blockiert nicht. Wöchentlich läuft die Analyse zusätzlich
+# allein auf main (schedule), damit neue Sonar-Regeln auch ohne Code-Änderung auffallen.
 name: Sonar
 
 on:
+  workflow_dispatch: # manueller Lauf (gh workflow run)
+  schedule:
+    - cron: "37 4 * * 1" # montags 04:37 UTC
   workflow_call:
     secrets:
       SONAR_TOKEN:

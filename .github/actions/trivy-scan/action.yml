@@ -16,7 +16,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Trivy (SARIF-Bericht)
+    - name: Trivy (SARIF-Bericht, danach Gate)
       shell: bash
       env:
         ART: ${{ inputs.art }}
@@ -27,26 +27,31 @@ runs:
       run: |
         set -euo pipefail
         mkdir -p "$RUNNER_TEMP/trivy-ausgabe" "$RUNNER_TEMP/trivy-cache"
-        {
-          echo "TRIVY_IMAGE=$TRIVY_IMAGE"
-          echo "TRIVY_AUSGABE=$RUNNER_TEMP/trivy-ausgabe"
-          echo "TRIVY_CACHE=$RUNNER_TEMP/trivy-cache"
-        } >> "$GITHUB_ENV"
+        echo "TRIVY_AUSGABE=$RUNNER_TEMP/trivy-ausgabe" >> "$GITHUB_ENV"
+        # Docker-Socket nur beim Image-Scan (Trivy liest das lokale Image darüber).
         if [ "$ART" = "fs" ]; then
           sub=(fs --scanners vuln,misconfig "/src/$ZIEL")
+          socket=()
         else
           sub=(image --scanners vuln "$ZIEL")
+          socket=(-v /var/run/docker.sock:/var/run/docker.sock)
         fi
-        docker run --rm \
-          -v "$PWD:/src:ro" \
-          -v "$RUNNER_TEMP/trivy-ausgabe:/ausgabe" \
-          -v "$RUNNER_TEMP/trivy-cache:/root/.cache" \
-          -v /var/run/docker.sock:/var/run/docker.sock \
-          -e TRIVY_NO_PROGRESS=true \
-          "$TRIVY_IMAGE" "${sub[@]}" \
-          --severity HIGH,CRITICAL --ignore-unfixed \
-          --ignorefile /src/.trivyignore.yaml \
-          --format sarif --output "/ausgabe/$KATEGORIE.sarif" --exit-code 0
+        trivy() {
+          docker run --rm \
+            -v "$PWD:/src:ro" \
+            -v "$RUNNER_TEMP/trivy-ausgabe:/ausgabe" \
+            -v "$RUNNER_TEMP/trivy-cache:/root/.cache" \
+            "${socket[@]}" \
+            -e TRIVY_NO_PROGRESS=true \
+            "$TRIVY_IMAGE" "${sub[@]}" \
+            --severity HIGH,CRITICAL --ignore-unfixed \
+            --ignorefile /src/.trivyignore.yaml \
+            "$@"
+        }
+        # Erst der Bericht (bricht nie ab), dann das Gate (HIGH/CRITICAL mit Fix brechen ab); der Upload
+        # darunter läuft auch bei rotem Gate.
+        trivy --format sarif --output "/ausgabe/$KATEGORIE.sarif" --exit-code 0
+        trivy --format table --exit-code 1
     - name: SARIF in den Security-Tab laden
       # Fork-PRs bekommen keinen Schreibzugriff auf security-events.
       if: ${{ !cancelled() && github.event.pull_request.head.repo.fork != true }}
@@ -54,24 +59,3 @@ runs:
       with:
         sarif_file: ${{ env.TRIVY_AUSGABE }}/${{ inputs.kategorie }}.sarif
         category: ${{ inputs.kategorie }}
-    - name: Trivy (Gate, HIGH/CRITICAL mit Fix brechen ab)
-      shell: bash
-      env:
-        ART: ${{ inputs.art }}
-        ZIEL: ${{ inputs.ziel }}
-      run: |
-        set -euo pipefail
-        if [ "$ART" = "fs" ]; then
-          sub=(fs --scanners vuln,misconfig "/src/$ZIEL")
-        else
-          sub=(image --scanners vuln "$ZIEL")
-        fi
-        docker run --rm \
-          -v "$PWD:/src:ro" \
-          -v "$TRIVY_CACHE:/root/.cache" \
-          -v /var/run/docker.sock:/var/run/docker.sock \
-          -e TRIVY_NO_PROGRESS=true \
-          "$TRIVY_IMAGE" "${sub[@]}" \
-          --severity HIGH,CRITICAL --ignore-unfixed \
-          --ignorefile /src/.trivyignore.yaml \
-          --format table --exit-code 1
