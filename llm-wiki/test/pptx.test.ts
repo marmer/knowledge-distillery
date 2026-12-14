@@ -68,3 +68,74 @@ test("auszug einer beschädigten pptx → klarer Befund statt Absturz", () => {
   assert.match(r.stderr, /PowerPoint-Datei nicht lesbar/);
   assert.doesNotMatch(r.stderr, /at .*\.ts:\d+/);
 });
+
+const ZWEI_FOLIEN = [{ titel: "Eins", texte: ["Text eins"], notizen: ["Notiz eins"] }, { texte: ["Text zwei"] }];
+
+function auszugVon(ersetze: Record<string, string | null>) {
+  const repo = neuesRepo({ "raw/v.pptx": pptx(ZWEI_FOLIEN, undefined, ersetze) });
+  const r = brainCli(repo, "auszug", fassungVon(repo));
+  return { r, text: r.code === 0 ? lies(repo, r.stdout.trim()) : "" };
+}
+
+test("pptx: fehlender Teil einer Folie → Folie bleibt als leere Stelle, die übrigen Folien werden gelesen", () => {
+  const { r, text } = auszugVon({ "ppt/slides/slide1.xml": null });
+
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(text, /\[Stelle: Folie 1\]/);
+  assert.match(text, /^Text zwei$/m);
+  assert.doesNotMatch(text, /Text eins/);
+});
+
+test("pptx: fehlende Notizfolie → Folie ohne Notizen, kein Fehler", () => {
+  const { r, text } = auszugVon({ "ppt/notesSlides/notesSlide1.xml": null });
+
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(text, /^Text eins$/m);
+  assert.doesNotMatch(text, /Notizen/);
+});
+
+test("pptx: fehlende Beziehungsdatei der Präsentation → keine Folien, Befund „leerer Auszug“ statt Absturz", () => {
+  const { r } = auszugVon({ "ppt/_rels/presentation.xml.rels": null });
+
+  assert.equal(r.code, 4);
+  assert.match(r.stderr, /keinen Text außer Überschriften/);
+});
+
+test("pptx: fehlende presentation.xml → klarer Befund (Exit 3)", () => {
+  const { r } = auszugVon({ "ppt/presentation.xml": null });
+
+  assert.equal(r.code, 3);
+  assert.match(r.stderr, /PowerPoint-Datei nicht lesbar \(ppt\/presentation\.xml fehlt\)/);
+});
+
+test("pptx: leere presentation.xml → klarer Befund (Exit 3) statt Absturz", () => {
+  const { r } = auszugVon({ "ppt/presentation.xml": "" });
+
+  assert.equal(r.code, 3);
+  assert.match(r.stderr, /PowerPoint-Datei nicht lesbar \(ppt\/presentation\.xml/);
+});
+
+test("pptx: Text statt XML in presentation.xml → klarer Befund (Exit 3)", () => {
+  const { r } = auszugVon({ "ppt/presentation.xml": "kein xml" });
+
+  assert.equal(r.code, 3);
+  assert.match(r.stderr, /PowerPoint-Datei nicht lesbar \(ppt\/presentation\.xml/);
+});
+
+test("pptx: fehlerhaftes XML in einer Folie → klarer Befund (Exit 3) mit Teilname", () => {
+  const { r } = auszugVon({ "ppt/slides/slide2.xml": "<p:sld><p:cSld></p:sld>" });
+
+  assert.equal(r.code, 3);
+  assert.equal(r.stdout, "");
+  assert.match(r.stderr, /PowerPoint-Datei nicht lesbar \(ppt\/slides\/slide2\.xml/);
+});
+
+test("pptx: wohlgeformte Folie ohne Inhalt → leere Stelle", () => {
+  const { r, text } = auszugVon({
+    "ppt/slides/slide1.xml": `<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>`,
+  });
+
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(text, /\[Stelle: Folie 1\]/);
+  assert.match(text, /^Text zwei$/m);
+});
