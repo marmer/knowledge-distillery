@@ -1036,3 +1036,18 @@ def test_erste_erzeugung_ohne_laufenden_container_warnt_nicht(
     lauf = _start(env=start_umgebung["env"])  # type: ignore[arg-type]
     assert lauf.returncode == 0, lauf.stderr
     assert "WARNUNG" not in lauf.stderr
+
+
+def test_externe_quelle_des_brains_wird_eingehaengt(tmp_path: Path) -> None:
+    """Das Register externer Quellen liegt im Brain (BRAIN_WURZEL), nicht im Engine-Klon: der Launcher
+    muss die Pfade aus dem Brain-Register einhängen, sonst meldet die Engine sie als nicht gefunden."""
+    extern = tmp_path / "Ablage (Kopie) #1"
+    extern.mkdir()
+    (extern / "notiz.md").write_text("# Notiz\n", encoding="utf-8")
+    brain = tmp_path / "beta"
+    shutil.copytree(FIXTURES / "brain-format-2", brain)
+    (brain / ".local").mkdir(exist_ok=True)
+    (brain / ".local" / "externe-quellen.txt").write_text(f"ablage {extern}\n", encoding="utf-8")
+    lauf = _brain("fassungen", "--extern", "--offen", "ablage", env={"BRAIN_WURZEL": str(brain)})
+    assert lauf.returncode == 0, lauf.stdout + lauf.stderr
+    assert "notiz.md" in lauf.stdout, lauf.stdout
