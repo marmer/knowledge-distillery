@@ -4,6 +4,7 @@ name: Security
 
 on:
   workflow_call:
+  workflow_dispatch: # manueller Lauf (gh workflow run)
   schedule:
     - cron: "17 4 * * 1" # montags 04:17 UTC
 
