@@ -1,6 +1,6 @@
 # Changelog der Engine
 
-<!-- Erzeugt von ./brain aufbereiten aus changelog-daten.json. Nie von Hand bearbeiten; die Daten aktualisiert dev/changelog-holen.ts aus den gemergten Merge Requests. -->
+<!-- Erzeugt von ./brain aufbereiten aus changelog-daten.json. Nie von Hand bearbeiten; die Daten aktualisiert dev/changelog-holen.ts aus den gemergten Pull Requests. -->
 
 ## 2026-12-11
 

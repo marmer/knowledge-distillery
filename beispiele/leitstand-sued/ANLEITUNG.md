@@ -16,7 +16,7 @@ Eine vollständige, **rein erfundene** Brain-Wurzel: ein fiktiver Wasserversorge
 | `content/log.md`, `protokoll/` | Protokolleinträge und das daraus erzeugte Log |
 | `.agents/skills/`, `.claude/skills/` | Skill-Stubs (Quelle) und Softlinks darauf; die Anleitungen liefert die Engine (`./brain skill <name>`) |
 | `SZENARIEN.md` | drei Nutzungsszenarien zum Nachspielen |
-| `CHANGELOG.md`, `changelog-daten.json` | Changelog der Engine (neueste Änderungen oben), abgeleitet aus den gemergten Merge Requests; `aufbereiten` erzeugt ihn, `pruefen` meldet einen veralteten. Daten auffrischen im Engine-Repo: `node dev/changelog-holen.ts beispiele/leitstand-sued`, dann `aufbereiten` |
+| `CHANGELOG.md`, `changelog-daten.json` | Changelog der Engine (neueste Änderungen oben), abgeleitet aus den gemergten Pull Requests; `aufbereiten` erzeugt ihn, `pruefen` meldet einen veralteten. Daten auffrischen im Engine-Repo: `node dev/changelog-holen.ts beispiele/leitstand-sued`, dann `aufbereiten` |
 
 Bewusst eingebaute Problemfälle: ein Widerspruch zwischen zwei Quellen, zwei unbelegte Aussagen mit Marke, eine geänderte Fassung (Betriebshandbuch), ein großes Tabellenblatt (120 Zeilen), ein gescanntes PDF ohne Textebene, eine Dublette (`kopie-workshop-alpha.md`), Sonderzeichen („Müller & Söhne GmbH“) und eine verwaiste Seite (Archiv Nord).
 

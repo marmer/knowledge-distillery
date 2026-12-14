@@ -27,7 +27,7 @@ test("brain-ingest: neues Quellformat wird im Engine-Klon erschlossen, mit synth
 test("brain-retro: Verbesserungen laufen im Engine-Klon, Retro-Seiten bleiben im Brain-Repo", () => {
   const text = anleitung("brain-retro");
   assert.match(text, /Engine-Klon/);
-  assert.match(text, /Merge Request/);
+  assert.match(text, /Pull Request/);
   assert.match(text, /synthetische Fixture/);
   assert.match(text, /Retro-Seiten? bleiben? im Brain-Repo/);
 });

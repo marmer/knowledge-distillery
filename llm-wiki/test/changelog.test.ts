@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gibtEs, lies, neuesRepo, schreibe, brainCli, brainCliJson } from "./hilfen.ts";
-import { ausMergeRequests } from "../src/wiki/changelog.ts";
+import { ausMergeRequests, ausPullRequests } from "../src/wiki/changelog.ts";
 
 const DATEN = JSON.stringify({
   eintraege: [
@@ -81,6 +81,23 @@ test("ungültige Eingabedaten brechen aufbereiten mit klarer Meldung ab", () => 
 
   assert.notEqual(r.code, 0);
   assert.match(r.stderr, /changelog-daten\.json/);
+});
+
+test("aus GitHub-Pull-Requests werden nur gemergte Änderungen mit Ticket übernommen", () => {
+  const daten = ausPullRequests([
+    { number: 30, title: "Regeln auf gh (#28)", body: "", mergedAt: "2026-12-14T10:00:00Z" },
+    { number: 29, title: "Gate", body: "Closes #21\n", mergedAt: "2026-12-13T09:00:00Z" },
+    { number: 28, title: "Ohne Ticket", body: "kein Bezug", mergedAt: "2026-12-12T09:00:00Z" },
+    { number: 27, title: "Offen", body: "Closes #1", mergedAt: null },
+    { number: 26, title: "Ohne Text", body: null, mergedAt: "2026-12-11T09:00:00Z" },
+  ]);
+
+  assert.deepEqual(daten, {
+    eintraege: [
+      { mr: 30, ticket: 28, titel: "Regeln auf gh", gemergt: "2026-12-14" },
+      { mr: 29, ticket: 21, titel: "Gate", gemergt: "2026-12-13" },
+    ],
+  });
 });
 
 test("aus GitLab-Merge-Requests werden nur Engine-Änderungen mit Ticket übernommen", () => {

@@ -7,7 +7,7 @@ Dieses Repo ist ein **Brain**: nur Fachinhalte, eine kleine Konfiguration (`brai
 - **Ingestierte Inhalte:** sofort nach `main` bringen, damit die nächste Session von dort weiterarbeitet und nichts doppelt ingestiert. Ein direkter Push auf `main` wird abgelehnt: eigener Branch, eigener Merge Request, sofort mergen, danach das lokale `main` auf `origin/main` ziehen.
 - **Externe Quellen** werden nur lokal in `.local/externe-quellen.txt` mit neutralem Namen eingetragen und nur gelesen. Ihre Pfade und Dateinamen gehören nie in Seiten, Log oder Commit-Nachrichten.
 - **Zwischenstände** (Auszüge, Entwürfe, Transkriptionen, Zwischenlisten) liegen nur in ignorierten Ordnern des Repos (`.brain/auszuege/`, `.brain/entwurf/`) oder in temporären Verzeichnissen des Systems (`mktemp -d`, `$TMPDIR`). `./brain` sieht nur das Repo, Befehle mit Zwischenständen nutzen daher `.brain/`. Jeder Auftrag an einen Sub-Agenten nennt den Ablageort; fertige Ergebnisse gehören auf Wiki-Seiten oder ins Protokoll.
-- **Technische Änderungen** (Werkzeuge, Skills, Schema, neue Quellformate) gehören nicht in dieses Brain, sondern in den Klon der Knowledge Distillery: dort eigener Branch, Ticket, `./brain test` grün, Merge Request nach den Regeln der Engine.
+- **Technische Änderungen** (Werkzeuge, Skills, Schema, neue Quellformate) gehören nicht in dieses Brain, sondern in den Klon der Knowledge Distillery: dort eigener Branch, Ticket, `./brain test` grün, Pull Request nach den Regeln der Engine.
 
 ## Wiki-Arbeit
 

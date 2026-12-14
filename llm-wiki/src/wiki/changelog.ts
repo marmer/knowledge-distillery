@@ -1,6 +1,6 @@
 // Changelog der Beispiel-Instanz (Spec #361, Ticket #377): abgeleitete Seite CHANGELOG.md in der Brain-Wurzel.
 // Eingabe ist changelog-daten.json (gemergte Engine-Änderungen: Merge Request, Ticket, Titel, Tag). Die Datei
-// aktualisiert außerhalb der Tests `dev/changelog-holen.ts` aus GitLab; `aufbereiten` erzeugt daraus
+// aktualisiert außerhalb der Tests `dev/changelog-holen.ts` aus GitHub; `aufbereiten` erzeugt daraus
 // deterministisch die Seite (neueste oben), die Regel `changelog-aktuell` vergleicht mit derselben Berechnung.
 // Ohne Eingabedatei gibt es keinen Changelog (die Wurzel des Engine-Repos hat keinen).
 import { existsSync, readFileSync } from "node:fs";
@@ -10,7 +10,7 @@ import { absolut } from "../wurzel.ts";
 export const CHANGELOG_DATEN = "changelog-daten.json";
 export const CHANGELOG = "CHANGELOG.md";
 
-const HINWEIS = `<!-- Erzeugt von ./brain aufbereiten aus ${CHANGELOG_DATEN}. Nie von Hand bearbeiten; die Daten aktualisiert dev/changelog-holen.ts aus den gemergten Merge Requests. -->`;
+const HINWEIS = `<!-- Erzeugt von ./brain aufbereiten aus ${CHANGELOG_DATEN}. Nie von Hand bearbeiten; die Daten aktualisiert dev/changelog-holen.ts aus den gemergten Pull Requests. -->`;
 
 export type ChangelogEintrag = { mr: number; ticket: number; titel: string; gemergt: string };
 export type ChangelogDaten = { eintraege: ChangelogEintrag[] };
@@ -73,7 +73,16 @@ export function erwarteterChangelog(wurzel: string): string | null {
 
 type GitlabMr = { iid: number; title: string; description?: string | null; merged_at?: string | null };
 
-/** Macht aus GitLab-Merge-Requests die Eingabedaten: nur gemergte mit Ticket (`Closes #n` oder `(#n)` im Titel). */
+type GithubPr = { number: number; title: string; body?: string | null; mergedAt?: string | null };
+
+/** Macht aus GitHub-Pull-Requests (`gh pr list --json number,title,body,mergedAt`) die Eingabedaten; Regeln wie bei `ausMergeRequests`. */
+export function ausPullRequests(prs: GithubPr[]): ChangelogDaten {
+  return ausMergeRequests(
+    prs.map((pr) => ({ iid: pr.number, title: pr.title, description: pr.body, merged_at: pr.mergedAt })),
+  );
+}
+
+/** Macht aus Merge-Request-Daten im GitLab-Format (Altbestand) die Eingabedaten: nur gemergte mit Ticket (`Closes #n` oder `(#n)` im Titel). */
 export function ausMergeRequests(mrs: GitlabMr[]): ChangelogDaten {
   const eintraege: ChangelogEintrag[] = [];
   for (const mr of mrs) {

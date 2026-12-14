@@ -20,7 +20,7 @@ content/**/index-*/index.md Unter-Indizes großer Bereiche: erzeugt ./brain aufb
 content/pruefkorb.md       Prüfkorb: erzeugt ./brain aufbereiten aus den Marken; nie von Hand schreiben
 content/arc42/index.md     Übersicht des Bereichs arc42: erzeugt ./brain aufbereiten; nie von Hand schreiben
 content/log.md             chronologisches Protokoll; erzeugt ./brain aufbereiten aus protokoll/; nie von Hand schreiben
-CHANGELOG.md              Changelog der Engine (nur Beispiel-Instanzen): erzeugt ./brain aufbereiten aus changelog-daten.json, neueste oben; nie von Hand schreiben. Die Daten holt `node dev/changelog-holen.ts <wurzel>` (braucht glab) aus den gemergten Merge Requests mit Ticket; `pruefen` meldet einen veralteten Changelog (`changelog-aktuell`)
+CHANGELOG.md              Changelog der Engine (nur Beispiel-Instanzen): erzeugt ./brain aufbereiten aus changelog-daten.json, neueste oben; nie von Hand schreiben. Die Daten holt `node dev/changelog-holen.ts <wurzel>` (braucht `gh`) aus den gemergten Pull Requests mit Ticket; `pruefen` meldet einen veralteten Changelog (`changelog-aktuell`)
 protokoll/                 ein Protokolleintrag je Ingest oder Lint (<JJJJ-MM-TT>T<hhmmss>Z-<kürzel>.md); legt ./brain protokoll an
 content/retro/             Retro-Seiten; schreibt der Skill brain-retro
 ```
