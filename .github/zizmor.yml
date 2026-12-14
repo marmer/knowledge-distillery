@@ -4,3 +4,4 @@ rules:
       # './...' ist die etablierte, von actionlint verstandene Schreibweise; '$/...' ist neu und noch nicht überall unterstützt.
       - ci.yml
       - image-scan.yml
+      - sonar.yml

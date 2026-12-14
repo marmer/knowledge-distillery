@@ -14,6 +14,7 @@ Das Engine-Repo enthält nach ADR 0007 keine Fachinhalte, nur Werkzeuge, Oberfl�
 4. **Coverage als Dateivertrag.** Spätere Prüfungen (Abdeckung, Sonar) lesen ihre Eingaben aus Dateien unter `.brain/coverage`, die `./brain test` schreibt. Die Pipeline reicht diese Dateien nur weiter.
 5. **Keine neue `./brain`-Funktion für Scans.** Statische Scans und Dienste (Sonar, Trivy, CodeQL) laufen als eigene Jobs oder Actions in der Pipeline, nicht als Befehle von `./brain`. Der Launcher bleibt der Weg zu Tests und Werkzeugen, kein Plattform-Adapter.
 6. **Gehärtet:** Alle Actions sind auf vollständige Commit-SHAs gepinnt (Version als Kommentar), Rechte standardmäßig `contents: read`, veraltete PR-Läufe werden per `concurrency` abgebrochen, Workflows werden mit `actionlint` und `zizmor` geprüft.
+7. **SonarCloud als Job `sonar` (`sonar.yml`, #436).** Der Job führt `./brain test --coverage` und `./brain test --host --coverage` aus, scannt per CI-Analyse (`sonar-project.properties`; die automatische Analyse von SonarCloud ist aus) und wartet auf das Quality Gate "Sonar way" auf neuem Code. Er hängt an `ci-ok`. `SONAR_TOKEN` steht nur auf den beiden Sonar-Schritten. PRs aus Forks und von Dependabot bekommen das Secret nicht: Der Job meldet das per Hinweis und endet grün ohne Analyse (ein Dependabot-Secret ließe sich nicht setzen, ohne den Tokenwert zu kennen). Wartungspunkt: Das Token läuft am 14.03.2027 ab und muss davor erneuert werden (`gh secret set SONAR_TOKEN`).
 
 ## Erwogene Alternativen
 
