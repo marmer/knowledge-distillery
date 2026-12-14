@@ -1,0 +1,12 @@
+# Ausnahmen für den Image-Scan (Trivy, Workflow image-scan.yml; Ticket #435).
+# Jede Ausnahme braucht statement (Begründung) und expired_at (JJJJ-MM-TT, höchstens 90 Tage voraus).
+# tests/trivyignore-pruefen.py erzwingt das; abgelaufene Einträge lassen den Scan scheitern.
+# Eine einfache .trivyignore ist nicht zulässig.
+vulnerabilities: []
+misconfigurations:
+  - id: DS-0002
+    paths:
+      - "brain-ui/Dockerfile"
+      - "llm-wiki/Dockerfile"
+    statement: "Dev-Werkzeug-Container ohne Netzdienst; ./brain startet ihn mit --user der aufrufenden Person (nicht root), ein USER im Dockerfile bräche Schreibrechte auf eingehängte Ordner. Bei Ablauf neu bewerten."
+    expired_at: 2027-03-01

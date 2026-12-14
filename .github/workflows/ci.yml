@@ -87,10 +87,20 @@ jobs:
             brain startBrainUI.sh tests/*.sh .githooks/pre-commit \
             llm-wiki/launcher/brain beispiele/leitstand-sued/brain llm-wiki/fixtures/*/brain
 
+  image-scan:
+    name: image-scan
+    # Trivy und Syft in eigener Datei (image-scan.yml), hier eingehängt, damit ci-ok sie abdeckt.
+    uses: ./.github/workflows/image-scan.yml
+    permissions:
+      contents: read
+      security-events: write # SARIF in den Security-Tab
+      id-token: write # Attestation der SBOMs (nur auf main)
+      attestations: write
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [tests, host, images, shellcheck]
+    needs: [tests, host, images, shellcheck, image-scan]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
