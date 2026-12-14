@@ -1,0 +1,17 @@
+name: brain-ui
+
+services:
+  brain-ui:
+    build:
+      context: .
+    image: brain-ui:local
+    pull_policy: missing
+    # Ohne Angaben startet die Beispiel-Instanz dieses Repos (beispiele/leitstand-sued); ./startBrainUI.sh start <name> setzt die Werte je Brain
+    # (./brain ui <name> --env). Beides nur lokal und nur lesend eingehängt.
+    command: ["npx", "quartz", "build", "--serve", "--watch", "--port", "8080", "--wsPort", "${BRAIN_UI_WS_PORT:-3001}"]
+    ports:
+      - "127.0.0.1:${BRAIN_UI_PORT:-39080}:8080"
+      - "127.0.0.1:${BRAIN_UI_WS_PORT:-3001}:${BRAIN_UI_WS_PORT:-3001}"
+    volumes:
+      - ${BRAIN_UI_CONTENT:-../beispiele/leitstand-sued/content}:/usr/src/app/content:ro
+      - ${BRAIN_UI_CONFIG:-./quartz.config.yaml}:/usr/src/app/quartz.config.yaml:ro

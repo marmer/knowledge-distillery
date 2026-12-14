@@ -1,0 +1,62 @@
+# Konfiguration der Wiki-Oberfläche (Quartz 5). Alles Weitere kommt aus den Quartz-Standards.
+extends: default
+
+configuration:
+  pageTitle: Knowledge Distillery
+  locale: de-DE
+  # Adresse der Oberfläche für Sitemap und RSS; ohne Protokoll (Quartz-Konvention).
+  baseUrl: localhost:39080
+  # Kein Analytics (Default wäre plausible): kein Messbedarf, und
+  # content/personen/ enthält personenbezogene Daten.
+  analytics: null
+  links:
+    markdownLinkResolution: absolute
+  # Theme: dunkles "Distillery"-Design passend zum Portal (Quartz-5-Standard theme.colors / theme.typography).
+  theme:
+    typography:
+      title: "Sora"
+      header: "Sora"
+      body: "Inter"
+      code: "JetBrains Mono"
+    colors:
+      lightMode:
+        light: "#faf9fd"
+        lightgray: "#eceaf5"
+        gray: "#b5b2c8"
+        darkgray: "#5f5b78"
+        dark: "#252038"
+        secondary: "#6a5ae0"
+        tertiary: "#2fa8a0"
+        highlight: "rgba(106, 90, 224, 0.10)"
+        textHighlight: "#6a5ae022"
+      darkMode:
+        light: "#12101c"
+        lightgray: "#1e1b2e"
+        gray: "#4a4660"
+        darkgray: "#9a96b5"
+        dark: "#e8e6f5"
+        secondary: "#9b8cf5"
+        tertiary: "#5edcd4"
+        highlight: "rgba(155, 140, 245, 0.15)"
+        textHighlight: "#9b8cf533"
+
+plugins:
+  - source: "@quartz-community/note-properties"
+    enabled: true
+    options:
+      includeAll: false
+      includedProperties:
+        - type
+        - status
+        - evidence
+        - generated
+        - verified
+        - stale_after
+        - superseded_by
+        - vertrauensstufe
+        - okf_version
+  # Zuletzt geänderte Seiten (nach Git-Datum), neueste zuerst; liegt unter dem
+  # Seiteninhalt. Deckt "was hat sich seit der letzten Kuratierungsrunde
+  # geändert?" ab (Research-Notiz docs/research/quartz-plugins-nicht-im-einsatz.md).
+  - source: "@quartz-community/recent-notes"
+    enabled: true

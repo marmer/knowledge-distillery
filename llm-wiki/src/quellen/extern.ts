@@ -1,0 +1,127 @@
+// Externe Quellen: Dateien oder Ordner außerhalb des Repos (z. B. synchronisierte Ordner).
+// Sie stehen nur lokal in .local/externe-quellen.txt (gitignored), eine Zeile je Eintrag:
+//   <name> <absoluter Pfad>
+// Der Name ist neutral und landet im Quellenregister; der echte Pfad nie. Externe Pfade
+// werden ausschließlich gelesen (im Container zusätzlich nur lesbar eingehängt).
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { isAbsolute, join, relative, sep } from "node:path";
+import { Abbruch } from "../abbruch.ts";
+import { absolut } from "../wurzel.ts";
+import { type Register, externerOrt, istExtern, pruefsumme } from "./register.ts";
+
+export const EXTERNE_QUELLEN = ".local/externe-quellen.txt";
+
+export type ExterneDatei = {
+  /** Ort im Quellenregister: extern:<name> (Datei) oder extern:<name>/<hash12 des relativen Pfads> (Ordner) */
+  pfad: string;
+  /** Name des Eintrags, Basis der Kennung */
+  name: string;
+  /** Echter Pfad, nur für die Ausgabe (nie ins Register) */
+  original: string;
+  /** Ort für die Auswahl: <name> (Datei) oder <name>/<relativer Pfad> (Datei in einem Ordner) */
+  ort: string;
+};
+
+type Eintrag = { name: string; pfad: string };
+
+const NAME = /^[a-z0-9][a-z0-9-]*$/;
+
+export function ladeEintraege(wurzel: string): Eintrag[] {
+  const datei = absolut(wurzel, EXTERNE_QUELLEN);
+  if (!existsSync(datei)) return [];
+  const eintraege: Eintrag[] = [];
+  readFileSync(datei, "utf8")
+    .split("\n")
+    .forEach((zeile, i) => {
+      const text = zeile.trim();
+      if (text === "" || text.startsWith("#")) return;
+      const leer = text.search(/\s/);
+      const name = leer < 0 ? text : text.slice(0, leer);
+      const pfad = leer < 0 ? "" : text.slice(leer).trim();
+      if (!NAME.test(name) || !isAbsolute(pfad)) {
+        throw new Abbruch(
+          `${EXTERNE_QUELLEN}, Zeile ${i + 1}: erwartet „<name> <absoluter Pfad>“, name aus a-z, 0-9 und „-“.`,
+          2,
+        );
+      }
+      if (eintraege.some((e) => e.name === name)) {
+        throw new Abbruch(`${EXTERNE_QUELLEN}, Zeile ${i + 1}: Name „${name}“ ist doppelt.`, 2);
+      }
+      eintraege.push({ name, pfad });
+    });
+  return eintraege;
+}
+
+/** Alle Dateien der externen Einträge, nur gelesen. Versteckte Dateien und Office-Sperrdateien (~$…) fallen weg. */
+export function externeDateien(wurzel: string): ExterneDatei[] {
+  const gefunden: ExterneDatei[] = [];
+  for (const { name, pfad } of ladeEintraege(wurzel)) {
+    if (!existsSync(pfad))
+      throw new Abbruch(`Externe Quelle „${name}“ nicht gefunden (Eintrag in ${EXTERNE_QUELLEN}).`, 1);
+    if (statSync(pfad).isFile()) {
+      gefunden.push({ pfad: externerOrt(name), name, original: pfad, ort: name });
+      continue;
+    }
+    const dateien: string[] = [];
+    const besuche = (ordner: string) => {
+      for (const e of readdirSync(ordner, { withFileTypes: true })) {
+        if (e.name.startsWith(".") || e.name.startsWith("~$")) continue;
+        const voll = join(ordner, e.name);
+        if (e.isDirectory()) besuche(voll);
+        else if (e.isFile()) dateien.push(voll);
+      }
+    };
+    besuche(pfad);
+    for (const voll of dateien.sort()) {
+      const rel = relative(pfad, voll).split(sep).join("/");
+      gefunden.push({
+        pfad: externerOrt(name, pruefsumme(rel).slice(0, 12)),
+        name,
+        original: voll,
+        ort: `${name}/${rel}`,
+      });
+    }
+  }
+  return gefunden;
+}
+
+const QUELLE = "quelle:";
+
+/**
+ * Nur die gewählten externen Dateien. Eine Auswahl ist
+ * - <name> (ganzer Eintrag) oder <name>/<relativer Pfad> einer Datei oder eines Unterordners,
+ * - quelle:<id> (das Original einer schon erfassten Quelle) oder
+ * - extern:<name>[/<kennung>] (Ort im Quellenregister).
+ * So lässt sich eine bestehende Quelle gezielt prüfen, ohne ihren echten Pfad zu kennen.
+ * Trifft eine Auswahl nichts, Abbruch.
+ */
+export function waehleAus(dateien: ExterneDatei[], auswahl: string[], register: Register): ExterneDatei[] {
+  if (auswahl.length === 0) return dateien;
+  const orte = auswahl.map((a) => registerOrt(a, register));
+  const trifft = (d: ExterneDatei, a: string, ort: string | undefined) =>
+    ort !== undefined ? d.pfad === ort : d.ort === a || d.ort.startsWith(`${a.replace(/\/+$/, "")}/`);
+  const ohneTreffer = auswahl.filter((a, i) => !dateien.some((d) => trifft(d, a, orte[i])));
+  if (ohneTreffer.length > 0) {
+    throw new Abbruch(
+      `Keine externe Datei zur Auswahl: ${ohneTreffer.join(", ")} (erwartet <name>, <name>/<relativer Pfad>, quelle:<id> oder extern:…).`,
+      2,
+    );
+  }
+  return dateien.filter((d) => auswahl.some((a, i) => trifft(d, a, orte[i])));
+}
+
+/** Register-Ort zu quelle:<id> bzw. extern:…; undefined für eine Auswahl nach Ort im Ordner. */
+function registerOrt(auswahl: string, register: Register): string | undefined {
+  if (istExtern(auswahl)) return auswahl;
+  if (!auswahl.startsWith(QUELLE)) return undefined;
+  const id = auswahl.slice(QUELLE.length);
+  const quelle = register.quellen.find((q) => q.id === id);
+  if (!quelle) throw new Abbruch(`Auswahl ${auswahl}: keine Quelle „${id}“ im Quellenregister.`, 2);
+  if (!istExtern(quelle.pfad)) {
+    throw new Abbruch(
+      `Auswahl ${auswahl}: Herkunft der Quelle „${id}“ ist unbekannt (nur als Kopie erfasst); erst mit ./brain fassungen --extern --nur-zuordnen zuordnen.`,
+      2,
+    );
+  }
+  return quelle.pfad;
+}

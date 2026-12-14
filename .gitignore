@@ -1,0 +1,42 @@
+# JetBrains IDE
+.idea/
+
+# Bau-Loop: lokaler Zustand
+.build-loop/
+
+# Wiki-Werkzeuge: Abhängigkeiten liegen nur im Container
+llm-wiki/node_modules/
+
+# Python-Cache
+__pycache__/
+.pytest_cache/
+.venv/
+*.egg-info/
+
+# Lokale Arbeitsverzeichnisse
+.local/
+work/
+.brain-work/
+.brain/
+
+# Zugangsdaten
+.env
+.env.*
+!.env.example
+secrets/
+credentials/
+*.key
+*.pem
+
+# Claude Code: lokale Einstellungen und Laufzeitdateien
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+
+# Playwright-MCP-Plugin: Screenshots und Snapshots
+.playwright-mcp/
+
+# Von ./brain automatisch erzeugte Git-Hooks (lokal, nicht versioniert)
+.githooks/
+
+# Lokale Vorschau-Server (Throwaway)
+vorschau-server.ts

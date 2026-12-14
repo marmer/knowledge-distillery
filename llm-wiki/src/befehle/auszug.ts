@@ -1,0 +1,99 @@
+// ./brain auszug <fassung|quelle>: Markdown-Auszug mit Stellenmarken, einmal je Fassung erzeugt.
+// Gibt den Pfad des Auszugs aus (relativ zur Wurzel).
+// Für große Quellen (abschnittsweise lesen): `--stellen` gibt die Stellenliste mit der Größe je Stelle
+// als JSON aus, `--stelle <stelle>` nur den Text einer Stelle samt Unterstellen und ihren Marken.
+import { readFileSync } from "node:fs";
+import { Abbruch } from "../abbruch.ts";
+import { absolut } from "../wurzel.ts";
+import { aehnlichMeldung, aehnliche } from "../auszug/aehnlich.ts";
+import { erzeugeAuszug } from "../auszug/erzeugen.ts";
+import { bildlastigOffen } from "../auszug/bildlastig.ts";
+import { markeVon, stelleMitUnterstellen, zerlege } from "../auszug/stellen.ts";
+import { type Fassung, type Quelle, ladeRegister, letzteFassung } from "../quellen/register.ts";
+
+const AUFRUF = "Aufruf: ./brain auszug <fassung|quelle> [--stellen | --stelle <stelle>]";
+
+export async function auszug(wurzel: string, argumente: string[]): Promise<number> {
+  const [angabe, schalter, stelle, ...rest] = argumente;
+  const gueltig =
+    angabe !== undefined &&
+    rest.length === 0 &&
+    (schalter === undefined ||
+      (schalter === "--stellen" && stelle === undefined) ||
+      (schalter === "--stelle" && !!stelle));
+  if (!gueltig) throw new Abbruch(AUFRUF);
+  const { quelle, fassung } = finde(wurzel, angabe);
+
+  const ziel = await erzeugeAuszug(wurzel, quelle.id, fassung.datei);
+  const bildlastig = await bildlastigOffen(wurzel, fassung);
+  const text = readFileSync(absolut(wurzel, ziel), "utf8");
+  const aehnlich = await aehnliche(wurzel, quelle, text);
+  const melde = () => {
+    if (bildlastig) console.error(bildlastig.meldung);
+    for (const t of aehnlich) console.error(aehnlichMeldung(t));
+  };
+  if (schalter === "--stellen") {
+    const stellen = zerlege(text).map((s) => ({ stelle: s.kennung, titel: s.titel, zeichen: s.text.trim().length }));
+    console.log(
+      JSON.stringify(
+        {
+          auszug: ziel,
+          zeichen: text.length,
+          stellen,
+          ...(bildlastig ? { bildlastig: bildlastig.nummern.map((n) => `${bildlastig.art} ${n}`) } : {}),
+          ...(aehnlich.length ? { aehnlich } : {}),
+        },
+        null,
+        2,
+      ),
+    );
+    melde();
+    return 0;
+  }
+  if (schalter === "--stelle") {
+    const auswahl = stelleMitUnterstellen(zerlege(text), stelle);
+    if (!auswahl) {
+      throw new Abbruch(
+        `Stelle „${stelle}“ fehlt im Auszug ${ziel}. Vorhandene Stellen: ./brain auszug ${angabe} --stellen`,
+      );
+    }
+    console.log(
+      auswahl
+        .map((s) => `${markeVon(s)}\n${s.text}`)
+        .join("")
+        .trimEnd(),
+    );
+    return 0;
+  }
+  console.log(ziel);
+  melde();
+  if (!hatText(text)) {
+    console.error(
+      `Der Auszug enthält keinen Text außer Überschriften (${fassung.datei}); vermutlich eine leere Vorlage. ` +
+        "Quelle überspringen und im Log vermerken.",
+    );
+    return 4;
+  }
+  return 0;
+}
+
+/** Gibt es Text außer Kopfkommentar, Stellenmarken und Überschriften? */
+function hatText(auszug: string): boolean {
+  return auszug
+    .split("\n")
+    .some((zeile) => !/^\s*(<!--.*-->|\[Stelle: .*\]|#{1,6}\s.*)?\s*$/.test(zeile) && /[\p{L}\p{N}]/u.test(zeile));
+}
+
+/** Akzeptiert den Pfad einer Fassung oder die Kennung einer Quelle (dann die neueste Fassung). */
+export function finde(wurzel: string, angabe: string): { quelle: Quelle; fassung: Fassung } {
+  const register = ladeRegister(wurzel);
+  for (const quelle of register.quellen) {
+    if (quelle.id === angabe) {
+      const fassung = letzteFassung(quelle);
+      if (fassung) return { quelle, fassung };
+    }
+    const fassung = quelle.fassungen.find((f) => f.datei === angabe);
+    if (fassung) return { quelle, fassung };
+  }
+  throw new Abbruch(`Unbekannte Fassung oder Quelle: ${angabe}. Zuerst ./brain fassungen aufrufen.`);
+}

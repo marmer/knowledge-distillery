@@ -1,0 +1,5 @@
+# Commits, die git blame überspringen soll (GitLab wertet diese Datei automatisch aus;
+# lokal: git config blame.ignoreRevsFile .git-blame-ignore-revs).
+
+# Bestand einmalig mit ./wiki stil --korrigieren umformatiert (nur Formatierung, #316)
+5bfa4458136c0ec7ff35f1a9df3123b800ad79c3

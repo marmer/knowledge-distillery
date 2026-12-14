@@ -1,0 +1,47 @@
+FROM node:22.23.5-slim
+
+# Werkzeuge für Klon und Plugin-Installation
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+ARG QUARTZ_VERSION=v5.4.2
+
+WORKDIR /usr/src/app
+RUN git clone --depth 1 --branch "${QUARTZ_VERSION}" https://github.com/jackyzha0/quartz.git . \
+    && rm -rf .git content \
+    && mkdir content \
+    && npm ci \
+    && npx quartz plugin install
+
+# Lesbare Eigenschaften: note-properties zeigt Objekte im Frontmatter (generated,
+# Einträge von verified) als JSON. Der Patch ersetzt das durch "by · at" mit der
+# Zeit in UTC auf Minuten gekürzt. Das Plugin bündelt die Anzeige zweimal (Haupt- und
+# Komponenten-Bundle); findet der Patch die Stelle nicht je genau einmal, bricht der Build ab.
+RUN node <<'PATCH'
+const fs = require("fs");
+const ordner = "node_modules/@quartz-community/note-properties/dist/";
+const alt = /\/\* @__PURE__ \*\/ jsx\("code", \{ children: JSON\.stringify\((\w+)\) \}\)/g;
+const anker = "function renderScalar(";
+const hilfe = `function lesbarerWert(wert) {
+  const teile = wert instanceof Date ? [wert] : Object.values(wert);
+  return teile.map((teil) => {
+    if (teil instanceof Date) teil = teil.toISOString();
+    if (teil !== null && typeof teil === "object") return JSON.stringify(teil);
+    const text = String(teil);
+    const istZeit = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}/.test(text) && !Number.isNaN(Date.parse(text));
+    return istZeit ? new Date(text).toISOString().slice(0, 16).replace("T", " ") + " UTC" : text;
+  }).join(" \\u00b7 ");
+}
+`;
+for (const datei of ["index.js", "components/index.js"]) {
+  const quelle = fs.readFileSync(ordner + datei, "utf8");
+  if ((quelle.match(alt) || []).length !== 1 || quelle.split(anker).length !== 2) {
+    throw new Error(`note-properties: Patch-Stelle in ${datei} nicht eindeutig gefunden`);
+  }
+  const neu = quelle.replace(alt, "lesbarerWert($1)").replace(anker, hilfe + anker);
+  fs.writeFileSync(ordner + datei, neu);
+}
+PATCH
+
+EXPOSE 8080 3001
+CMD ["npx", "quartz", "build", "--serve", "--watch", "--port", "8080", "--wsPort", "3001"]

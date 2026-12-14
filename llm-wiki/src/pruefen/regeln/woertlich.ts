@@ -1,0 +1,129 @@
+// Regel: Zahlen, Daten und Zitate einer belegten Aussage stehen wörtlich in der belegten Stelle.
+// Belegte Aussage = Text eines Absatzes (oder einer Tabellenzelle, Überschrift) seit der vorigen
+// Fußnote bis zur Fußnote. Folgen mehrere Fußnoten direkt aufeinander, genügt es, wenn der Wert
+// in einer ihrer Stellen steht. Ob die Stelle die Aussage inhaltlich trägt, prüft der Agent (Skill ingest).
+import type { Nodes, Parent, Root } from "mdast";
+import { toString } from "mdast-util-to-string";
+import remarkGfm from "remark-gfm";
+import remarkParse from "remark-parse";
+import { unified } from "unified";
+import { visit } from "unist-util-visit";
+import type { Befund, Regel } from "../regel.ts";
+import { ladeStellen, textDerStelle } from "../../auszug/stellen.ts";
+import { istInhaltsseite } from "../../wiki/seiten.ts";
+import { belegeAufFassungen } from "../../wiki/belege.ts";
+
+/** Zahlen und Daten: 14, 3,5, 1.200, 12.03.2026, 2026 */
+const ZAHL = /\d+(?:[.,:/]\d+)*/g;
+/** Zitate in deutschen, englischen, französischen und geraden Anführungszeichen */
+const ZITAT = /„([^“”"]+)[“”"]|“([^”]+)”|»([^«]+)«|"([^"]+)"/g;
+/** Der Kopf einer Marke (Callout-Zeile mit Kennung) ist keine prüfbare Aussage und zählt nicht als Zahl. */
+const MARKENKOPF = /^\[!(widerspruch|unbelegt)\][+-]?[ \t]*(?:[WU]-\d+(?![\w-])[ \t:]*)?/i;
+
+const BLOECKE = new Set(["paragraph", "heading", "tableCell"]);
+
+type Aussage = { text: string; labels: string[] };
+
+export const woertlich: Regel = {
+  name: "woertlich",
+  async pruefe({ wurzel, seiten }) {
+    const befunde: Befund[] = [];
+    for (const seite of seiten.filter(istInhaltsseite)) {
+      const belege = new Map(belegeAufFassungen(wurzel, seite.frontmatter?.sources).map((b) => [b.id, b]));
+      for (const aussage of aussagen(seite.baum)) {
+        const stellen: string[] = [];
+        for (const label of aussage.labels) {
+          const beleg = belege.get(label);
+          if (!beleg?.stelle) continue; // meldet fussnoten bzw. stellen
+          try {
+            const text = textDerStelle(await ladeStellen(wurzel, beleg.resource), beleg.stelle);
+            if (text !== null) stellen.push(klartext(text));
+          } catch {
+            // meldet stellen
+          }
+        }
+        if (stellen.length === 0) continue;
+        for (const wert of werte(aussage.text)) {
+          if (stellen.some((s) => enthaelt(s, wert))) continue;
+          const ids = aussage.labels.join(", ");
+          befunde.push({
+            regel: "woertlich",
+            datei: seite.datei,
+            meldung: `Beleg ${ids}: „${wert.text}“ steht nicht wörtlich in der belegten Stelle (${aussage.labels
+              .map((l) => belege.get(l)?.stelle)
+              .filter(Boolean)
+              .join(", ")})`,
+          });
+        }
+      }
+    }
+    return befunde;
+  },
+};
+
+/** Belegte Aussagen einer Seite in Lesereihenfolge (ohne Fußnotendefinitionen). */
+function aussagen(baum: Root): Aussage[] {
+  const ergebnis: Aussage[] = [];
+  visit(baum, (knoten, _i, eltern) => {
+    if (knoten.type === "footnoteDefinition") return "skip";
+    if (!BLOECKE.has(knoten.type) || eltern?.type === "footnoteDefinition") return;
+    let text = "";
+    let letzte: Aussage | null = null;
+    const gehe = (k: Nodes) => {
+      if (k.type === "footnoteReference") {
+        const label = k.label ?? k.identifier;
+        if (letzte && text.trim() === "") letzte.labels.push(label);
+        else {
+          letzte = { text, labels: [label] };
+          ergebnis.push(letzte);
+        }
+        text = "";
+      } else if ("value" in k && (k.type === "text" || k.type === "inlineCode")) {
+        text += k.value;
+      } else if ("children" in k) {
+        for (const kind of (k as Parent).children) gehe(kind as Nodes);
+      }
+    };
+    gehe(knoten as Nodes);
+    return "skip";
+  });
+  return ergebnis;
+}
+
+type Wert = { text: string; zahl: boolean };
+
+function werte(aussage: string): Wert[] {
+  const gefunden: Wert[] = [];
+  let rest = aussage.replace(MARKENKOPF, " ");
+  for (const z of aussage.matchAll(ZITAT)) {
+    const inhalt = normalisiere(z[1] ?? z[2] ?? z[3] ?? z[4] ?? "");
+    if (inhalt) gefunden.push({ text: inhalt, zahl: false });
+    rest = rest.replace(z[0], " "); // Zahlen in Zitaten prüft schon das Zitat
+  }
+  for (const z of rest.matchAll(ZAHL)) gefunden.push({ text: z[0], zahl: true });
+  return gefunden;
+}
+
+function enthaelt(stelle: string, wert: Wert): boolean {
+  if (!wert.zahl) return stelle.includes(wert.text);
+  const muster = new RegExp(`(?<![\\d])${wert.text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}(?![\\d])`);
+  return muster.test(stelle);
+}
+
+const parser = unified().use(remarkParse).use(remarkGfm);
+
+/** Markdown einer Stelle als Klartext (ohne Auszeichnung und Maskierung), Leerraum vereinheitlicht. */
+function klartext(markdown: string): string {
+  const teile: string[] = [];
+  visit(parser.parse(markdown), (k) => {
+    if (BLOECKE.has(k.type) || k.type === "code") {
+      teile.push(toString(k));
+      return "skip";
+    }
+  });
+  return normalisiere(teile.join(" "));
+}
+
+function normalisiere(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}

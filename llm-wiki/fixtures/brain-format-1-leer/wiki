@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Launcher eines Brain-Repos (ADR 0007). Kann genau zwei Dinge, Fachlogik gehört in die Engine:
+#   ./wiki einrichten [--engine <pfad>]   Engine finden (Pfad oder Quelle aus wiki-konfig.json) und
+#                                         die Engine das Brain einrichten lassen
+#   ./wiki <befehl> …                     die Engine mit der Brain-Wurzel starten
+# Wo die Engine liegt, steht in .wiki/engine.yaml (ignoriert, rechnerspezifisch; Felder typ, pfad).
+set -euo pipefail
+
+brain="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+engine_datei="$brain/.wiki/engine.yaml"
+
+starte() { # <engine-pfad> <argumente…>
+  local engine="$1"
+  shift
+  if [ ! -x "$engine/wiki" ]; then
+    echo "Fehler: Keine Engine unter $engine (dort fehlt ./wiki). Bitte ./wiki einrichten --engine <pfad> ausführen." >&2
+    exit 1
+  fi
+  WIKI_WURZEL="$brain" exec "$engine/wiki" "$@"
+}
+
+if [ "${1:-}" = "einrichten" ]; then
+  shift
+  engine=""
+  if [ "${1:-}" = "--engine" ]; then
+    [ -n "${2:-}" ] || { echo "Aufruf: ./wiki einrichten [--engine <pfad>]" >&2; exit 2; }
+    engine="$(cd -- "$2" 2>/dev/null && pwd)" || { echo "Fehler: Engine-Pfad $2 nicht gefunden." >&2; exit 1; }
+  else
+    quelle="$(sed -n 's/.*"engine-quelle"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$brain/wiki-konfig.json" 2>/dev/null | head -n 1)"
+    if [ -z "$quelle" ]; then
+      echo "Fehler: In wiki-konfig.json steht keine \"engine-quelle\". Bitte ./wiki einrichten --engine <pfad> verwenden." >&2
+      exit 1
+    fi
+    cache="${BRAIN_ENGINE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/brain-engine}"
+    engine="$cache/engine"
+    if [ -d "$engine/.git" ]; then
+      git -C "$engine" pull --ff-only --quiet || echo "Hinweis: Engine im Cache nicht aktualisiert, es bleibt der vorhandene Stand." >&2
+    else
+      mkdir -p "$cache"
+      git clone --quiet -- "$quelle" "$engine" || { echo "Fehler: Engine-Quelle $quelle ließ sich nicht klonen." >&2; exit 1; }
+    fi
+  fi
+  starte "$engine" einrichten
+fi
+
+if [ ! -f "$engine_datei" ]; then
+  echo "Dieses Brain ist auf diesem Rechner noch nicht eingerichtet: bitte ./wiki einrichten ausführen." >&2
+  exit 1
+fi
+typ="$(sed -n 's/^typ:[[:space:]]*//p' "$engine_datei" | head -n 1)"
+pfad="$(sed -n 's/^pfad:[[:space:]]*//p' "$engine_datei" | head -n 1)"
+if [ "$typ" != "pfad" ] || [ -z "$pfad" ]; then
+  echo "Fehler: .wiki/engine.yaml wird nicht verstanden (erwartet: typ: pfad und pfad: <ordner>). Bitte ./wiki einrichten ausführen." >&2
+  exit 1
+fi
+starte "$pfad" "$@"

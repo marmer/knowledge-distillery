@@ -1,0 +1,64 @@
+{
+  "quellen": [
+    {
+      "id": "betriebshandbuch",
+      "pfad": "raw/betriebshandbuch.md",
+      "fassungen": [
+        {
+          "pruefsumme": "008242db53e1cd254488a0a041dd9edd2c69b423065ebad2a24644738d386403",
+          "datei": "raw/fassungen/betriebshandbuch/008242db53e1.md",
+          "erkannt": "2026-12-10T23:08:37.521Z"
+        },
+        {
+          "pruefsumme": "3ee6cfb33db11a64c423f7482069ffd13da55506599a04f5b8e49fab2be6a95f",
+          "datei": "raw/fassungen/betriebshandbuch/3ee6cfb33db1.md",
+          "erkannt": "2026-12-10T23:08:37.927Z"
+        }
+      ]
+    },
+    {
+      "id": "dokument-beta",
+      "pfad": "raw/dokument-beta.docx",
+      "fassungen": [
+        {
+          "pruefsumme": "f03fee6dd39a1ccd5b2804ac28e89c319278e464b4d3aecf4bccef3b5a8a4e4e",
+          "datei": "raw/fassungen/dokument-beta/f03fee6dd39a.docx",
+          "erkannt": "2026-12-10T23:08:37.522Z"
+        }
+      ]
+    },
+    {
+      "id": "planung",
+      "pfad": "raw/planung.xlsx",
+      "fassungen": [
+        {
+          "pruefsumme": "ea1ad89ac5d35a0b6aad8065ba9b10c7a402838ad2fa5b4630d737b9783d171a",
+          "datei": "raw/fassungen/planung/ea1ad89ac5d3.xlsx",
+          "erkannt": "2026-12-10T23:08:37.928Z"
+        }
+      ]
+    },
+    {
+      "id": "scan-formular",
+      "pfad": "raw/scan-formular.pdf",
+      "fassungen": [
+        {
+          "pruefsumme": "5f629fc66d116e87c832a26428be55466d5389da532dd02e15c98c19df010e17",
+          "datei": "raw/fassungen/scan-formular/5f629fc66d11.pdf",
+          "erkannt": "2026-12-10T23:08:37.929Z"
+        }
+      ]
+    },
+    {
+      "id": "workshop-alpha",
+      "pfad": "raw/workshop-alpha.md",
+      "fassungen": [
+        {
+          "pruefsumme": "ef51bcd489ee8aba2a4c82d94cd31c71b7bb84f4941f16df87ba4edb1037bd2a",
+          "datei": "raw/fassungen/workshop-alpha/ef51bcd489ee.md",
+          "erkannt": "2026-12-10T23:08:37.522Z"
+        }
+      ]
+    }
+  ]
+}

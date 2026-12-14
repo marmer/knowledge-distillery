@@ -1,0 +1,4 @@
+# Ins Image kommen nur Manifest und Lockfile; der Quellcode wird eingehängt.
+*
+!package.json
+!package-lock.json

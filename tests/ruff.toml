@@ -1,0 +1,18 @@
+line-length = 100
+indent-width = 4
+target-version = "py310"
+
+[lint]
+# pycodestyle (E, W), pyflakes (F), Import-Reihenfolge (I), Fehlerquellen (B), veraltete Schreibweisen (UP).
+select = ["E", "F", "W", "I", "B", "UP"]
+# E501: Zeilenlänge regelt der Formatierer; lange Zeichenketten und Verweise lassen sich nicht umbrechen.
+ignore = ["E501"]
+
+[lint.isort]
+# Das Paket tests (from tests.support import …) gilt unabhängig vom Aufrufordner als eigener Code.
+known-first-party = ["tests"]
+
+[format]
+indent-style = "space"
+line-ending = "lf"
+quote-style = "double"

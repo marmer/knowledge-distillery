@@ -1,0 +1,36 @@
+Knowledge Distillery
+Copyright 2026 Mariano Mertinat
+
+Dieses Produkt steht unter der Apache License 2.0 (siehe LICENSE).
+
+Es enthält oder verwendet die folgenden Fremdkomponenten unter ihren eigenen
+Lizenzen.
+
+Quartz (MIT)
+  Die Wiki-Oberfläche (brain-ui/) baut beim Image-Build einen Klon von Quartz
+  (https://github.com/jackyzha0/quartz, Version laut brain-ui/Dockerfile).
+  Quartz ist nicht Teil dieses Repos. Copyright (c) 2021 jackyzha0, MIT-Lizenz.
+
+Lucide-Icons (ISC)
+  Die Icons des Portals (llm-wiki/src/dienst/seite.ts) stammen unverändert aus
+  lucide-static (https://lucide.dev) und sind inline als SVG eingebettet.
+  Copyright (c) Lucide Contributors, ISC-Lizenz.
+
+Schriften Inter und JetBrains Mono (SIL Open Font License 1.1)
+  Die Oberfläche nennt die Schriften in ihrer Gestaltung (CSS-Schriftlisten in
+  brain-ui/quartz.config.yaml und llm-wiki/src/dienst/seite.ts). Dieses Repo
+  enthält keine Schriftdateien; die Schriften werden nur referenziert und
+  stehen unter der SIL Open Font License 1.1.
+
+Agent-Skills (MIT)
+  Unter .agents/skills/ liegen Skills Dritter, die über skills-lock.json mit
+  Herkunft und Commit nachgewiesen sind: mattpocock/skills, JuliusBrussee/caveman,
+  blader/humanizer, marmbiz/humanizer-de und humanlayer/skills. Sie behalten ihre
+  eigenen Lizenzhinweise (siehe LICENSE und NOTICE in .agents/skills/humanizer/
+  und .agents/skills/humanizer-de/). humanizer-de enthält zudem Material aus
+  Wikipedia (CC BY-SA 4.0), vermerkt in dessen NOTICE.
+
+Abhängigkeiten
+  Die npm-Abhängigkeiten stehen in llm-wiki/package.json und
+  llm-wiki/package-lock.json; sie werden nicht mit diesem Repo verteilt und
+  behalten ihre eigenen Lizenzen.

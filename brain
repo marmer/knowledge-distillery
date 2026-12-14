@@ -1,0 +1,442 @@
+#!/usr/bin/env bash
+# Startskript der Wiki-Werkzeuge (Unterbau in llm-wiki/, ADR 0005).
+# Auf dem Rechner: baut bei Bedarf den Werkzeug-Container und führt den Befehl darin aus.
+# Im Container (BRAIN_IM_CONTAINER=1): führt den Befehl direkt mit Node aus.
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Aufruf: ./brain <befehl> [argumente]
+
+Knowledge Distillery: Die Befehle arbeiten auf der Wurzel eines Brains (BRAIN_WURZEL, vom Launcher des Brain-Repos
+gesetzt). Nur typecheck, stil und test betreffen die Engine selbst und brauchen kein Brain.
+
+  fassungen [--extern [--nur-zuordnen | --offen | --bekannte] [<auswahl>… [--kennung <kennung>]]]
+                       Quellen in raw/ prüfen: neu | geändert | unverändert | doppelt (JSON);
+                       mit --extern auch die externen Quellen aus .local/externe-quellen.txt
+                       (nur lesbar eingehängt) und bestehende Quellen per Prüfsumme ihrem
+                       Original zuordnen (zugeordnet | kopie-abweichend); --nur-zuordnen erfasst
+                       nichts Neues; --offen listet nur die noch nicht erfassten externen Dateien;
+                       --bekannte prüft alle Quellen mit bekannter Herkunft auf Änderungen
+                       (unverändert | geändert | unlesbar) und legt nichts Neues an;
+                       <auswahl> (<name>, <name>/<relativer Pfad>, quelle:<id> oder extern:…):
+                       nur diese externen Dateien, raw/ wird dann nicht gelesen;
+                       --kennung: neutrale Kennung für die eine gewählte Datei (neue Quelle)
+  auszug <fassung>     Markdown-Auszug mit Stellenmarken erzeugen, gibt den Pfad aus;
+                       --stellen: Stellenliste mit Größe je Stelle (JSON),
+                       --stelle <stelle>: nur diese Stelle samt Unterstellen (große Quellen)
+  transkription <fassung> <datei>
+                       Transkription eines Bildes (vom Agenten) neben der Fassung ablegen
+  vergleich <quelle> | <alte-fassung> <neue-fassung>
+                       Unterschied zwischen den Auszügen zweier Fassungen (JSON) und
+                       Seiten, deren Belege davon betroffen sind
+                       Status je Stelle: geändert | umsortiert | verschoben | hinzugefügt | entfernt;
+                       je Beleg: unverändert | verschoben | geändert | entfernt
+  pruefen [seiten… | --geaendert]
+                       Seiten in content/ prüfen (Format, Belege, Belegabdeckung beleg-fehlt, Verweise, abgeleitete Seiten,
+                       Kennungen der Marken: marken-kennung, Vermerk des Ziel-Stands: ziel-stand-vermerk, Kapitel der arc42-Seiten: arc42-kapitel);
+                       keine Befunde → Exit-Code 0;
+                       --geaendert: nur Seiten, die seit dem letzten Commit geändert oder neu sind
+  marken-kennung <widerspruch|unbelegt>
+                       nächste freie Kennung für eine Marke ausgeben (W-<nr> bzw. U-<nr>) und im
+                       Markenregister raw/markenregister.json festhalten; Nummern werden nie doppelt
+                       vergeben oder nach dem Auflösen einer Marke wiederverwendet
+  marken-umbenennen <kennung> <seite>
+                       nach einem Merge mit doppelt vergebener Kennung: die Marke auf <seite> (Pfad
+                       ab content/) bekommt eine neue freie Kennung, die alte wird auf der Seite
+                       überall ersetzt (JSON: alt, neu, seite); danach aufbereiten ausführen
+  protokoll <text…>    eigenen Protokolleintrag anlegen (protokoll/<zeit>-<kürzel>.md, gibt den Pfad
+                       aus); aufbereiten führt alle Einträge zu content/log.md zusammen, pruefen
+                       meldet ein veraltetes log.md (log-aktuell)
+  hinweise [seiten… | --geaendert]
+                       Hinweise für den Lint-Lauf (JSON): verwaiste Seiten, veraltete
+                       Antwortseiten, Quellen mit unbekannter Herkunft, Namen im Register ohne Eintrag auf diesem
+                       Rechner (herkunft-nicht-aufloesbar), Quellenseiten mit
+                       veraltetem Ziel-Stand (ziel-stand-veraltet); kein Fehler, Exit-Code immer 0
+  arc42-pruefragen [<kapitel>]
+                       Leitfaden je arc42-Kapitel (JSON): Zweck, Standardform, Prüffragen, empfohlene
+                       Darstellung; die Ziel-Seite ergänzt oder überschreibt die Prüffragen
+                       (Abschnitt „arc42-Prüffragen“, siehe Schema); <kapitel> 1–12: nur dieses
+  anlegen <zielpfad> [--engine-quelle <git-url>] [--name <name>] [--port <port>]
+                       neues Brain anlegen (leerer oder neuer Ordner, auch außerhalb des Repos): Konfiguration,
+                       Gerüst ohne arc42, Skill-Stubs, Launcher und Vorlage-AGENTS.md, kein Engine-Code;
+                       --engine-quelle trägt die Quelle für ./brain einrichten ein; legt mit Git auch das Repo an
+                       (git init -b main, ein Startcommit; ein Ziel mit nur einem leeren .git wird angenommen), ohne Git
+                       auf dem Rechner meldet es git.vorhanden: false (Exit 0), repo-einrichten holt es nach; danach einrichten, dann Skill brain-ziel.
+                       Trägt das Brain in die Registry der Engine ein (Name: --name, sonst Titel der Oberfläche bzw. Ordnername;
+                       gleiche Wurzel: nichts ändern; Name bei anderer Wurzel belegt: ablehnen, --name löst es).
+                       Vergibt den Brain-Port (Wunsch aus oberflaeche.port der Konfiguration, sonst der niedrigste freie
+                       ab 39002; --port wählt ihn, ungültig oder vergeben: ablehnen) und nennt ihn in der Ausgabe
+                       arc42 legt der erste Aufruf von ./brain skill brain-arc42 an
+  repo-einrichten      Repo-Schritt von anlegen nachholen (im Brain): git init -b main und Startcommit ohne Hooks; idempotent
+                       („nichtsZuTun“, sobald das Brain Commits hat); nötig, wenn anlegen ohne Git lief (git.vorhanden: false)
+  einrichten [--name <name>] [--port <port>]
+                       Brain auf diesem Rechner einrichten (ruft der Launcher des Brains auf, BRAIN_WURZEL = Brain):
+                       schreibt .brain/engine.yaml (typ: pfad, pfad: Engine), ignoriert sie in .gitignore, erzeugt die Stubs
+                       und trägt das Brain in die Registry der Engine ein (wie bei anlegen, auch der Brain-Port; benennt nie um)
+  port <name> <port>   einem Brain der Registry einen anderen Brain-Port zuweisen (vergebene Ports werden abgelehnt)
+  liste [--json]       die registrierten Brains: Name, Titel, Port, Format, Wurzel; Brains außerhalb des Versionsfensters
+                       mit Hinweis (Registry: ~/.config/brain-engine/registry.json oder BRAIN_REGISTRY); gestartet wird mit
+                       ./startBrainUI.sh start <name>
+  schema               Schema der Engine ausgeben (Konventionen für Seiten, Belege und Bereiche); ein Brain trägt es nicht
+  migrieren            Brain im Versionsfenster (Format 1) auf das aktuelle Format (2) heben: Konfiguration, Frontmatter-Felder,
+                       Launcher, Skill-Stubs, .gitignore; erzeugt genau einen Commit im Brain-Repo (verlangt sauberen
+                       Arbeitsbaum), läuft nie automatisch. Schreibende Befehle verlangen Format 2 und melden sonst „bitte
+                       migrieren“; ein Brain mit altem Launcher: BRAIN_WURZEL=<brain> <engine>/brain migrieren
+  ui <name> [--env]    Plan für den Oberflächen-Start eines Brains aus der Registry (Nutzer-Registry ~/.config/brain-engine/registry.json oder
+                       BRAIN_REGISTRY; Einträge: name, wurzel, optional gruppe): mischt Engine-Standard und den Abschnitt
+                       „oberflaeche“ (titel, port, styling) der Brain-Konfiguration, schreibt die Quartz-Konfiguration nach
+                       .brain/ui/<name>/ und gibt den Plan als JSON aus (--env: Shell-Zuweisungen); gestartet wird mit
+                       ./startBrainUI.sh start <name>
+  skill <name>       Anleitung samt Hilfsdateien eines Engine-Skills in der Version dieser Engine ausgeben
+  stubs                Skill-Stubs im Brain erzeugen oder aktualisieren (.agents/skills/<name>/SKILL.md, Softlinks unter .claude/skills);
+                       eigene Skills daneben bleiben unberührt; pruefen meldet fehlende und veraltete Stubs
+  aufbereiten          index.md je Ordner (Bereiche über der Grenze x-brain-index-grenze gestuft in Unter-Indizes), pruefkorb.md und log.md (aus protokoll/) in content/ erzeugen; im Bereich arc42 die Übersicht der Kapitel
+  kennzahlen           Messwerte für die Retro (JSON), u. a. Belegabdeckung und ob eine Suche nötig wird (Grenze: Feld x-brain-index-grenze der Ziel-Seite)
+  suche <begriffe> [--max <n>]
+                       einfache Volltextsuche über content/ (JSON): Seitenpfad, Titel, Gewicht und
+                       Textstelle je Treffer; alle Begriffe müssen vorkommen, Titel vor Beschreibung
+                       vor Text; ohne Beachtung von Groß-/Kleinschreibung und Umlauten; Exit 0 auch ohne Treffer
+  typecheck [<pfad>]   TypeScript des Unterbaus (src und test) mit tsc prüfen, ohne Ausgabe;
+                       Typfehler mit Datei und Zeile, Exit-Code ≠ 0; <pfad> (Datei oder Ordner):
+                       stattdessen diese Dateien mit denselben Einstellungen
+  stil [<pfad>…] [--korrigieren]
+                       Lint und Formatierung prüfen: TypeScript und JSON mit Biome (llm-wiki/biome.json),
+                       Python mit ruff (tests/ruff.toml); ohne <pfad> der Unterbau und tests/, mit <pfad>
+                       Dateien oder Ordner (rekursiv); Verstöße mit Datei und Zeile, Exit-Code ≠ 0;
+                       ändert ohne --korrigieren nichts, mit --korrigieren behebt es, was automatisch geht;
+                       content/ und raw/ werden nie geprüft oder verändert; der Pre-Commit-Hook
+                       (.githooks/pre-commit) ruft es auf den gestageten Dateien auf, ./brain aktiviert
+                       ihn beim ersten Aufruf im Klon selbst (core.hooksPath), Rückbau:
+                       git config --unset core.hooksPath
+  test                 Typecheck, Stil, dann Testsuite des Unterbaus ausführen (bei Typfehlern oder
+                       Stilverstößen Abbruch)
+  test --host          Host-Tests (pytest in tests/: Launcher, Docker, Hooks) auf diesem Rechner ausführen,
+                       parallel mit pytest-xdist (--dist load, Worker: BRAIN_TEST_WORKER, Standard 4);
+                       legt die venv .brain/host-venv bei Bedarf an (braucht python3 und Netz für pip);
+                       weitere Argumente gehen an pytest, z. B. test --host -k completion für
+                       Zwischenläufe (vor dem Merge läuft der volle Lauf)
+
+Alle Befehle laufen in einem Docker-Container; eine lokale Node-Installation ist nicht nötig.
+
+Tab-Completion (Bash): Der erste Aufruf von ./brain installiert sie nach
+${XDG_DATA_HOME:-~/.local/share}/bash-completion/completions/brain und meldet das einmal; sie wirkt in einer neuen Shell.
+BRAIN_KEINE_COMPLETION=1 verhindert Installation und Aktualisierung; Rückbau: die Datei löschen.
+USAGE
+}
+
+case "${1:-}" in
+  ""|-h|--help) usage; exit 0 ;;
+esac
+
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# test --host: die Hosthälfte dieses Skripts erreichen die Node-Tests im Container nie; hier läuft pytest.
+if [ "${BRAIN_IM_CONTAINER:-}" != "1" ] && [ "$1" = "test" ] && [ "${2:-}" = "--host" ]; then
+  # Worker-Zahl: positive ganze Zahl oder "auto" (pytest-xdist); alles andere bricht vor der venv-Arbeit ab.
+  case "${BRAIN_TEST_WORKER:-4}" in
+    auto) ;;
+    *[!0-9]*|0*|"") echo "Fehler: BRAIN_TEST_WORKER=${BRAIN_TEST_WORKER} ist ungültig (erwartet: positive ganze Zahl oder auto, Standard 4)." >&2; exit 1 ;;
+    [1-9]|[1-9][0-9]*) ;;
+    *) echo "Fehler: BRAIN_TEST_WORKER=${BRAIN_TEST_WORKER} ist ungültig (erwartet: positive ganze Zahl oder auto, Standard 4)." >&2; exit 1 ;;
+  esac
+  venv="$repo/.brain/host-venv"
+  # Gepinnt auf die Versionen, mit denen die Suite gemessen und grün gelaufen ist (pytest 9.2.0, pytest-xdist 3.9.0,
+  # PyYAML 6.0.4). Ändert sich der Pin, installiert der nächste Lauf nach (Marker .pins in der venv).
+  pins=(pytest==9.2.0 pyyaml==6.0.4 pytest-xdist==3.9.0)
+  neu_angelegt=0
+  if [ ! -x "$venv/bin/python" ]; then
+    python3 -m venv "$venv" || { echo "Fehler: python3 -m venv schlug fehl (python3-venv installiert?)." >&2; exit 1; }
+    neu_angelegt=1
+  fi
+  importierbar() { "$venv/bin/python" -c "import pytest, yaml, xdist" 2>/dev/null; }
+  if [ "$(cat "$venv/.pins" 2>/dev/null || true)" != "${pins[*]}" ] || ! importierbar; then
+    if "$venv/bin/pip" install --quiet "${pins[@]}"; then
+      echo "${pins[*]}" > "$venv/.pins"
+    elif [ "$neu_angelegt" = "0" ] && importierbar; then
+      echo "Warnung: pip install ${pins[*]} schlug fehl; die vorhandene venv läuft mit ihren Paketen weiter." >&2
+    else
+      # Nur eine in diesem Aufruf neu angelegte (also leere) venv wird verworfen; eine vorhandene bleibt erhalten.
+      [ "$neu_angelegt" = "1" ] && rm -rf -- "$venv"
+      echo "Fehler: pip install ${pins[*]} schlug fehl." >&2
+      exit 1
+    fi
+  fi
+  # Ändert der Lauf versionierte Dateien, meldet das ./brain test, damit ein späterer Stil-Lauf nicht überrascht.
+  cd "$repo" && unset TMPDIR
+  vorher="$(git status --porcelain 2>/dev/null || true)"
+  status=0
+  "$venv/bin/python" -m pytest tests -n "${BRAIN_TEST_WORKER:-4}" --dist load "${@:3}" || status=$?
+  nachher="$(git status --porcelain 2>/dev/null || true)"
+  [ "$vorher" = "$nachher" ] || echo "Warnung: Die Host-Tests haben Dateien im Klon verändert (git status vorher/nachher verschieden); ./brain stil prüfen." >&2
+  exit "$status"
+fi
+
+if [ "${BRAIN_IM_CONTAINER:-}" = "1" ]; then
+  if [ "$1" = "test" ]; then
+    shift
+    if ! node "$repo/llm-wiki/src/cli.ts" typecheck; then
+      echo "Abbruch: Typfehler im Unterbau (./brain typecheck); die Tests laufen erst danach." >&2
+      exit 1
+    fi
+    if ! node "$repo/llm-wiki/src/cli.ts" stil; then
+      echo "Abbruch: Stilverstöße (./brain stil, behebbar mit --korrigieren); die Tests laufen erst danach." >&2
+      exit 1
+    fi
+    # Node-Kompiliercache (Node-Doku, „Module compile cache“): Ordner im Container, nie auf dem Rechner;
+    # der Container läuft mit --rm, der Ordner verschwindet mit ihm. Der Cache macht jeden ./brain-Aufruf
+    # aus den Tests spürbar schneller (gemessen 440 auf 290 ms je Einzelaufruf; im ganzen Lauf rund 12 Prozent,
+    # 192 auf 169 s). Der trap räumt den Ordner auch bei Abbruch auf.
+    ncc="$(mktemp -d /tmp/brain-node-cache.XXXXXX)"
+    trap 'rm -rf -- "$ncc"' EXIT
+    status=0
+    NODE_COMPILE_CACHE="$ncc" node --test --test-reporter=spec "$@" "$repo/llm-wiki/test/**/*.test.ts" || status=$?
+    echo "Hinweis: Die Hosthälfte von ./brain prüft ./brain test --host (pytest, auf dem Rechner)." >&2
+    exit "$status"
+  fi
+  exec node "$repo/llm-wiki/src/cli.ts" "$@"
+fi
+
+# Pre-Commit-Hook (.githooks/pre-commit, ./brain stil): Git führt versionierte Hooks nie von selbst aus.
+# Deshalb setzt der erste Aufruf in einem Klon ohne gesetzten core.hooksPath ihn lokal (nur Klon-
+# Konfiguration) auf .githooks und meldet das einmal. Ein anders gesetzter Wert bleibt unberührt;
+# Rückbau: git config --unset core.hooksPath
+if [ -f "$repo/.githooks/pre-commit" ] && [ -z "$(git -C "$repo" config --get core.hooksPath 2>/dev/null)" ] \
+  && git -C "$repo" rev-parse --git-dir >/dev/null 2>&1 \
+  && git -C "$repo" config --local core.hooksPath .githooks 2>/dev/null; then
+  echo "Hinweis: Pre-Commit-Hook aktiviert (core.hooksPath=.githooks, nur in diesem Klon); Rückbau: git config --unset core.hooksPath" >&2
+fi
+
+# Completion (llm-wiki/launcher/brain-completion.bash): Fehlt die Datei im Nutzerverzeichnis, kopiert der erste Aufruf sie
+# dorthin und meldet das einmal; ist die installierte Version (Kopfzeile "# brain-completion-version: N") kleiner als die
+# der Engine, wird sie aktualisiert und gemeldet. Gleiche oder neuere Versionen bleiben unberührt (mehrere Engine-Klone).
+# Läuft ohne Docker; Fehler (z. B. schreibgeschütztes Home) brechen ./brain nie ab.
+# BRAIN_KEINE_COMPLETION=1 installiert und aktualisiert nichts; Rückbau: die Datei löschen.
+# Die Entwickler-Befehle der Engine (test, stil, typecheck; auch Pre-Commit-Hook) berühren das Nutzerverzeichnis nie.
+# BRAIN_BASH_COMPLETION_PFAD übersteuert den Pfad, an dem das Paket bash-completion erkannt wird (Tests).
+if [ "${BRAIN_KEINE_COMPLETION:-}" != "1" ] && case "$1" in test|stil|typecheck) false ;; *) true ;; esac \
+  && [ -f "$repo/llm-wiki/launcher/brain-completion.bash" ] \
+  && [ -n "${XDG_DATA_HOME:-${HOME:-}}" ]; then
+  comp_quelle="$repo/llm-wiki/launcher/brain-completion.bash"
+  comp_ziel="${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions/brain"
+  comp_version() { sed -n '1s/^# brain-completion-version: \([0-9][0-9]*\)$/\1/p' "$1" 2>/dev/null; }
+  comp_neu="$(comp_version "$comp_quelle")"
+  comp_aktion=""
+  if [ ! -e "$comp_ziel" ]; then
+    comp_aktion="installiert"
+  elif [ -n "$comp_neu" ]; then
+    comp_alt="$(comp_version "$comp_ziel")"
+    if [ -z "$comp_alt" ] || [ "$comp_alt" -lt "$comp_neu" ]; then comp_aktion="aktualisiert"; fi
+  fi
+  if [ -n "$comp_aktion" ] && mkdir -p -- "$(dirname -- "$comp_ziel")" 2>/dev/null \
+    && cp -- "$comp_quelle" "$comp_ziel" 2>/dev/null; then
+    echo "Hinweis: Completion $comp_aktion ($comp_ziel); wirkt in einer neuen Shell; Rückbau: rm $comp_ziel; abschalten: BRAIN_KEINE_COMPLETION=1" >&2
+    comp_paket="${BRAIN_BASH_COMPLETION_PFAD:-/usr/share/bash-completion/bash_completion}"
+    if [ ! -e "$comp_paket" ] && { [ -n "${BRAIN_BASH_COMPLETION_PFAD:-}" ] || [ ! -e /etc/bash_completion ]; }; then
+      echo "Hinweis: Das Paket bash-completion fehlt auf diesem Rechner; ohne es vervollständigt Bash nichts." >&2
+    fi
+  fi
+fi
+
+docker="${BRAIN_DOCKER:-docker}"
+
+if ! command -v "$docker" >/dev/null 2>&1 || ! "$docker" version --format '{{.Server.Version}}' >/dev/null 2>&1; then
+  echo "Nicht ausgeführt (nicht geprüft): Docker ist nicht erreichbar." >&2
+  echo "./brain läuft nur im Container. Bitte Docker starten und erneut aufrufen." >&2
+  exit 3
+fi
+
+# Das Image-Tag hängt nur an Dockerfile, Manifest und Lockfile: Gibt es das Image
+# schon, entfällt der Build. Sonst baut Docker in Schichten, und npm ci läuft nur
+# neu, wenn sich package.json oder der Lockfile geändert haben.
+stand=$(cd "$repo/llm-wiki" && cat Dockerfile package.json package-lock.json | sha256sum | cut -c1-12)
+image="llm-wiki-werkzeug:$stand"
+if ! "$docker" image inspect "$image" >/dev/null 2>&1; then
+  echo "Baue Werkzeug-Container $image …" >&2
+  if ! build_log=$(DOCKER_BUILDKIT=1 "$docker" build --quiet --tag "$image" "$repo/llm-wiki" 2>&1); then
+    echo "Fehler: Der Werkzeug-Container ließ sich nicht bauen:" >&2
+    echo "$build_log" >&2
+    exit 1
+  fi
+fi
+
+tty=()
+[ -t 0 ] && [ -t 1 ] && tty=(--tty --interactive)
+
+# Externe Quellen (.local/externe-quellen.txt, Zeilen „<name> <absoluter Pfad>“) nur bei
+# --extern einhängen: schreibgeschützt (:ro) und unter demselben Pfad wie auf dem Rechner.
+# Fehlt ein Pfad, bricht das Skript ab, bevor Docker ihn als leeren Ordner anlegen könnte.
+extern=()
+if [[ " $* " == *" --extern "* ]] && [ -f "$repo/.local/externe-quellen.txt" ]; then
+  nr=0
+  while IFS= read -r zeile || [ -n "$zeile" ]; do
+    nr=$((nr + 1))
+    zeile="${zeile#"${zeile%%[![:space:]]*}"}"
+    [ -z "$zeile" ] || [ "${zeile:0:1}" = "#" ] && continue
+    name="${zeile%%[[:space:]]*}"
+    pfad="${zeile#"$name"}"
+    pfad="${pfad#"${pfad%%[![:space:]]*}"}"
+    pfad="${pfad%"${pfad##*[![:space:]]}"}"
+    if [ "${pfad:0:1}" != "/" ] || [[ "$pfad" == *:* ]]; then
+      echo "Fehler: .local/externe-quellen.txt, Zeile $nr: erwartet „<name> <absoluter Pfad>“ (ohne „:“)." >&2
+      exit 2
+    fi
+    if [ ! -e "$pfad" ]; then
+      echo "Fehler: Externe Quelle „$name“ nicht gefunden (Eintrag in .local/externe-quellen.txt)." >&2
+      exit 1
+    fi
+    extern+=(--volume "$pfad:$pfad:ro")
+  done < "$repo/.local/externe-quellen.txt"
+fi
+
+# Liegt das Git-Verzeichnis außerhalb des Repos (Git-Worktree), wird es nur lesbar
+# eingehängt, damit git im Container den versionierten Stand sieht (z. B. für anlegen).
+gitdir=()
+if gemeinsam="$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" \
+  && [ -d "$gemeinsam" ] && [[ "$gemeinsam/" != "$repo/"* ]] && [[ "$gemeinsam" != *:* ]]; then
+  gitdir=(--volume "$gemeinsam:$gemeinsam:ro")
+fi
+
+# Brain außerhalb des Repos (Launcher eines Brain-Repos setzt BRAIN_WURZEL): unter demselben Pfad einhängen.
+brain=()
+if [ -n "${BRAIN_WURZEL:-}" ] && [ -d "$BRAIN_WURZEL" ] && [[ "$BRAIN_WURZEL" != *:* ]]; then
+  wurzel_abs="$(cd -- "$BRAIN_WURZEL" && pwd)"
+  if [ "$wurzel_abs" != "$repo" ] && [[ "$wurzel_abs/" != "$repo/"* ]]; then
+    brain=(--volume "$wurzel_abs:$wurzel_abs")
+  fi
+fi
+
+# Registry (ADR 0008): BRAIN_REGISTRY oder der Standard im Nutzerverzeichnis (XDG_CONFIG_HOME, sonst ~/.config).
+# Die Engine bekommt den Ort immer übergeben. Ohne eigenen Ort kennzeichnet BRAIN_REGISTRY_STANDARD den Standard,
+# damit die Übernahme der alten Registry aus dem Engine-Klon auch im Container greift.
+reg_datei="${BRAIN_REGISTRY:-${XDG_CONFIG_HOME:-$HOME/.config}/brain-engine/registry.json}"
+reg_art=()
+if [ -z "${BRAIN_REGISTRY:-}" ]; then reg_art=(--env "BRAIN_REGISTRY_STANDARD=ja"); fi
+registry=()
+# anlegen, einrichten und port schreiben die Registry: Ihr Ordner wird schreibbar eingehängt (nicht die Datei, denn das
+# atomare Ersetzen per Umbenennen geht nicht auf einer eingehängten Datei) und vorab angelegt.
+if [ "$1" = "anlegen" ] || [ "$1" = "einrichten" ] || [ "$1" = "port" ]; then
+  if [[ "$reg_datei" == *:* ]]; then
+    echo "Fehler: Der Pfad der Registry darf kein „:“ enthalten." >&2
+    exit 2
+  fi
+  reg_ordner="$(dirname -- "$reg_datei")"
+  mkdir -p -- "$reg_ordner"
+  reg_abs="$(cd -- "$reg_ordner" && pwd)/$(basename -- "$reg_datei")"
+  if [[ "$reg_abs" != "$repo/"* ]]; then
+    registry+=(--volume "$(dirname -- "$reg_abs"):$(dirname -- "$reg_abs")")
+  fi
+  registry+=(--env "BRAIN_REGISTRY=$reg_abs" ${reg_art[@]+"${reg_art[@]}"})
+fi
+
+# ui <name>, portal und liste: Registry und die Brains darin einhängen, damit der Befehl ihre Konfiguration im
+# Container lesen kann (nur lesend, unter demselben Pfad). Fehlt die Datei, bekommt die Engine trotzdem den Ort.
+if [ "$1" = "ui" ] || [ "$1" = "portal" ] || [ "$1" = "liste" ]; then
+  if [ -d "$(dirname -- "$reg_datei")" ]; then
+    reg_abs="$(cd -- "$(dirname -- "$reg_datei")" && pwd)/$(basename -- "$reg_datei")"
+  else
+    reg_abs="$reg_datei"
+  fi
+  if [ -f "$reg_abs" ]; then
+    if [[ "$reg_abs" != "$repo/"* ]] && [[ "$reg_abs" != *:* ]]; then
+      registry+=(--volume "$reg_abs:$reg_abs:ro")
+    fi
+    while IFS= read -r pfad; do
+      if [ -d "$pfad" ] && [[ "$pfad" != *:* ]] && [[ "$pfad/" != "$repo/"* ]] && [ "$pfad" != "${wurzel_abs:-}" ]; then
+        registry+=(--volume "$pfad:$pfad:ro")
+      fi
+    done < <(grep -o '"wurzel"[[:space:]]*:[[:space:]]*"[^"]*"' "$reg_abs" | sed 's/^"wurzel"[[:space:]]*:[[:space:]]*"\(.*\)"$/\1/')
+  fi
+  registry+=(--env "BRAIN_REGISTRY=$reg_abs" ${reg_art[@]+"${reg_art[@]}"})
+fi
+
+# portal: BRAIN_PORTAL_ORDNER (absoluter Pfad) lenkt den Ausgabeort der Portal-Dateien um (Standard: .brain/portal im Klon);
+# der Ordner wird hier angelegt (sonst legte Docker ihn als root an) und unter demselben Pfad schreibbar eingehängt.
+if [ "$1" = "portal" ] && [ -n "${BRAIN_PORTAL_ORDNER:-}" ]; then
+  if [ "${BRAIN_PORTAL_ORDNER:0:1}" != "/" ] || [[ "$BRAIN_PORTAL_ORDNER" == *:* ]]; then
+    echo "Fehler: BRAIN_PORTAL_ORDNER muss ein absoluter Pfad ohne „:“ sein." >&2
+    exit 2
+  fi
+  mkdir -p -- "$BRAIN_PORTAL_ORDNER"
+  portal_ordner="$(cd -- "$BRAIN_PORTAL_ORDNER" && pwd)"
+  if [[ "$portal_ordner/" != "$repo/"* ]]; then
+    registry+=(--volume "$portal_ordner:$portal_ordner")
+  fi
+  registry+=(--env "BRAIN_PORTAL_ORDNER=$portal_ordner")
+fi
+
+# portal: BRAIN_PORTAL_BEISPIELPORT (Port der Beispiel-Instanz, Standard 39001) an die Engine durchreichen; sie prüft den Wert.
+if [ "$1" = "portal" ] && [ -n "${BRAIN_PORTAL_BEISPIELPORT:-}" ]; then
+  registry+=(--env "BRAIN_PORTAL_BEISPIELPORT=$BRAIN_PORTAL_BEISPIELPORT")
+fi
+
+# anlegen <zielpfad>: Das Ziel darf außerhalb des Repos liegen. Es wird hier angelegt
+# (sonst legte Docker es als root an), unter demselben Pfad eingehängt und absolut
+# übergeben; ob es leer ist, prüft der Befehl im Container. Lehnt er ab, werden die
+# hier angelegten Ordner wieder entfernt (nur leere, rmdir).
+argumente=("$@")
+ziel=()
+angelegt=()
+if [ "$1" = "anlegen" ] && [ "$#" -ge 2 ] && [[ "$2" != --* ]]; then
+  if [[ "$2" == *:* ]]; then
+    echo "Fehler: Zielpfad darf kein „:“ enthalten." >&2
+    exit 2
+  fi
+  if [ ! -e "$2" ]; then
+    neu="$2"
+    while [ ! -e "$neu" ]; do
+      angelegt+=("$neu")
+      neu="$(dirname -- "$neu")"
+    done
+    mkdir -p -- "$2"
+  fi
+  if [ -d "$2" ]; then
+    absolut="$(cd -- "$2" && pwd)"
+  else
+    absolut="$(cd -- "$(dirname -- "$2")" && pwd)/$(basename -- "$2")"
+  fi
+  argumente=(anlegen "$absolut" "${@:3}")
+  ziel=(--volume "$absolut:$absolut")
+fi
+
+# Git-Identität des Brains (bzw. dieses Klons) mitgeben: Der Container kennt die Konfiguration des Rechners
+# nicht, migrieren erzeugt aber einen Commit. Ohne gesetzte Identität nimmt der Befehl eine feste.
+gitid=()
+for feld in name email; do
+  wert="$(git -C "${BRAIN_WURZEL:-$repo}" config --get "user.$feld" 2>/dev/null || true)"
+  if [ -n "$wert" ]; then
+    gitid+=(--env "GIT_AUTHOR_${feld^^}=$wert" --env "GIT_COMMITTER_${feld^^}=$wert")
+  fi
+done
+
+# Git auf diesem Rechner? Der Container hat immer eines; anlegen und repo-einrichten richten das Repo des Brains aber
+# nur ein, wenn der Aufrufer Git hat (sonst meldet anlegen git.vorhanden=false, der Skill fragt nach der Einrichtung).
+gitda=nein
+command -v git >/dev/null 2>&1 && gitda=ja
+
+# Repo unter demselben Pfad wie auf dem Rechner, damit ausgegebene Pfade überall gelten.
+lauf=("$docker" run --rm "${tty[@]}"
+  --user "$(id -u):$(id -g)"
+  --env BRAIN_AUFRUFER_UID="$(id -u)"
+  --env BRAIN_WURZEL
+  --env "BRAIN_GIT=$gitda"
+  ${gitid[@]+"${gitid[@]}"}
+  --volume "$repo:$repo"
+  --volume llm-wiki-npm-cache:/home/wiki/.npm
+  ${gitdir[@]+"${gitdir[@]}"}
+  ${extern[@]+"${extern[@]}"}
+  ${ziel[@]+"${ziel[@]}"}
+  ${brain[@]+"${brain[@]}"}
+  ${registry[@]+"${registry[@]}"}
+  --workdir "$repo"
+  "$image" "$repo/brain" "${argumente[@]}")
+
+if [ "${#angelegt[@]}" -eq 0 ]; then
+  exec "${lauf[@]}"
+fi
+status=0
+"${lauf[@]}" || status=$?
+if [ "$status" -ne 0 ]; then
+  for ordner in "${angelegt[@]}"; do rmdir -- "$ordner" 2>/dev/null || break; done
+fi
+exit "$status"

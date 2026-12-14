@@ -1,0 +1,34 @@
+// Regel: Jeder Beleg auf eine Fassung nennt eine Stelle (Feld stelle), und der Auszug dieser
+// Fassung hat dafür eine Stellenmarke. Fehlt der Auszug, wird er erzeugt (er ist nicht versioniert).
+import { felder } from "../../felder.ts";
+import type { Befund, Regel } from "../regel.ts";
+import { ladeStellen, textDerStelle } from "../../auszug/stellen.ts";
+import { belegeAufFassungen } from "../../wiki/belege.ts";
+import { istInhaltsseite } from "../../wiki/seiten.ts";
+
+export const stellen: Regel = {
+  name: "stellen",
+  async pruefe({ wurzel, seiten }) {
+    const befunde: Befund[] = [];
+    for (const seite of seiten.filter(istInhaltsseite)) {
+      const melde = (meldung: string) => befunde.push({ regel: "stellen", datei: seite.datei, meldung });
+      for (const beleg of belegeAufFassungen(wurzel, seite.frontmatter?.sources)) {
+        if (!beleg.stelle) {
+          melde(`Beleg ${beleg.id} ohne ${felder.stelle} (Stelle aus der Stellenmarke des Auszugs)`);
+          continue;
+        }
+        let text: string | null;
+        try {
+          text = textDerStelle(await ladeStellen(wurzel, beleg.resource), beleg.stelle);
+        } catch (fehler) {
+          melde(`Beleg ${beleg.id}: Auszug von ${beleg.resource} nicht erzeugbar: ${(fehler as Error).message}`);
+          continue;
+        }
+        if (text === null) {
+          melde(`Beleg ${beleg.id}: Stelle „${beleg.stelle}“ fehlt im Auszug von ${beleg.resource}`);
+        }
+      }
+    }
+    return befunde;
+  },
+};

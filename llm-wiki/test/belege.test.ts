@@ -1,0 +1,174 @@
+// Belegprüfung in `./brain pruefen`: Fußnote ↔ sources[].id, Stelle im Auszug, wörtliche Übereinstimmung.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { neuesRepo, brainCli } from "./hilfen.ts";
+
+type Befund = { regel: string; datei: string; meldung: string };
+
+const FASSUNG = "raw/fassungen/workshop/abc123def456.md";
+
+/** Synthetische Quelle: Auszug hat die Stellen Abschnitt 1, 1.1, 1.2 und 2. */
+const QUELLE = `# Termine
+
+Der Workshop fand am 12.03.2026 statt.
+
+## Teilnehmende
+
+Es nahmen 14 Personen teil.
+
+## Ziele
+
+Leitsatz: „Wissen vor Werkzeug“.
+
+# Systeme
+
+Es gibt 3 Systeme.
+`;
+
+type Beleg = { id: string; stelle?: string; resource?: string };
+
+function seite(belege: Beleg[], koerper: string): string {
+  const sources = belege
+    .map(
+      (b) =>
+        `  - id: ${b.id}\n    resource: ${b.resource ?? FASSUNG}` +
+        (b.stelle === undefined ? "" : `\n    x-brain-stelle: ${b.stelle}`),
+    )
+    .join("\n");
+  return `---
+type: quelle
+title: Workshop
+description: Eine Beispielquelle
+sources:
+${sources}
+generated:
+  by: test/0
+  at: 2026-01-01T00:00:00Z
+---
+
+${koerper}`;
+}
+
+/** Repo mit einer Seite, aufbereitet; liefert die Befunde der Belegregeln. */
+function pruefe(belege: Beleg[], koerper: string): Befund[] {
+  const repo = neuesRepo({ [FASSUNG]: QUELLE, "content/quellen/workshop.md": seite(belege, koerper) });
+  assert.equal(brainCli(repo, "aufbereiten").code, 0);
+  const r = brainCli(repo, "pruefen");
+  return JSON.parse(r.stdout) as Befund[];
+}
+
+test("korrekt belegte Seite (Stelle mit Titel, Unterabschnitte, Zahlen, Datum, Zitat) → keine Befunde", () => {
+  const liste = pruefe(
+    [
+      { id: "ws-termin", stelle: "Abschnitt 1 – Termine" },
+      { id: "ws-ziel", stelle: "Abschnitt 1.2" },
+      { id: "ws-systeme", stelle: "Abschnitt 2" },
+    ],
+    `Am 12.03.2026 kamen 14 Personen zum Workshop.[^ws-termin] Der Leitsatz lautet „Wissen vor Werkzeug“.[^ws-ziel]
+
+| Thema | Stand |
+|---|---|
+| Systeme | 3 Systeme[^ws-systeme] |
+
+[^ws-termin]: Workshop, Abschnitt 1 – Termine
+[^ws-ziel]: Workshop, Abschnitt 1.2 – Ziele
+[^ws-systeme]: Workshop, Abschnitt 2 – Systeme
+`,
+  );
+
+  assert.deepEqual(liste, []);
+});
+
+test("Stelle fehlt im Auszug der belegten Fassung → ein Befund stellen", () => {
+  const liste = pruefe(
+    [{ id: "ws-1", stelle: "Abschnitt 7" }],
+    "Es gab einen Workshop.[^ws-1]\n\n[^ws-1]: Workshop, Abschnitt 7\n",
+  );
+
+  assert.deepEqual(
+    liste.map((b) => b.regel),
+    ["stellen"],
+  );
+  assert.match(liste[0].meldung, /ws-1/);
+  assert.match(liste[0].meldung, /Abschnitt 7/);
+});
+
+test("Beleg auf eine Fassung ohne x-brain-stelle → ein Befund stellen", () => {
+  const liste = pruefe([{ id: "ws-1" }], "Es gab einen Workshop.[^ws-1]\n\n[^ws-1]: Workshop\n");
+
+  assert.deepEqual(
+    liste.map((b) => b.regel),
+    ["stellen"],
+  );
+  assert.match(liste[0].meldung, /x-brain-stelle/);
+});
+
+for (const [fall, aussage, fremd] of [
+  ["Zahl", "Es nahmen 15 Personen teil.", "15"],
+  ["Datum", "Der Workshop fand am 13.03.2026 statt.", "13.03.2026"],
+  ["Zitat", "Leitsatz: „Wissen statt Werkzeug“.", "Wissen statt Werkzeug"],
+  ["Zahl aus einer anderen Stelle", "Es gibt 3 Systeme.", "3"],
+]) {
+  test(`${fall} nicht wörtlich in der belegten Stelle → ein Befund woertlich`, () => {
+    const liste = pruefe(
+      [
+        { id: "ws-gut", stelle: "Abschnitt 1" },
+        { id: "ws-1", stelle: "Abschnitt 1" },
+      ],
+      `Am 12.03.2026 war Workshop.[^ws-gut] ${aussage}[^ws-1]\n\n[^ws-gut]: Workshop, Abschnitt 1\n[^ws-1]: Workshop, Abschnitt 1\n`,
+    );
+
+    assert.deepEqual(
+      liste.map((b) => b.regel),
+      ["woertlich"],
+      JSON.stringify(liste),
+    );
+    assert.match(liste[0].meldung, /ws-1/);
+    assert.ok(liste[0].meldung.includes(fremd), liste[0].meldung);
+  });
+}
+
+test("Markenkopf zählt nicht als Aussage: die Nummer der Kennung wird nicht geprüft, der Markentext schon", () => {
+  const marke = (text: string) =>
+    pruefe(
+      [{ id: "ws-termin", stelle: "Abschnitt 1" }],
+      `> [!widerspruch] W-7 Widerspruch: Anzahl der Nachbarsysteme\n> ${text}[^ws-termin]\n\n[^ws-termin]: Workshop, Abschnitt 1\n`,
+    );
+
+  // Die 7 aus der Kennung W-7 steht nicht in der Stelle und darf trotzdem keinen Befund geben.
+  assert.deepEqual(marke("Workshop A nennt drei Nachbarsysteme."), []);
+  // Eine Zahl im Markentext selbst wird geprüft: 17 steht in keiner Stelle der Quelle.
+  const mitZahl = marke("Workshop A nennt 17 Nachbarsysteme.");
+  assert.deepEqual(
+    mitZahl.map((b) => b.regel),
+    ["woertlich"],
+    JSON.stringify(mitZahl),
+  );
+  assert.match(mitZahl[0].meldung, /17/);
+});
+
+test("Fußnote ohne passende sources[].id → ein Befund fussnoten", () => {
+  const liste = pruefe(
+    [{ id: "ws-1", stelle: "Abschnitt 1" }],
+    "Es gab einen Workshop.[^ws-1] Er war gut.[^ws-9]\n\n[^ws-1]: Workshop, Abschnitt 1\n[^ws-9]: Workshop\n",
+  );
+
+  assert.deepEqual(
+    liste.map((b) => [b.regel, b.datei]),
+    [["fussnoten", "content/quellen/workshop.md"]],
+  );
+  assert.match(liste[0].meldung, /ws-9/);
+});
+
+test("Fußnote ohne Definition und ohne sources[].id → ein Befund fussnoten", () => {
+  const liste = pruefe(
+    [{ id: "ws-1", stelle: "Abschnitt 1" }],
+    "Es gab einen Workshop.[^ws-1] Er war gut.[^ws-fehlt]\n\n[^ws-1]: Workshop, Abschnitt 1\n",
+  );
+
+  assert.deepEqual(
+    liste.map((b) => b.regel),
+    ["fussnoten"],
+  );
+  assert.match(liste[0].meldung, /ws-fehlt/);
+});

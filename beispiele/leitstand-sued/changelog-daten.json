@@ -1,0 +1,358 @@
+{
+  "eintraege": [
+    {
+      "mr": 474,
+      "ticket": 376,
+      "titel": "Beispiel-Instanz Leitstand Süd mit Anleitung und Szenarien",
+      "gemergt": "2026-12-11"
+    },
+    {
+      "mr": 473,
+      "ticket": 375,
+      "titel": "Portal mit Wechsel zwischen Brains",
+      "gemergt": "2026-12-11"
+    },
+    {
+      "mr": 472,
+      "ticket": 374,
+      "titel": "Registry und Oberflächen-Start je Brain",
+      "gemergt": "2026-12-11"
+    },
+    {
+      "mr": 471,
+      "ticket": 373,
+      "titel": "Format 2 und ./brain migrieren: Umbenennung als erste Migration",
+      "gemergt": "2026-12-11"
+    },
+    {
+      "mr": 470,
+      "ticket": 372,
+      "titel": "Befehl, Umgebungsvariablen, .brain/ und brain-ui auf brain umbenennen",
+      "gemergt": "2026-12-11"
+    },
+    {
+      "mr": 469,
+      "ticket": 371,
+      "titel": "Skills auf brain-* umbenennen",
+      "gemergt": "2026-12-10"
+    },
+    {
+      "mr": 468,
+      "ticket": 370,
+      "titel": "anlegen: Brain ohne Engine-Material, arc42 auf Abruf",
+      "gemergt": "2026-12-10"
+    },
+    {
+      "mr": 467,
+      "ticket": 369,
+      "titel": "Launcher und einrichten: Engine pro Klon finden",
+      "gemergt": "2026-12-10"
+    },
+    {
+      "mr": 466,
+      "ticket": 368,
+      "titel": "Skill-Katalog: Anleitung per Befehl, Stubs, Prüfung",
+      "gemergt": "2026-12-10"
+    },
+    {
+      "mr": 465,
+      "ticket": 367,
+      "titel": "Format-Modul: Layout je Version, anlegen baut daraus",
+      "gemergt": "2026-12-10"
+    },
+    {
+      "mr": 464,
+      "ticket": 366,
+      "titel": "Synthetisches Fixture-Brain Format 1 und Test-Hilfe",
+      "gemergt": "2026-12-10"
+    },
+    {
+      "mr": 463,
+      "ticket": 365,
+      "titel": "Feldnamen zentral, auf das Format des Brains eingestellt",
+      "gemergt": "2026-12-10"
+    },
+    {
+      "mr": 462,
+      "ticket": 363,
+      "titel": "Brain-Zugang: Konfiguration mit Format-Version, Prüfung im CLI",
+      "gemergt": "2026-12-10"
+    },
+    {
+      "mr": 461,
+      "ticket": 362,
+      "titel": "ADR 0007 und Glossar-Begriffe für die Entkopplung",
+      "gemergt": "2026-12-10"
+    },
+    {
+      "mr": 450,
+      "ticket": 356,
+      "titel": "UI: recent-notes aktivieren, Analytics abschalten, baseUrl setzen",
+      "gemergt": "2026-12-10"
+    },
+    {
+      "mr": 434,
+      "ticket": 345,
+      "titel": "Markdown-Adapter v2: Miro-SVG-Exporte als Klartext lesen",
+      "gemergt": "2026-12-09"
+    },
+    {
+      "mr": 409,
+      "ticket": 337,
+      "titel": "OKF-Metafelder nutzen: Vertrauensstufe, Verfallsdatum, Ablösung, Format-Version",
+      "gemergt": "2026-12-09"
+    },
+    {
+      "mr": 407,
+      "ticket": 343,
+      "titel": "Projektregel: Specs tragen das Label Spec",
+      "gemergt": "2026-12-09"
+    },
+    {
+      "mr": 406,
+      "ticket": 327,
+      "titel": "Spec #327: arc42-Bereich im Wiki",
+      "gemergt": "2026-12-09"
+    },
+    {
+      "mr": 398,
+      "ticket": 324,
+      "titel": "Inhalt: Word-Stellen auf neues Format umstellen",
+      "gemergt": "2026-12-09"
+    },
+    {
+      "mr": 397,
+      "ticket": 324,
+      "titel": "Word-Stellen bei teilnummerierten Überschriften",
+      "gemergt": "2026-12-09"
+    },
+    {
+      "mr": 394,
+      "ticket": 320,
+      "titel": "Sprechende Kennung bei Auswahl und Hinweis beim Rechnerwechsel",
+      "gemergt": "2026-12-09"
+    },
+    {
+      "mr": 393,
+      "ticket": 319,
+      "titel": "Transkription für Folien und PDF-Seiten, Hinweis bildlastig",
+      "gemergt": "2026-12-09"
+    },
+    {
+      "mr": 392,
+      "ticket": 317,
+      "titel": "Word-Stellen: Nummer aus dem Überschriftentext",
+      "gemergt": "2026-12-09"
+    },
+    {
+      "mr": 391,
+      "ticket": 317,
+      "titel": "Excel-Stellen: Blattname und Zeilenbereiche",
+      "gemergt": "2026-12-09"
+    },
+    {
+      "mr": 389,
+      "ticket": 323,
+      "titel": "Stil und Hook: installierte Fremd-Skills ausnehmen",
+      "gemergt": "2026-12-09"
+    },
+    {
+      "mr": 387,
+      "ticket": 322,
+      "titel": "Ingest-Skill v21: Zitate je Kartenzeile, keine Zahlen aus Namen in Sätzen",
+      "gemergt": "2026-12-09"
+    },
+    {
+      "mr": 381,
+      "ticket": 314,
+      "titel": "./wiki suche: einfache Volltextsuche",
+      "gemergt": "2026-12-09"
+    },
+    {
+      "mr": 378,
+      "ticket": 313,
+      "titel": "Gestufte Indizes: einstellbare Grenze, Unter-Indizes",
+      "gemergt": "2026-12-09"
+    },
+    {
+      "mr": 377,
+      "ticket": 315,
+      "titel": "Typecheck für den TypeScript-Unterbau",
+      "gemergt": "2026-12-09"
+    },
+    {
+      "mr": 376,
+      "ticket": 312,
+      "titel": "beleg-fehlt als Prüfregel, Ingest und Lint-Stichprobe (#312, Stufe 4-6)",
+      "gemergt": "2026-12-09"
+    },
+    {
+      "mr": 372,
+      "ticket": 311,
+      "titel": "fassungen --extern --bekannte: bekannte Quellen auf Änderungen prüfen",
+      "gemergt": "2026-12-09"
+    },
+    {
+      "mr": 369,
+      "ticket": 309,
+      "titel": "Neuausrichtung nach Zieländerung: Nach-Ingest und Lint-Vorschläge",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 362,
+      "ticket": 306,
+      "titel": "Herkunft bestehender Quellen: Zuordnung per Prüfsumme, Hinweis herkunft-unbekannt",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 359,
+      "ticket": 304,
+      "titel": "Wiki anlegen: ./wiki anlegen und Skill wiki-anlegen",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 356,
+      "ticket": 301,
+      "titel": "Retro: lug-verfahren",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 355,
+      "ticket": 301,
+      "titel": "Ingest: lug-verfahren mit neuer Fassung",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 354,
+      "ticket": 301,
+      "titel": "vergleich: umsortierte Stellen, betroffen nur bei geändertem Inhalt",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 353,
+      "ticket": 301,
+      "titel": "vergleich: umbenannte Stelle mit gleichem Text gilt als verschoben",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 352,
+      "ticket": 301,
+      "titel": "Neue Fassung: ./wiki vergleich und verified-veraltet",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 351,
+      "ticket": 298,
+      "titel": "Externe Quellen als Fassungen",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 350,
+      "ticket": 302,
+      "titel": "Retro: ws1-folien",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 349,
+      "ticket": 302,
+      "titel": "Ingest: ws1-folien",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 348,
+      "ticket": 302,
+      "titel": "PDF- und PowerPoint-Adapter",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 347,
+      "ticket": 300,
+      "titel": "Retro: paket-ws1-fotos, ingest/v9",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 346,
+      "ticket": 300,
+      "titel": "Ingest: drei Workshop-Fotos",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 345,
+      "ticket": 300,
+      "titel": "Bild-Adapter mit Transkription",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 344,
+      "ticket": 299,
+      "titel": "Retro: Zeitstempel messen und Paket-Commits trennen",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 343,
+      "ticket": 299,
+      "titel": "Ingest: Paket ws1-tabellen",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 342,
+      "ticket": 299,
+      "titel": "Excel-Adapter und Paket-Ingest",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 340,
+      "ticket": 297,
+      "titel": "Retro: leere Vorlage per Skript erkennen",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 339,
+      "ticket": 297,
+      "titel": "Retro-Skill, Retro-Bereich und ./wiki kennzahlen",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 338,
+      "ticket": 296,
+      "titel": "Widerspruchsmarke und Prüfkorb",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 337,
+      "ticket": 295,
+      "titel": "Belegprüfung in zwei Stufen",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 335,
+      "ticket": 292,
+      "titel": "Query-Skill und Antwortseite",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 334,
+      "ticket": 294,
+      "titel": "Ingest: ws1-ist-stand",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 333,
+      "ticket": 294,
+      "titel": "Word-Adapter (docx) und Ingest-Skill v1 mit Fachseiten",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 332,
+      "ticket": 293,
+      "titel": "Init-Skill und Ziel-Seite",
+      "gemergt": "2026-12-08"
+    },
+    {
+      "mr": 331,
+      "ticket": 291,
+      "titel": "LLM-Wiki-Unterbau: Durchstich mit ./wiki im Container",
+      "gemergt": "2026-12-08"
+    }
+  ]
+}

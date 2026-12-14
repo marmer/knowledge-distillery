@@ -1,0 +1,44 @@
+// Regel zeitstempel-zukunft: generated.at und verified[].at dürfen nicht nach dem Prüfzeitpunkt liegen
+// (geschätzte Zeiten fallen so auf). Eine Toleranz von fünf Minuten fängt Uhrabweichungen ab.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { neuesRepo, brainCli } from "./hilfen.ts";
+
+type Befund = { regel: string; datei: string; meldung: string };
+
+function befunde(generated: string, verified = ""): Befund[] {
+  const repo = neuesRepo({
+    "content/begriff.md": `---
+type: fachbegriff
+title: Begriff
+description: Ein Begriff
+sources: []
+generated:
+  by: test/0
+  at: ${generated}
+${verified}---
+
+Text.
+`,
+  });
+  assert.equal(brainCli(repo, "aufbereiten").code, 0);
+  return (JSON.parse(brainCli(repo, "pruefen").stdout) as Befund[]).filter((b) => b.regel === "zeitstempel-zukunft");
+}
+
+const inStunden = (h: number) => new Date(Date.now() + h * 3600_000).toISOString().replace(/\.\d+Z$/, "Z");
+
+test("generated.at in der Zukunft → ein Befund zeitstempel-zukunft", () => {
+  const liste = befunde(inStunden(2));
+
+  assert.deepEqual(
+    liste.map((b) => b.datei),
+    ["content/begriff.md"],
+  );
+  assert.match(liste[0].meldung, /generated\.at/);
+});
+
+test("verified.at in der Zukunft → ein Befund; Zeiten in der Vergangenheit → keiner", () => {
+  assert.equal(befunde("2026-01-01T00:00:00Z", `verified:\n  - by: human:mm\n    at: ${inStunden(3)}\n`).length, 1);
+  assert.deepEqual(befunde("2026-01-01T00:00:00Z", "verified:\n  - by: human:mm\n    at: 2026-01-02T00:00:00Z\n"), []);
+  assert.deepEqual(befunde(inStunden(-1)), []);
+});
