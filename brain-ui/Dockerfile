@@ -1,7 +1,8 @@
-FROM node:22.23.5-slim
+FROM node:22.24.0-slim
 
 # Werkzeuge für Klon und Plugin-Installation
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 ARG QUARTZ_VERSION=v5.4.2

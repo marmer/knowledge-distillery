@@ -1,0 +1,77 @@
+name: Trivy-Scan mit SARIF und Gate
+description: >-
+  Führt Trivy (als Container, per Digest gepinnt) gegen Dateisystem oder ein lokales Image aus: erst SARIF
+  für den Security-Tab, dann das Gate (HIGH/CRITICAL mit verfügbarem Fix brechen ab). Ausnahmen kommen
+  nur aus .trivyignore.yaml (Begründung und Ablaufdatum, geprüft von tests/trivyignore-pruefen.py).
+inputs:
+  art:
+    description: "fs (Dateisystem und Konfiguration) oder image (lokales Docker-Image)"
+    required: true
+  ziel:
+    description: "fs: Ordner relativ zur Wurzel (z. B. .); image: Image-Name mit Tag"
+    required: true
+  kategorie:
+    description: "SARIF-Kategorie im Security-Tab"
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Trivy (SARIF-Bericht)
+      shell: bash
+      env:
+        ART: ${{ inputs.art }}
+        ZIEL: ${{ inputs.ziel }}
+        KATEGORIE: ${{ inputs.kategorie }}
+        # Trivy 0.77.0; Digest statt Tag, damit das Image nicht unter der Hand wechselt.
+        TRIVY_IMAGE: ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+      run: |
+        set -euo pipefail
+        mkdir -p "$RUNNER_TEMP/trivy-ausgabe" "$RUNNER_TEMP/trivy-cache"
+        {
+          echo "TRIVY_IMAGE=$TRIVY_IMAGE"
+          echo "TRIVY_AUSGABE=$RUNNER_TEMP/trivy-ausgabe"
+          echo "TRIVY_CACHE=$RUNNER_TEMP/trivy-cache"
+        } >> "$GITHUB_ENV"
+        if [ "$ART" = "fs" ]; then
+          sub=(fs --scanners vuln,misconfig "/src/$ZIEL")
+        else
+          sub=(image --scanners vuln "$ZIEL")
+        fi
+        docker run --rm \
+          -v "$PWD:/src:ro" \
+          -v "$RUNNER_TEMP/trivy-ausgabe:/ausgabe" \
+          -v "$RUNNER_TEMP/trivy-cache:/root/.cache" \
+          -v /var/run/docker.sock:/var/run/docker.sock \
+          -e TRIVY_NO_PROGRESS=true \
+          "$TRIVY_IMAGE" "${sub[@]}" \
+          --severity HIGH,CRITICAL --ignore-unfixed \
+          --ignorefile /src/.trivyignore.yaml \
+          --format sarif --output "/ausgabe/$KATEGORIE.sarif" --exit-code 0
+    - name: SARIF in den Security-Tab laden
+      # Fork-PRs bekommen keinen Schreibzugriff auf security-events.
+      if: ${{ !cancelled() && github.event.pull_request.head.repo.fork != true }}
+      uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      with:
+        sarif_file: ${{ env.TRIVY_AUSGABE }}/${{ inputs.kategorie }}.sarif
+        category: ${{ inputs.kategorie }}
+    - name: Trivy (Gate, HIGH/CRITICAL mit Fix brechen ab)
+      shell: bash
+      env:
+        ART: ${{ inputs.art }}
+        ZIEL: ${{ inputs.ziel }}
+      run: |
+        set -euo pipefail
+        if [ "$ART" = "fs" ]; then
+          sub=(fs --scanners vuln,misconfig "/src/$ZIEL")
+        else
+          sub=(image --scanners vuln "$ZIEL")
+        fi
+        docker run --rm \
+          -v "$PWD:/src:ro" \
+          -v "$TRIVY_CACHE:/root/.cache" \
+          -v /var/run/docker.sock:/var/run/docker.sock \
+          -e TRIVY_NO_PROGRESS=true \
+          "$TRIVY_IMAGE" "${sub[@]}" \
+          --severity HIGH,CRITICAL --ignore-unfixed \
+          --ignorefile /src/.trivyignore.yaml \
+          --format table --exit-code 1
