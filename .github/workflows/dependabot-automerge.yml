@@ -1,0 +1,27 @@
+# Auto-Merge für Dependabot-PRs (Ticket #434): nur Patch- und Minor-Updates. Major-Updates bleiben für die manuelle
+# Prüfung offen. Gemergt wird erst, wenn der Required Check `ci-ok` grün ist (Ruleset `main-schutz`).
+# Bewusst `pull_request` (nicht `pull_request_target`) und kein Checkout von PR-Code.
+name: dependabot-automerge
+
+on: pull_request
+
+permissions: {}
+
+jobs:
+  automerge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Auto-Merge aktivieren (nur Patch und Minor)
+        if: steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

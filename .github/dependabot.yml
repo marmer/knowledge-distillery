@@ -8,9 +8,18 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7 # frische Releases erst nach einer Woche vorschlagen (Schutz vor gekaperten Releases)
+    ignore:
+      # xmldom-Major folgt in einem eigenen Ticket.
+      - dependency-name: "@xmldom/xmldom"
+        update-types: ["version-update:semver-major"]
+      # @types/node bleibt bei der Node-Version der Laufzeit (22/24).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       npm:
         patterns: ["*"]
+        # Major-Updates kommen als eigene PRs, damit sie Minor/Patch nicht blockieren und manuell geprüft werden.
+        update-types: ["minor", "patch"]
   - package-ecosystem: pip
     directory: /.agents/skills/humanizer-de
     schedule:
@@ -20,6 +29,8 @@ updates:
     groups:
       pip:
         patterns: ["*"]
+        # Major-Updates kommen als eigene PRs, damit sie Minor/Patch nicht blockieren und manuell geprüft werden.
+        update-types: ["minor", "patch"]
   - package-ecosystem: docker
     directories:
       - /llm-wiki
@@ -31,6 +42,8 @@ updates:
     groups:
       docker:
         patterns: ["*"]
+        # Major-Updates kommen als eigene PRs, damit sie Minor/Patch nicht blockieren und manuell geprüft werden.
+        update-types: ["minor", "patch"]
   - package-ecosystem: github-actions
     directories:
       - /
@@ -42,3 +55,5 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+        # Major-Updates kommen als eigene PRs, damit sie Minor/Patch nicht blockieren und manuell geprüft werden.
+        update-types: ["minor", "patch"]
