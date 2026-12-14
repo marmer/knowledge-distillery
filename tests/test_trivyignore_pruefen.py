@@ -14,8 +14,8 @@ HEUTE = "2026-12-14"
 GUT = """\
 vulnerabilities:
   - id: CVE-2099-0001
-    paths:
-      - "llm-wiki/package-lock.json"
+    purls:
+      - "pkg:npm/beispiel@1.0.0"
     statement: Nicht erreichbar, der betroffene Pfad wird nicht aufgerufen.
     expired_at: 2027-01-31
 misconfigurations: []
@@ -109,4 +109,21 @@ def test_eingecheckte_liste_ist_gueltig():
         capture_output=True,
         text=True,
     )
+    assert r.returncode == 0, r.stderr
+
+
+def test_ohne_einschraenkung_wird_abgelehnt(tmp_path):
+    r = _lauf(tmp_path, GUT.replace('    purls:\n      - "pkg:npm/beispiel@1.0.0"\n', ""))
+    assert r.returncode == 1
+    assert "Einschränkung" in r.stderr
+
+
+def test_leere_einschraenkung_wird_abgelehnt(tmp_path):
+    r = _lauf(tmp_path, GUT.replace('      - "pkg:npm/beispiel@1.0.0"\n', ""))
+    assert r.returncode == 1
+    assert "Einschränkung" in r.stderr
+
+
+def test_paths_gelten_als_einschraenkung(tmp_path):
+    r = _lauf(tmp_path, GUT.replace("purls:", "paths:"))
     assert r.returncode == 0, r.stderr

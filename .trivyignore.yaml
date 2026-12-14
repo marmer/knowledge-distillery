@@ -1,160 +1,263 @@
 # Ausnahmen für den Image-Scan (Trivy, Workflow image-scan.yml; Ticket #435).
-# Jede Ausnahme braucht statement (Begründung) und expired_at (JJJJ-MM-TT, höchstens 90 Tage voraus).
+# Jede Ausnahme braucht eine Einschränkung (purls oder paths), statement (Begründung) und expired_at (JJJJ-MM-TT, höchstens 90 Tage voraus).
 # tests/trivyignore-pruefen.py erzwingt das; abgelaufene Einträge lassen den Scan scheitern.
 # Eine einfache .trivyignore ist nicht zulässig.
 vulnerabilities:
   - id: CVE-2026-102276
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (brace-expansion); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/brace-expansion@2.0.2"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/brace-expansion@2.0.2, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-102278
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (brace-expansion); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/brace-expansion@2.0.2"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/brace-expansion@2.0.2, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-13149
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (brace-expansion); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/brace-expansion@2.0.2"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/brace-expansion@2.0.2, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-137197
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (cross-spawn); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/cross-spawn@7.0.6"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/cross-spawn@7.0.6, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-137198
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (cross-spawn); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/cross-spawn@7.0.6"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/cross-spawn@7.0.6, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-137199
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (cross-spawn); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/cross-spawn@7.0.6"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/cross-spawn@7.0.6, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140118
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140119
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140229
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140230
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140231
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140234
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140235
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140236
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140238
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140239
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140240
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140241
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140242
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140244
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140245
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140246
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140247
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140248
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140249
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140250
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140251
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-140252
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (tar); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/tar@7.5.22"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/tar@7.5.22, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-14257
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (brace-expansion); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/brace-expansion@2.0.2"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/brace-expansion@2.0.2, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-33671
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (picomatch); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/picomatch@4.0.3"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/picomatch@4.0.3, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-48815
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (sigstore); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/sigstore@3.1.0"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/sigstore@3.1.0, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-69152
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (brace-expansion); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/brace-expansion@2.0.2"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/brace-expansion@2.0.2, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-69192
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (ip-address); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/ip-address@10.1.0"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/ip-address@10.1.0, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-9496
-    statement: "Im mit dem Node-Image gelieferten npm gebündelte Bibliothek (pacote); Fix nur in einer neueren npm-Version, die es noch nicht gibt (npm@latest bündelt dieselbe Version). npm läuft nur beim Image-Bau gegen gepinnte Lockfiles und ist im Betrieb nicht erreichbar. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:npm/pacote@19.0.2"
+      - "pkg:npm/pacote@20.0.1"
+    statement: "Gebündelte Abhängigkeit des mit dem Node-Image gelieferten npm (npm/pacote@19.0.2, npm/pacote@20.0.1, nur dieser Pfad); Fix erst in einer neueren npm-Version (npm@latest bündelt tar 7.5.22 weiterhin). Im Betrieb startet brain-ui über npx nur das lokal installierte quartz, installiert dabei keine Pakete und lauscht ausschließlich auf 127.0.0.1; die Bibliothek verarbeitet keine Eingaben von außen. Der Laufzeit-Baum von Quartz (/usr/src/app/node_modules) hat keinen dieser Funde. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2024-6345
-    statement: "Python-Paket setuptools (setuptools) aus dem Debian-Python des Basisimages; läuft nur beim Bau (venv für ruff), keine Eingaben von außen. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:pypi/setuptools@66.1.1"
+    statement: "Python-Paket setuptools (pypi/setuptools@66.1.1) in der ruff-venv unter /opt/ruff des Werkzeug-Images; wird nur zum Installieren von ruff beim Bau genutzt, keine Eingaben von außen. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2025-47273
-    statement: "Python-Paket setuptools (setuptools) aus dem Debian-Python des Basisimages; läuft nur beim Bau (venv für ruff), keine Eingaben von außen. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:pypi/setuptools@66.1.1"
+    statement: "Python-Paket setuptools (pypi/setuptools@66.1.1) in der ruff-venv unter /opt/ruff des Werkzeug-Images; wird nur zum Installieren von ruff beim Bau genutzt, keine Eingaben von außen. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-111943
-    statement: "Go-Laufzeit (stdlib) im nativen TypeScript-Compiler @typescript/typescript-linux-x64, den npm ci aus dem Lockfile zieht; Fix erst mit einer neuen TypeScript-Version. Läuft offline und nur auf Repo-Dateien (Typecheck), nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:golang/stdlib@v1.26.4"
+    statement: "Go-Laufzeit (golang/stdlib@v1.26.4) des nativen TypeScript-Compilers @typescript/typescript-linux-x64 aus dem Lockfile (Typecheck bzw. Quartz-Bau); Fix erst mit neuer TypeScript-Version. Läuft offline auf Repo-Dateien und nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-33818
-    statement: "Go-Laufzeit (stdlib) im nativen TypeScript-Compiler @typescript/typescript-linux-x64, den npm ci aus dem Lockfile zieht; Fix erst mit einer neuen TypeScript-Version. Läuft offline und nur auf Repo-Dateien (Typecheck), nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:golang/stdlib@v1.26.4"
+    statement: "Go-Laufzeit (golang/stdlib@v1.26.4) des nativen TypeScript-Compilers @typescript/typescript-linux-x64 aus dem Lockfile (Typecheck bzw. Quartz-Bau); Fix erst mit neuer TypeScript-Version. Läuft offline auf Repo-Dateien und nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-39821
-    statement: "Go-Laufzeit (stdlib) im nativen TypeScript-Compiler @typescript/typescript-linux-x64, den npm ci aus dem Lockfile zieht; Fix erst mit einer neuen TypeScript-Version. Läuft offline und nur auf Repo-Dateien (Typecheck), nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:golang/stdlib@v1.26.4"
+    statement: "Go-Laufzeit (golang/stdlib@v1.26.4) des nativen TypeScript-Compilers @typescript/typescript-linux-x64 aus dem Lockfile (Typecheck bzw. Quartz-Bau); Fix erst mit neuer TypeScript-Version. Läuft offline auf Repo-Dateien und nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-39822
-    statement: "Go-Laufzeit (stdlib) im nativen TypeScript-Compiler @typescript/typescript-linux-x64, den npm ci aus dem Lockfile zieht; Fix erst mit einer neuen TypeScript-Version. Läuft offline und nur auf Repo-Dateien (Typecheck), nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:golang/stdlib@v1.26.4"
+    statement: "Go-Laufzeit (golang/stdlib@v1.26.4) des nativen TypeScript-Compilers @typescript/typescript-linux-x64 aus dem Lockfile (Typecheck bzw. Quartz-Bau); Fix erst mit neuer TypeScript-Version. Läuft offline auf Repo-Dateien und nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-46600
-    statement: "Go-Laufzeit (stdlib) im nativen TypeScript-Compiler @typescript/typescript-linux-x64, den npm ci aus dem Lockfile zieht; Fix erst mit einer neuen TypeScript-Version. Läuft offline und nur auf Repo-Dateien (Typecheck), nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:golang/stdlib@v1.26.4"
+    statement: "Go-Laufzeit (golang/stdlib@v1.26.4) des nativen TypeScript-Compilers @typescript/typescript-linux-x64 aus dem Lockfile (Typecheck bzw. Quartz-Bau); Fix erst mit neuer TypeScript-Version. Läuft offline auf Repo-Dateien und nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-56851
-    statement: "Go-Laufzeit (golang.org/x/text) im nativen TypeScript-Compiler @typescript/typescript-linux-x64, den npm ci aus dem Lockfile zieht; Fix erst mit einer neuen TypeScript-Version. Läuft offline und nur auf Repo-Dateien (Typecheck), nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:golang/golang.org/x/text@v0.38.0"
+    statement: "Go-Laufzeit (golang/golang.org/x/text@v0.38.0) des nativen TypeScript-Compilers @typescript/typescript-linux-x64 aus dem Lockfile (Typecheck bzw. Quartz-Bau); Fix erst mit neuer TypeScript-Version. Läuft offline auf Repo-Dateien und nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-56852
-    statement: "Go-Laufzeit (golang.org/x/text) im nativen TypeScript-Compiler @typescript/typescript-linux-x64, den npm ci aus dem Lockfile zieht; Fix erst mit einer neuen TypeScript-Version. Läuft offline und nur auf Repo-Dateien (Typecheck), nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:golang/golang.org/x/text@v0.38.0"
+    statement: "Go-Laufzeit (golang/golang.org/x/text@v0.38.0) des nativen TypeScript-Compilers @typescript/typescript-linux-x64 aus dem Lockfile (Typecheck bzw. Quartz-Bau); Fix erst mit neuer TypeScript-Version. Läuft offline auf Repo-Dateien und nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-56853
-    statement: "Go-Laufzeit (stdlib) im nativen TypeScript-Compiler @typescript/typescript-linux-x64, den npm ci aus dem Lockfile zieht; Fix erst mit einer neuen TypeScript-Version. Läuft offline und nur auf Repo-Dateien (Typecheck), nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:golang/stdlib@v1.26.4"
+    statement: "Go-Laufzeit (golang/stdlib@v1.26.4) des nativen TypeScript-Compilers @typescript/typescript-linux-x64 aus dem Lockfile (Typecheck bzw. Quartz-Bau); Fix erst mit neuer TypeScript-Version. Läuft offline auf Repo-Dateien und nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-56858
-    statement: "Go-Laufzeit (stdlib) im nativen TypeScript-Compiler @typescript/typescript-linux-x64, den npm ci aus dem Lockfile zieht; Fix erst mit einer neuen TypeScript-Version. Läuft offline und nur auf Repo-Dateien (Typecheck), nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:golang/stdlib@v1.26.4"
+    statement: "Go-Laufzeit (golang/stdlib@v1.26.4) des nativen TypeScript-Compilers @typescript/typescript-linux-x64 aus dem Lockfile (Typecheck bzw. Quartz-Bau); Fix erst mit neuer TypeScript-Version. Läuft offline auf Repo-Dateien und nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-56859
-    statement: "Go-Laufzeit (stdlib) im nativen TypeScript-Compiler @typescript/typescript-linux-x64, den npm ci aus dem Lockfile zieht; Fix erst mit einer neuen TypeScript-Version. Läuft offline und nur auf Repo-Dateien (Typecheck), nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:golang/stdlib@v1.26.4"
+    statement: "Go-Laufzeit (golang/stdlib@v1.26.4) des nativen TypeScript-Compilers @typescript/typescript-linux-x64 aus dem Lockfile (Typecheck bzw. Quartz-Bau); Fix erst mit neuer TypeScript-Version. Läuft offline auf Repo-Dateien und nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-56860
-    statement: "Go-Laufzeit (stdlib) im nativen TypeScript-Compiler @typescript/typescript-linux-x64, den npm ci aus dem Lockfile zieht; Fix erst mit einer neuen TypeScript-Version. Läuft offline und nur auf Repo-Dateien (Typecheck), nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:golang/stdlib@v1.26.4"
+    statement: "Go-Laufzeit (golang/stdlib@v1.26.4) des nativen TypeScript-Compilers @typescript/typescript-linux-x64 aus dem Lockfile (Typecheck bzw. Quartz-Bau); Fix erst mit neuer TypeScript-Version. Läuft offline auf Repo-Dateien und nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-56862
-    statement: "Go-Laufzeit (stdlib) im nativen TypeScript-Compiler @typescript/typescript-linux-x64, den npm ci aus dem Lockfile zieht; Fix erst mit einer neuen TypeScript-Version. Läuft offline und nur auf Repo-Dateien (Typecheck), nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:golang/stdlib@v1.26.4"
+    statement: "Go-Laufzeit (golang/stdlib@v1.26.4) des nativen TypeScript-Compilers @typescript/typescript-linux-x64 aus dem Lockfile (Typecheck bzw. Quartz-Bau); Fix erst mit neuer TypeScript-Version. Läuft offline auf Repo-Dateien und nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-78667
-    statement: "Go-Laufzeit (stdlib) im nativen TypeScript-Compiler @typescript/typescript-linux-x64, den npm ci aus dem Lockfile zieht; Fix erst mit einer neuen TypeScript-Version. Läuft offline und nur auf Repo-Dateien (Typecheck), nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:golang/stdlib@v1.26.4"
+    statement: "Go-Laufzeit (golang/stdlib@v1.26.4) des nativen TypeScript-Compilers @typescript/typescript-linux-x64 aus dem Lockfile (Typecheck bzw. Quartz-Bau); Fix erst mit neuer TypeScript-Version. Läuft offline auf Repo-Dateien und nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-78669
-    statement: "Go-Laufzeit (stdlib) im nativen TypeScript-Compiler @typescript/typescript-linux-x64, den npm ci aus dem Lockfile zieht; Fix erst mit einer neuen TypeScript-Version. Läuft offline und nur auf Repo-Dateien (Typecheck), nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:golang/stdlib@v1.26.4"
+    statement: "Go-Laufzeit (golang/stdlib@v1.26.4) des nativen TypeScript-Compilers @typescript/typescript-linux-x64 aus dem Lockfile (Typecheck bzw. Quartz-Bau); Fix erst mit neuer TypeScript-Version. Läuft offline auf Repo-Dateien und nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
   - id: CVE-2026-97031
-    statement: "Go-Laufzeit (stdlib) im nativen TypeScript-Compiler @typescript/typescript-linux-x64, den npm ci aus dem Lockfile zieht; Fix erst mit einer neuen TypeScript-Version. Läuft offline und nur auf Repo-Dateien (Typecheck), nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
+    purls:
+      - "pkg:golang/stdlib@v1.26.4"
+    statement: "Go-Laufzeit (golang/stdlib@v1.26.4) des nativen TypeScript-Compilers @typescript/typescript-linux-x64 aus dem Lockfile (Typecheck bzw. Quartz-Bau); Fix erst mit neuer TypeScript-Version. Läuft offline auf Repo-Dateien und nimmt keine Netzeingaben an. Bei Ablauf neu bewerten."
     expired_at: 2027-03-01
 misconfigurations:
   - id: DS-0002

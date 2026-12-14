@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Prüft die Ausnahmeliste des Image-Scans (.trivyignore.yaml, ADR 0010, Ticket #435).
 
-Jede Ausnahme braucht eine Begründung (statement) und ein Ablaufdatum (expired_at, höchstens
+Jede Ausnahme muss auf die betroffene Komponente eingeschränkt sein (paths oder purls), sonst
+unterdrückt sie die Kennung im ganzen Image oder Repo. Außerdem braucht jede eine Begründung (statement) und ein Ablaufdatum (expired_at, höchstens
 MAX_TAGE Tage in der Zukunft, nicht abgelaufen). Trivy ignoriert abgelaufene Einträge von selbst, dann
 kehrt der Fund zurück; die Prüfung nennt den Grund vorher beim Namen. Eine einfache .trivyignore
 (ohne Begründung und Ablauf) wird abgelehnt, weil sie die Regel umgehen würde.
@@ -21,7 +22,7 @@ from pathlib import Path
 MAX_TAGE = 90
 MIN_BEGRUENDUNG = 15
 ABSCHNITTE = ("vulnerabilities", "misconfigurations", "secrets", "licenses")
-FELDER = ("id", "paths", "statement", "expired_at")
+FELDER = ("id", "paths", "purls", "statement", "expired_at")
 
 KOPF = re.compile(r"^(\w+):\s*(\[\])?\s*$")
 EINTRAG = re.compile(r"^  - id:\s*(.*?)\s*$")
@@ -47,6 +48,10 @@ def pruefe(text: str, heute: datetime.date) -> list[str]:
         kopf = f"Zeile {eintrag['zeile']}: {eintrag['id'] or '(ohne id)'}"
         if not eintrag["id"]:
             fehler.append(f"{kopf}: id fehlt")
+        if not eintrag["listen"]:
+            fehler.append(
+                f"{kopf}: Einschränkung fehlt (paths: oder purls: mit mindestens einem Eintrag)"
+            )
         begruendung = eintrag.get("statement", "")
         if len(begruendung) < MIN_BEGRUENDUNG:
             fehler.append(
@@ -89,13 +94,13 @@ def pruefe(text: str, heute: datetime.date) -> list[str]:
                 fehler.append(f"Zeile {nr}: Eintrag außerhalb eines Abschnitts")
             if eintrag is not None:
                 abschliessen()
-            eintrag = {"zeile": nr, "id": _skalar(m.group(1))}
+            eintrag = {"zeile": nr, "id": _skalar(m.group(1)), "listen": 0}
             in_pfaden = False
         elif eintrag is not None and (m := FELD.match(zeile)):
             name, wert = m.group(1), _skalar(m.group(2))
             if name not in FELDER or name == "id":
                 fehler.append(f"Zeile {nr}: unbekanntes Feld '{name}'")
-            elif name == "paths":
+            elif name in ("paths", "purls"):
                 in_pfaden = True
             else:
                 in_pfaden = False
@@ -103,7 +108,7 @@ def pruefe(text: str, heute: datetime.date) -> list[str]:
                     fehler.append(f"Zeile {nr}: Feld '{name}' doppelt")
                 eintrag[name] = wert
         elif eintrag is not None and in_pfaden and PFAD.match(zeile):
-            pass
+            eintrag["listen"] += 1
         else:
             fehler.append(f"Zeile {nr}: nicht erlaubte Syntax: {zeile.strip()}")
     if eintrag is not None:
