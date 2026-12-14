@@ -324,7 +324,7 @@ if [[ " $* " == *" --extern "* ]] && [ -f "${BRAIN_WURZEL:-$repo}/.local/externe
       exit 2
     fi
     if [ ! -e "$pfad" ]; then
-      echo "Fehler: Externe Quelle „$name“ nicht gefunden (Eintrag in .local/externe-quellen.txt)." >&2
+      echo "Fehler: Externe Quelle „$name“: Pfad fehlt auf dem Rechner ($pfad; Eintrag in .local/externe-quellen.txt)." >&2
       exit 1
     fi
     extern+=(--volume "$pfad:$pfad:ro")
