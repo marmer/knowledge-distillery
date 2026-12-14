@@ -158,6 +158,7 @@ def test_host_coverage_schreibt_cobertura_xml_am_festen_ort(tmp_path: Path) -> N
     assert float(wurzel.attrib["line-rate"]) > 0
     namen = [k.attrib["filename"] for k in wurzel.iter("class")]
     assert "tests/test_klein.py" in namen, namen
+    assert not (repo / ".coverage").exists(), "Datendatei gehoert in den Berichtsordner"
 
 
 def test_host_ohne_coverage_schreibt_keinen_bericht(tmp_path: Path) -> None:

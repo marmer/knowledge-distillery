@@ -182,7 +182,7 @@ if [ "${BRAIN_IM_CONTAINER:-}" != "1" ] && [ "$1" = "test" ] && [ "${2:-}" = "--
     fi
     cov_ordner="$repo/.brain/coverage/python"
     rm -rf -- "$cov_ordner" && mkdir -p -- "$cov_ordner"
-    printf '[run]\nrelative_files = True\nsource = .\ninclude = tests/*\n' > "$cov_ordner/.coveragerc"
+    printf '[run]\nrelative_files = True\nsource = .\ninclude = tests/*\ndata_file = %s/.coverage\n' "$cov_ordner" > "$cov_ordner/.coveragerc"
     cov_args=(--cov --cov-config="$cov_ordner/.coveragerc" --cov-report="xml:$cov_ordner/coverage.xml")
   fi
   # Ändert der Lauf versionierte Dateien, meldet das ./brain test, damit ein späterer Stil-Lauf nicht überrascht.
