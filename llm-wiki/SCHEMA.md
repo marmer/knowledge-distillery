@@ -256,6 +256,13 @@ Jeder Bereich ist ein Ordner unter `content/`. Ein Ordner entsteht erst, wenn se
 
 Weitere Seitentypen und Regeln je Bereich entstehen bei den Ingests und werden dann hier ergänzt.
 
+Ein Brain kann eigene Bereiche mit eigenem Seitentyp anlegen, ohne dass die Engine geändert wird:
+
+- Ein Ordner unter `content/` mit Seiten eines frei gewählten `type` ist ein eigener Bereich; die Engine prüft `type` nur auf Vorhandensein, nicht gegen eine Liste. `./brain aufbereiten` legt den `index.md` des Ordners an.
+- Projektspezifisches zum Format des Bereichs steht auf der Ziel-Seite (Abschnitte „Bereiche“ und „Anweisungen für den Ingest“); die Engine prüft es nicht.
+- Für eigene Typen gilt die Belegpflicht: Aussagen tragen eine Fußnote mit Quellenbeleg; reine Einordnung steht unter `## Überblick`, Bewertung unter `## Einschätzung`.
+- Ausgenommen sind nur die festen Typen `antwort`, `ziel`, `pruefkorb` und `retro`. Weitere Ausnahmen setzen eine Änderung der Engine voraus (Liste in `llm-wiki/src/wiki/belegeinheiten.ts`).
+
 ### Bereich arc42
 
 `content/arc42/` ist die arc42-Architekturdokumentation als **Kapitel-Baum**: ein Ordner je Kapitel, darin Seiten je Thema (Baustein, Szenario, Entscheidung), auch in Unterordnern. Der Bereich gilt als eingerichtet, sobald der Ordner `content/arc42/` existiert; der erste Aufruf des arc42-Skills (`./brain skill brain-arc42`) legt ihn leer an (zwölf Kapitelordner, keine Seiten); ohne Bereich laufen keine arc42-Prüfungen. Die Kapitelliste ist projektneutral und Teil des Unterbaus; Projektspezifisches steht auf der Ziel-Seite.
