@@ -1,5 +1,6 @@
 # Knowledge Distillery
 
+[![Lizenz: Apache-2.0](https://img.shields.io/github/license/marmer/knowledge-distillery)](LICENSE) [![Repo](https://img.shields.io/badge/GitHub-marmer%2Fknowledge--distillery-blue?logo=github)](https://github.com/marmer/knowledge-distillery)
 <!-- Badges: jedes Ticket pflegt seine eigenen Badges in dieser Zeile -->
 
 Die Knowledge Distillery ist die Engine für Wikis, die ein Agent aus Quellen aufbaut und pflegt: Sinnbildlich füllt sie viele kleine Gehirne, die **Brains**. Dieses Repo enthält nur den Unterbau (Werkzeuge, Oberfläche, Skills, Vorlage, Tests, Beispiel-Instanz) und keine Fachinhalte; jede Wissensbasis liegt in einem eigenen Brain-Repo (ADR 0007). Der Unterbau trägt ein Wiki, das ein Agent aus Quellen aufbaut und pflegt (Muster „LLM-Wiki“ nach Karpathy, Seitenformat OKF 0.3, ADR 0001). Die Kuratierenden legen Quellen ab und entscheiden; der Agent liest sie, schreibt belegte Wiki-Seiten und hält das Wiki gesund. Wozu ein Wiki Wissen sammelt und aus welcher Perspektive, steht nicht hier, sondern auf der Ziel-Seite `content/ziel.md` des jeweiligen Brains (angelegt mit dem Skill `brain-ziel`; ein Beispiel: [`beispiele/leitstand-sued/content/ziel.md`](beispiele/leitstand-sued/content/ziel.md)).
