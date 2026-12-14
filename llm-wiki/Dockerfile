@@ -4,10 +4,9 @@
 # @types/node für ./brain typecheck, @biomejs/biome für ./brain stil; es entsteht keine Ausgabe,
 # ein Build-Schritt entfällt).
 # Der Quellcode wird nicht kopiert, sondern beim Aufruf eingehängt (siehe ./brain).
-FROM node:24.24.0-slim
+FROM node:24.21.0-slim
 
-RUN apt-get update && apt-get upgrade -y --no-install-recommends \
-    && apt-get install -y --no-install-recommends git ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 # ruff (Lint und Format der Python-Tests, ./brain stil): exakt gepinnt, in eigener Schicht
