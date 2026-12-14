@@ -107,7 +107,7 @@ ingest
     Quellenseite und Fachseiten schreiben, jede Aussage mit Beleg
     ./brain pruefen <seite>         und Agent prüft: trägt die Stelle die Aussage?
     ./brain aufbereiten; ./brain pruefen  bis die Ausgabe [] ist
-    Log ergänzen, committen („Ingest: <quelle>“), per sofort gemergtem MR auf main
+    Log ergänzen, committen („Ingest: <quelle>“), per sofort gemergtem Merge-/Pull-Request auf main
   Retro (brain-retro)
 ```
 
@@ -137,7 +137,7 @@ ingest
 
 ### Arbeitsweise
 
-Im Brain-Repo kommen ingestierte Inhalte (`raw/`, `content/`) sofort auf `main`, damit die nächste Session dort weitermacht und nichts doppelt ingestiert. Erlaubt der Server keinen direkten Push, über einen sofort gemergten Merge Request. Änderungen an der Knowledge Distillery laufen über den üblichen Review-Weg (ein Ticket, ein Branch, `./brain test` grün). Regeln für den Agenten: `AGENTS.md` (dieses Repo) und `llm-wiki/vorlage/AGENTS.md` (Brain-Repos).
+Im Brain-Repo kommen ingestierte Inhalte (`raw/`, `content/`) sofort auf `main`, damit die nächste Session dort weitermacht und nichts doppelt ingestiert. Erlaubt der Server keinen direkten Push, über einen sofort gemergten Merge bzw. Pull Request (je nach Server des Brain-Repos). Änderungen an der Knowledge Distillery laufen über einen Pull Request auf GitHub (ein Ticket, ein Branch, `./brain test` grün, `ci-ok` grün, Auto-Merge). Regeln für den Agenten: `AGENTS.md` (dieses Repo) und `llm-wiki/vorlage/AGENTS.md` (Brain-Repos).
 
 ### Parallele Arbeit zusammenführen
 

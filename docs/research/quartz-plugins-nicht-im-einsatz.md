@@ -73,7 +73,7 @@ Bezug: `content/ziel.md` (LLM-Wiki mit Beleg-Pflicht, arc42-Struktur, Bereiche q
 
 ### Nicht passend
 
-- **`comments` (Giscus)**: Giscus setzt GitHub Discussions voraus; dieses Repo liegt auf selbst gehostetem GitLab (AGENTS.md, `glab`). Diskussion findet bereits über MRs statt. Außerdem wäre ein externer GitHub-Dienst im Pfad von Seiten mit Personendaten.
+- **`comments` (Giscus)**: Giscus setzt GitHub Discussions voraus; dieses Repo lag zur Zeit der Recherche auf selbst gehostetem GitLab, nicht auf GitHub (inzwischen GitHub, die Entscheidung bleibt). Diskussion findet bereits über Pull Requests statt. Außerdem wäre ein externer GitHub-Dienst im Pfad von Seiten mit Personendaten.
 - **`citations`**: BibTeX/Literaturverzeichnis ist ein fremdes Beleg-Modell. Dieses Wiki hat ein eigenes: `evidence`-Property + `quellen/`-Seiten + Fußnoten auf Fassungsstellen (siehe `ziel.md` und die Lint-Praxis im Log). Ein `bibliography.bib` parallel dazu wäre doppelte Wahrheit.
 - **`ox-hugo`, `roam`**: Kompatibilität für Org-mode bzw. Roam-Exporte. Quellen hier sind Workshop-Protokolle und Kundendokumente, die der Agent zu Markdown verarbeitet; keine dieser Formate taucht auf.
 - **`obsidian-plugin-leaflet`, `obsidian-plugin-ttrpg-tools-maps`**: Karten-Darstellungen für Geo- bzw. Spielinhalte; ohne Bezug.
@@ -105,7 +105,7 @@ Eigene Einschätzung, abgeleitet aus den obigen Belegen; keine Repo-Entscheidung
 - **`tag-list`:** später, sobald Tags Einzug in die Frontmatter halten.
 - **`encrypted-pages`:** Entscheidung steht aus (siehe Abschnitt 5).
 
-Umsetzung in `wiki-ui/quartz.config.yaml` (MR zu #356). Nach einer Config-Änderung den Container neu erzeugen: `docker compose -f wiki-ui/compose.yaml up --force-recreate` (siehe README).
+Umsetzung in `wiki-ui/quartz.config.yaml` (Ticket #356 im früheren Tracker). Nach einer Config-Änderung den Container neu erzeugen: `docker compose -f wiki-ui/compose.yaml up --force-recreate` (siehe README).
 
 ## 5. Offene Fragen
 

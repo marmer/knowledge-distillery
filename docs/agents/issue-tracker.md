@@ -1,63 +1,62 @@
-# Issue tracker: GitLab
+# Issue tracker: GitHub
 
-Issues and specs for this repo live as GitLab issues. Use the [`glab`](https://gitlab.com/gitlab-org/cli) CLI for all operations.
+Issues and specs for this repo live as GitHub issues in `marmer/knowledge-distillery`. Use the [`gh`](https://cli.github.com/) CLI for all operations. Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 
 ## Conventions
 
-- **Create an issue**: `glab issue create --title "..." --description "..."`. Use a heredoc for multi-line descriptions. Pass `--description -` to open an editor.
-- **Read an issue**: `glab issue view <number> --comments`. Use `-F json` for machine-readable output.
-- **List issues**: `glab issue list -O json` with appropriate `--label` filters.
-- **Comment on an issue**: `glab issue note <number> --message "..."`. GitLab calls comments "notes".
-- **Apply / remove labels**: `glab issue update <number> --label "..."` / `--unlabel "..."`. Multiple labels can be comma-separated or by repeating the flag.
-- **Close**: `glab issue close <number>`. `glab issue close` does not accept a closing comment, so post the explanation first with `glab issue note <number> --message "..."`, then close.
-- **Merge requests**: GitLab calls PRs "merge requests". Use `glab mr create`, `glab mr view`, `glab mr note`, etc., the same shape as `gh pr ...` with `mr` in place of `pr` and `note`/`--message` in place of `comment`/`--body`.
+- **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies (`--body-file -`).
+- **Read an issue**: `gh issue view <number> --comments`. Use `--json title,body,labels,comments` for machine-readable output. Fällt `gh issue view` mit einem GraphQL-Fehler zu Projects (classic) aus, `--json` verwenden.
+- **List issues**: `gh issue list --json number,title,labels` with appropriate `--label` filters.
+- **Comment on an issue**: `gh issue comment <number> --body "..."`.
+- **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`. Multiple labels can be comma-separated.
+- **Close**: `gh issue close <number> --comment "..."` (mit Abschlusskommentar) oder ohne `--comment`.
+- **Pull requests**: `gh pr create`, `gh pr view`, `gh pr comment`, `gh pr checks`, `gh pr merge`.
 
-## Merge: 405 nach frischem Push
+## Pull Requests: überwachen, mergen, abschließen
 
-`glab mr merge` antwortet nach einem frischen Push gelegentlich mit `405 Method Not Allowed`, weil GitLab die Mergeability neu berechnet. Der Retry gilt nur für denselben, unveränderten MR:
+`main` ist per Ruleset geschützt: nur per PR, Required Check `ci-ok`, Squash-Merge, Auto-Merge an, kein Force-Push, kein direkter Push. Die Gate-Pipeline ist in ADR 0010 beschrieben.
 
-1. Ein paar Sekunden warten, denselben Merge erneut ausführen (`glab mr merge` hat keinen Retry-Parameter; Schleife mit höchstens fünf Versuchen).
-2. Erst wenn `glab mr view <nr>` `state: merged` zeigt, das Ticket schließen. Merge und Schließen laufen in einem Skript, das Schließen hängt am geprüften Zustand, nicht am Exit-Code des Merge-Befehls.
-3. Das lokale `main` danach auf `origin/main` ziehen.
-
-Infer the repo from `git remote -v`; `glab` does this automatically when run inside a clone.
+1. Branch pushen, PR mit `gh pr create --base main` anlegen (Body mit `Closes #<nr>`, GitHub schließt das Ticket beim Merge).
+2. Auto-Merge anschalten: `gh pr merge <nr> --auto --squash`. GitHub merged, sobald `ci-ok` grün ist.
+3. Den PR überwachen: `gh pr checks <nr> --watch` bis zum Merge. Bei Rot nachsteuern: Log des roten Jobs lesen (`gh run view <run> --log-failed`), Fix committen und pushen (kein Force-Push; bei Konflikt `main` einmergen). Der Auto-Merge bleibt dabei aktiv.
+4. Abschluss: `tests/pr-abschliessen.sh <pr> <ticket>` schaltet Auto-Merge an (falls noch nicht), wartet auf `state: MERGED`, schließt das Ticket (nur bei `MERGED`, nicht nach dem Exit-Code eines Befehls) und zieht das lokale `main` per ff auf `origin/main`. Ein Retry nach frischem Push ist nicht nötig.
 
 ## Specs
 
-A spec is a GitLab issue titled `Spec: <topic>` that carries the labels `Spec` and `ready-for-agent`.
+A spec is a GitHub issue titled `Spec: <topic>` that carries the labels `Spec` and `ready-for-agent`.
 
-- **Create a spec**: `glab issue create --title "Spec: ..." --label "Spec,ready-for-agent" --description "..."`.
+- **Create a spec**: `gh issue create --title "Spec: ..." --label "Spec,ready-for-agent" --body "..."`.
 - **When a skill says "publish the spec"** (for example `/to-spec`, which applies only `ready-for-agent`), add the `Spec` label and the title prefix yourself: this rule applies on top of the skill.
 - **Tickets cut from a spec** (`/to-tickets`) link to it in a `## Parent` section and carry `ready-for-agent`, not `Spec`.
-- **List specs**: `glab issue list --label Spec`.
+- **List specs**: `gh issue list --label Spec`.
 
-## Merge requests as a triage surface
+## Pull requests as a triage surface
 
-**MRs as a request surface: no.** _(Set to `yes` if this repo treats external merge requests as feature requests; `/triage` reads this flag.)_
+**PRs as a request surface: no.** _(Set to `yes` if this repo treats external pull requests as feature requests; `/triage` reads this flag.)_
 
-When set to `yes`, MRs run through the same labels and states as issues, using the `glab mr` equivalents:
+When set to `yes`, PRs run through the same labels and states as issues:
 
-- **Read an MR**: `glab mr view <number> --comments` and `glab mr diff <number>` for the diff.
-- **List external MRs for triage**: `glab mr list -F json`, then keep only MRs whose author is not a project member/owner (a contributor's MR, not a maintainer's in-flight work).
-- **Comment / label / close**: `glab mr note`, `glab mr update --label`/`--unlabel`, `glab mr close`.
+- **Read a PR**: `gh pr view <number> --comments` and `gh pr diff <number>` for the diff.
+- **List external PRs for triage**: `gh pr list --json number,title,author,authorAssociation`, then keep only PRs whose `authorAssociation` is not `OWNER`/`MEMBER`/`COLLABORATOR` (a contributor's PR, not a maintainer's in-flight work).
+- **Comment / label / close**: `gh pr comment`, `gh pr edit --add-label`/`--remove-label`, `gh pr close`.
 
-Unlike GitHub, GitLab numbers issues and MRs separately, so `#42` is unambiguous once you know which surface the maintainer means.
+GitHub numbers issues and PRs in one shared sequence, so `#42` is either an issue or a PR; `gh issue view 42` and `gh pr view 42` tell them apart.
 
 ## When a skill says "publish to the issue tracker"
 
-Create a GitLab issue.
+Create a GitHub issue.
 
 ## When a skill says "fetch the relevant ticket"
 
-Run `glab issue view <number> --comments`.
+Run `gh issue view <number> --comments`.
 
 ## Wayfinding operations
 
 Used by `/wayfinder`. The **map** is a single issue with **child** issues as tickets.
 
-- **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `glab issue create --label wayfinder:map`. (On GitLab tiers with native epics, an epic may hold the map instead; a labelled issue works everywhere.)
-- **Child ticket**: an issue carrying `Part of #<map>` at the top of its description and labels `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
-- **Blocking**: GitLab's **native blocking link**, the canonical, UI-visible representation. Add it with the `/blocked_by #<n>` quick action, posted as a note (`glab issue note <child> --message "/blocked_by #<blocker>"`). Native blocking links are a Premium/Ultimate feature; on the free tier (or where unavailable) fall back to a `Blocked by: #<n>, #<n>` line at the top of the description. A ticket is unblocked when every blocker is closed.
-- **Frontier query**: `glab issue list -O json` scoped to the map's children, drop any with an open blocker: a native `blocked_by` link to an open issue (`glab api projects/:id/issues/<child-iid>/links`), or an open issue in the `Blocked by` line, or an assignee; first in map order wins.
-- **Claim**: `glab issue update <n> --assignee @me`, the session's first write.
-- **Resolve**: `glab issue note <n> --message "<answer>"`, then `glab issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.
+- **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `gh issue create --label wayfinder:map`.
+- **Child ticket**: an issue carrying `Part of #<map>` at the top of its body and labels `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
+- **Blocking**: a `Blocked by: #<n>, #<n>` line at the top of the body (GitHub's native issue dependencies may be used where available, but the line is the canonical representation for skills). A ticket is unblocked when every blocker is closed.
+- **Frontier query**: `gh issue list --json number,title,body,assignees` scoped to the map's children (`Part of #<map>`), drop any with an open blocker in the `Blocked by` line or an assignee; first in map order wins.
+- **Claim**: `gh issue edit <n> --add-assignee @me`, the session's first write.
+- **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.

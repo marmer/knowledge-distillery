@@ -205,7 +205,7 @@ Ein vollständiges, rein erfundenes **Brain-Repo** im **Engine-Repo** (`beispiel
 _Avoid_: Demo, Muster-Wiki, Fixture (Fixtures sind eingefrorene Testdaten ohne Erzählung)
 
 **Changelog der Beispiel-Instanz**:
-Die Datei `CHANGELOG.md` einer **Beispiel-Instanz**, die die Änderungen der **Engine** (neueste oben) aus den gemergten Merge Requests zeigt; `./brain aufbereiten` erzeugt sie aus `changelog-daten.json`, `./brain pruefen` meldet einen veralteten Stand. Nie von Hand bearbeiten.
+Die Datei `CHANGELOG.md` einer **Beispiel-Instanz**, die die Änderungen der **Engine** (neueste oben) aus den gemergten Pull Requests zeigt; `./brain aufbereiten` erzeugt sie aus `changelog-daten.json`, `./brain pruefen` meldet einen veralteten Stand. Nie von Hand bearbeiten.
 _Avoid_: Release Notes, Versionshistorie
 
 ### Rollen

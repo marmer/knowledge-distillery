@@ -1,6 +1,6 @@
-"""tests/mr-abschliessen.sh: Merge mit Retry bei 405, Ticket nur bei state: merged, lokales main per ff.
+"""tests/pr-abschliessen.sh: Auto-Merge anschalten, auf MERGED warten, Ticket nur bei MERGED, lokales main per ff.
 
-Alles synthetisch: ein glab-Fake im PATH (Temp-Ordner), ein lokales Bare-Repo als origin. Kein echter MR.
+Alles synthetisch: ein gh-Fake im PATH (Temp-Ordner), ein lokales Bare-Repo als origin. Kein echter PR.
 """
 
 from __future__ import annotations
@@ -11,17 +11,18 @@ from pathlib import Path
 
 from tests.support import ROOT
 
-SKRIPT = ROOT / "tests" / "mr-abschliessen.sh"
+SKRIPT = ROOT / "tests" / "pr-abschliessen.sh"
 
-GLAB_FAKE = """#!/bin/bash
+GH_FAKE = """#!/bin/bash
 echo "$*" >> "$FAKE_LOG"
 case "$1 $2" in
-  "mr merge")
-    n=$(grep -c '^mr merge' "$FAKE_LOG")
-    if [ "$n" -le "$FAKE_405" ]; then echo "405 Method Not Allowed" >&2; exit 1; fi
+  "pr merge")
+    [ -n "$FAKE_MERGE_FEHLER" ] && { echo "auto-merge schon aktiv" >&2; exit 1; }
     exit 0 ;;
-  "mr view")
-    printf 'title:\\tx\\nstate:\\t%s\\n' "$FAKE_STATE" ;;
+  "pr view")
+    # FAKE_OFFEN Abfragen lang OPEN, danach FAKE_ENDE (MERGED oder CLOSED)
+    n=$(grep -c '^pr view' "$FAKE_LOG")
+    if [ "$n" -le "$FAKE_OFFEN" ]; then echo OPEN; else echo "$FAKE_ENDE"; fi ;;
   *) exit 0 ;;
 esac
 """
@@ -42,23 +43,25 @@ def _git(cwd: Path, *args: str) -> str:
 
 def _lauf(
     tmp: Path,
-    erster_405: int,
-    state: str,
+    offen: int,
+    ende: str,
     worktree: bool = False,
     blockiert: bool = False,
     ohne_main: bool = False,
+    merge_fehler: bool = False,
 ):
     """Baut Bare-Origin und Klon auf und ruft das Skript auf.
 
     worktree: Aufruf aus einem Worktree, main bleibt im Hauptklon ausgecheckt.
     ohne_main: Der Hauptklon steht auf einem anderen Branch, main ist nirgends ausgecheckt.
+    merge_fehler: Der gh-Fake lehnt `pr merge` ab (Exit 1).
     blockiert: fremde (unversionierte) Datei im Hauptklon verhindert den ff.
     """
     bin_ = tmp / "bin"
     bin_.mkdir()
-    glab = bin_ / "glab"
-    glab.write_text(GLAB_FAKE)
-    glab.chmod(0o755)
+    gh = bin_ / "gh"
+    gh.write_text(GH_FAKE)
+    gh.chmod(0o755)
     origin, klon, zweit = tmp / "origin.git", tmp / "klon", tmp / "zweit"
     _git(tmp, "init", "-q", "--bare", "-b", "main", str(origin))
     _git(tmp, "clone", "-q", str(origin), str(klon))
@@ -71,15 +74,17 @@ def _lauf(
     _git(zweit, "add", "b")
     _git(zweit, "commit", "-qm", "zwei")
     _git(zweit, "push", "-q", "origin", "main")
-    log = tmp / "glab.log"
+    log = tmp / "gh.log"
     log.write_text("")
     env = {
         **os.environ,
         "PATH": f"{bin_}:{os.environ['PATH']}",
         "FAKE_LOG": str(log),
-        "FAKE_405": str(erster_405),
-        "FAKE_STATE": state,
-        "MR_ABSCHLIESSEN_PAUSE": "0",
+        "FAKE_OFFEN": str(offen),
+        "FAKE_ENDE": ende,
+        "FAKE_MERGE_FEHLER": "1" if merge_fehler else "",
+        "PR_ABSCHLIESSEN_PAUSE": "0",
+        "PR_ABSCHLIESSEN_VERSUCHE": "5",
     }
     aufruf = klon
     if worktree:
@@ -96,29 +101,56 @@ def _lauf(
     return r, calls, _git(klon, "rev-parse", "main"), _git(origin, "rev-parse", "main"), klon
 
 
-def test_405_wird_wiederholt_dann_ticket_geschlossen_und_main_gezogen(tmp_path):
-    r, calls, lokal, remote, _ = _lauf(tmp_path, 2, "merged")
+def test_bereits_gemergter_pr_schliesst_ticket_ohne_erneuten_merge(tmp_path):
+    r, calls, lokal, remote, _ = _lauf(tmp_path, 0, "MERGED")
     assert r.returncode == 0, r.stderr
-    assert sum(c.startswith("mr merge") for c in calls) == 3
+    assert not any(c.startswith("pr merge") for c in calls)
     assert "issue close 9" in calls
     assert lokal == remote
 
 
-def test_hoechstens_fuenf_versuche_und_kein_schliessen_ohne_merged(tmp_path):
-    r, calls, _, _, _ = _lauf(tmp_path, 99, "opened")
+def test_offener_pr_bekommt_auto_merge_und_es_wird_auf_merged_gewartet(tmp_path):
+    r, calls, lokal, remote, _ = _lauf(tmp_path, 2, "MERGED")
+    assert r.returncode == 0, r.stderr
+    assert calls.count("pr merge 7 --auto --squash") == 1
+    assert sum(c.startswith("pr view") for c in calls) == 3
+    assert calls.index("issue close 9") > calls.index("pr merge 7 --auto --squash")
+    assert lokal == remote
+
+
+def test_ohne_merge_innerhalb_der_versuche_bleibt_ticket_offen(tmp_path):
+    r, calls, lokal, remote, _ = _lauf(tmp_path, 99, "MERGED")
     assert r.returncode != 0
-    assert sum(c.startswith("mr merge") for c in calls) == 5
+    assert "nicht merged" in r.stderr
+    assert sum(c.startswith("pr view") for c in calls) <= 6
+    assert not any(c.startswith("issue close") for c in calls)
+    assert lokal != remote
+
+
+def test_geschlossener_pr_ohne_merge_bricht_sofort_ab_und_laesst_ticket_offen(tmp_path):
+    r, calls, _, _, _ = _lauf(tmp_path, 0, "CLOSED")
+    assert r.returncode != 0
+    assert "nicht merged" in r.stderr
+    assert not any(c.startswith("pr merge") for c in calls)
     assert not any(c.startswith("issue close") for c in calls)
 
 
-def test_ticket_nur_bei_state_merged_auch_wenn_merge_exit_null(tmp_path):
-    r, calls, _, _, _ = _lauf(tmp_path, 0, "opened")
-    assert r.returncode != 0
-    assert not any(c.startswith("issue close") for c in calls)
+def test_fehlgeschlagener_auto_merge_ist_kein_abbruch_wenn_der_pr_danach_merged_ist(tmp_path):
+    # Auto-Merge kann schon aktiv sein (gh meldet dann einen Fehler); entscheidend ist der Zustand.
+    r, calls, lokal, remote, _ = _lauf(tmp_path, 1, "MERGED", merge_fehler=True)
+    assert r.returncode == 0, r.stderr
+    assert "issue close 9" in calls
+    assert lokal == remote
+
+
+def test_falsche_argumentzahl_ist_aufruffehler(tmp_path):
+    r = subprocess.run(["bash", str(SKRIPT), "7"], capture_output=True, text=True)
+    assert r.returncode == 2
+    assert "Aufruf" in r.stderr
 
 
 def test_worktree_zieht_main_im_hauptklon_per_ff(tmp_path):
-    r, calls, lokal, remote, _ = _lauf(tmp_path, 0, "merged", worktree=True)
+    r, calls, lokal, remote, _ = _lauf(tmp_path, 0, "MERGED", worktree=True)
     assert r.returncode == 0, r.stderr
     assert "refusing" not in r.stderr
     assert "issue close 9" in calls
@@ -126,7 +158,7 @@ def test_worktree_zieht_main_im_hauptklon_per_ff(tmp_path):
 
 
 def test_worktree_ff_blockiert_hinweis_und_exit_erst_nach_schliessen(tmp_path):
-    r, calls, lokal, remote, _ = _lauf(tmp_path, 0, "merged", worktree=True, blockiert=True)
+    r, calls, lokal, remote, _ = _lauf(tmp_path, 0, "MERGED", worktree=True, blockiert=True)
     assert "issue close 9" in calls
     assert r.returncode != 0
     assert "main" in r.stderr and "nicht gezogen" in r.stderr
@@ -134,7 +166,7 @@ def test_worktree_ff_blockiert_hinweis_und_exit_erst_nach_schliessen(tmp_path):
 
 
 def test_aufruf_im_hauptklon_zieht_main_per_ff(tmp_path):
-    r, calls, lokal, remote, klon = _lauf(tmp_path, 0, "merged")
+    r, calls, lokal, remote, klon = _lauf(tmp_path, 0, "MERGED")
     assert r.returncode == 0, r.stderr
     assert r.stderr == ""
     assert "issue close 9" in calls
@@ -147,7 +179,7 @@ def test_pfad_mit_leerzeichen_im_worktree_und_im_hauptklon(tmp_path):
     for i, worktree in enumerate((False, True)):
         basis = tmp_path / f"mit Leer zeichen {i}"
         basis.mkdir()
-        r, calls, lokal, remote, _ = _lauf(basis, 0, "merged", worktree=worktree)
+        r, calls, lokal, remote, _ = _lauf(basis, 0, "MERGED", worktree=worktree)
         assert r.returncode == 0, r.stderr
         assert "issue close 9" in calls
         assert lokal == remote
@@ -156,7 +188,7 @@ def test_pfad_mit_leerzeichen_im_worktree_und_im_hauptklon(tmp_path):
 def test_hinweis_quotet_pfad_mit_leerzeichen_kopierbar(tmp_path):
     basis = tmp_path / "mit Leerzeichen"
     basis.mkdir()
-    r, calls, lokal, remote, klon = _lauf(basis, 0, "merged", worktree=True, blockiert=True)
+    r, calls, lokal, remote, klon = _lauf(basis, 0, "MERGED", worktree=True, blockiert=True)
     assert r.returncode != 0
     assert "issue close 9" in calls
     assert f"git -C '{klon}' merge --ff-only origin/main" in r.stderr
@@ -166,7 +198,7 @@ def test_hinweis_quotet_pfad_mit_leerzeichen_kopierbar(tmp_path):
 def test_hinweis_mit_apostroph_im_pfad_ist_kopierbar(tmp_path):
     basis = tmp_path / "Meiers 'Klon' \"x\" $HOME"
     basis.mkdir()
-    r, calls, lokal, remote, klon = _lauf(basis, 0, "merged", worktree=True, blockiert=True)
+    r, calls, lokal, remote, klon = _lauf(basis, 0, "MERGED", worktree=True, blockiert=True)
     assert r.returncode != 0
     assert "issue close 9" in calls
     assert "'" in str(klon)
@@ -187,7 +219,7 @@ def test_hinweis_mit_apostroph_im_pfad_ist_kopierbar(tmp_path):
 
 
 def test_main_nirgends_ausgecheckt_wird_per_fetch_gezogen(tmp_path):
-    r, calls, lokal, remote, klon = _lauf(tmp_path, 0, "merged", ohne_main=True)
+    r, calls, lokal, remote, klon = _lauf(tmp_path, 0, "MERGED", ohne_main=True)
     assert r.returncode == 0, r.stderr
     assert "issue close 9" in calls
     assert lokal == remote
@@ -197,13 +229,13 @@ def test_main_nirgends_ausgecheckt_wird_per_fetch_gezogen(tmp_path):
 def test_main_nirgends_ausgecheckt_mit_leerzeichen_im_pfad(tmp_path):
     basis = tmp_path / "mit Leerzeichen"
     basis.mkdir()
-    r, calls, lokal, remote, _ = _lauf(basis, 0, "merged", ohne_main=True, worktree=True)
+    r, calls, lokal, remote, _ = _lauf(basis, 0, "MERGED", ohne_main=True, worktree=True)
     assert r.returncode == 0, r.stderr
     assert lokal == remote
 
 
 def test_blockade_im_hauptklon_direkter_aufruf_laesst_klon_unveraendert(tmp_path):
-    r, calls, lokal, remote, klon = _lauf(tmp_path, 0, "merged", blockiert=True)
+    r, calls, lokal, remote, klon = _lauf(tmp_path, 0, "MERGED", blockiert=True)
     assert r.returncode != 0
     assert "issue close 9" in calls  # Ticket ist da schon geschlossen
     assert "nicht gezogen" in r.stderr
