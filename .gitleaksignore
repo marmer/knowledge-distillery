@@ -1,0 +1,5 @@
+# Fehlalarme (generic-api-key), bewusst ignoriert statt Regel abzuschalten.
+# Beispielschlüssel aus RFC 6455 ("the sample nonce") in einem WebSocket-Test, kein Geheimnis.
+8b7c6adc8605fb11cf6a3df685245eb02d6762e9:llm-wiki/test/brain-proxy.test.ts:generic-api-key:222
+# Zeile mit Konstantennamen KAPITEL_*, vom Entropie-Muster fälschlich als Schlüssel gelesen.
+8b7c6adc8605fb11cf6a3df685245eb02d6762e9:llm-wiki/src/wiki/arc42-leitfaden/index.ts:generic-api-key:24
