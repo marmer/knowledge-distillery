@@ -309,7 +309,7 @@ tty=()
 # --extern einhängen: schreibgeschützt (:ro) und unter demselben Pfad wie auf dem Rechner.
 # Fehlt ein Pfad, bricht das Skript ab, bevor Docker ihn als leeren Ordner anlegen könnte.
 extern=()
-if [[ " $* " == *" --extern "* ]] && [ -f "$repo/.local/externe-quellen.txt" ]; then
+if [[ " $* " == *" --extern "* ]] && [ -f "${BRAIN_WURZEL:-$repo}/.local/externe-quellen.txt" ]; then
   nr=0
   while IFS= read -r zeile || [ -n "$zeile" ]; do
     nr=$((nr + 1))
@@ -328,7 +328,7 @@ if [[ " $* " == *" --extern "* ]] && [ -f "$repo/.local/externe-quellen.txt" ]; 
       exit 1
     fi
     extern+=(--volume "$pfad:$pfad:ro")
-  done < "$repo/.local/externe-quellen.txt"
+  done < "${BRAIN_WURZEL:-$repo}/.local/externe-quellen.txt"
 fi
 
 # Liegt das Git-Verzeichnis außerhalb des Repos (Git-Worktree), wird es nur lesbar
