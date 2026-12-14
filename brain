@@ -109,13 +109,17 @@ gesetzt). Nur typecheck, stil und test betreffen die Engine selbst und brauchen 
                        (.githooks/pre-commit) ruft es auf den gestageten Dateien auf, ./brain aktiviert
                        ihn beim ersten Aufruf im Klon selbst (core.hooksPath), Rückbau:
                        git config --unset core.hooksPath
-  test                 Typecheck, Stil, dann Testsuite des Unterbaus ausführen (bei Typfehlern oder
-                       Stilverstößen Abbruch)
-  test --host          Host-Tests (pytest in tests/: Launcher, Docker, Hooks) auf diesem Rechner ausführen,
+  test [--coverage]    Typecheck, Stil, dann Testsuite des Unterbaus ausführen (bei Typfehlern oder
+                       Stilverstößen Abbruch); mit --coverage zusätzlich Coverage-Bericht (lcov) nach
+                       .brain/coverage/node/lcov.info (ignorierter Ordner; Vertrag zu SonarCloud, ohne
+                       Flag entsteht nichts)
+  test --host [--coverage]
+                       Host-Tests (pytest in tests/: Launcher, Docker, Hooks) auf diesem Rechner ausführen,
                        parallel mit pytest-xdist (--dist load, Worker: BRAIN_TEST_WORKER, Standard 4);
                        legt die venv .brain/host-venv bei Bedarf an (braucht python3 und Netz für pip);
                        weitere Argumente gehen an pytest, z. B. test --host -k completion für
-                       Zwischenläufe (vor dem Merge läuft der volle Lauf)
+                       Zwischenläufe (vor dem Merge läuft der volle Lauf); mit --coverage Bericht
+                       (Cobertura-XML) nach .brain/coverage/python/coverage.xml (legt pytest-cov in der venv an)
 
 Alle Befehle laufen in einem Docker-Container; eine lokale Node-Installation ist nicht nötig.
 
@@ -162,11 +166,30 @@ if [ "${BRAIN_IM_CONTAINER:-}" != "1" ] && [ "$1" = "test" ] && [ "${2:-}" = "--
       exit 1
     fi
   fi
+  # --coverage (an beliebiger Stelle hinter --host): Bericht nach .brain/coverage/python/coverage.xml (Cobertura-XML,
+  # Pfade relativ zur Klon-Wurzel); pytest-cov wird nur dafür in der venv nachgezogen. Ohne Flag entsteht nichts.
+  pytest_args=()
+  cov_args=()
+  mit_coverage=0
+  for arg in "${@:3}"; do
+    if [ "$arg" = "--coverage" ]; then mit_coverage=1; else pytest_args+=("$arg"); fi
+  done
+  if [ "$mit_coverage" = "1" ]; then
+    cov_pin=pytest-cov==7.0.0
+    if ! "$venv/bin/python" -c "import pytest_cov" 2>/dev/null && ! "$venv/bin/pip" install --quiet "$cov_pin"; then
+      echo "Fehler: pip install $cov_pin schlug fehl (nötig für --coverage)." >&2
+      exit 1
+    fi
+    cov_ordner="$repo/.brain/coverage/python"
+    rm -rf -- "$cov_ordner" && mkdir -p -- "$cov_ordner"
+    printf '[run]\nrelative_files = True\nsource = .\ninclude = tests/*\n' > "$cov_ordner/.coveragerc"
+    cov_args=(--cov --cov-config="$cov_ordner/.coveragerc" --cov-report="xml:$cov_ordner/coverage.xml")
+  fi
   # Ändert der Lauf versionierte Dateien, meldet das ./brain test, damit ein späterer Stil-Lauf nicht überrascht.
   cd "$repo" && unset TMPDIR
   vorher="$(git status --porcelain 2>/dev/null || true)"
   status=0
-  "$venv/bin/python" -m pytest tests -n "${BRAIN_TEST_WORKER:-4}" --dist load "${@:3}" || status=$?
+  "$venv/bin/python" -m pytest tests -n "${BRAIN_TEST_WORKER:-4}" --dist load ${cov_args[@]+"${cov_args[@]}"} ${pytest_args[@]+"${pytest_args[@]}"} || status=$?
   nachher="$(git status --porcelain 2>/dev/null || true)"
   [ "$vorher" = "$nachher" ] || echo "Warnung: Die Host-Tests haben Dateien im Klon verändert (git status vorher/nachher verschieden); ./brain stil prüfen." >&2
   exit "$status"
@@ -189,8 +212,27 @@ if [ "${BRAIN_IM_CONTAINER:-}" = "1" ]; then
     # 192 auf 169 s). Der trap räumt den Ordner auch bei Abbruch auf.
     ncc="$(mktemp -d /tmp/brain-node-cache.XXXXXX)"
     trap 'rm -rf -- "$ncc"' EXIT
+    # --coverage (an beliebiger Stelle): lcov-Bericht nach .brain/coverage/node/lcov.info (nur llm-wiki/src), die
+    # Testausgabe bleibt in der Konsole. Der Ordner wird je Lauf neu angelegt; ohne Flag entsteht nichts.
+    node_args=()
+    cov_args=()
+    for arg in "$@"; do
+      if [ "$arg" = "--coverage" ]; then
+        cov_ordner="$repo/.brain/coverage/node"
+        rm -rf -- "$cov_ordner" && mkdir -p -- "$cov_ordner"
+        cov_args=(--experimental-test-coverage "--test-coverage-include=$repo/llm-wiki/src/**"
+          --test-reporter=spec --test-reporter-destination=stdout
+          --test-reporter=lcov "--test-reporter-destination=$cov_ordner/lcov.info")
+      else
+        node_args+=("$arg")
+      fi
+    done
     status=0
-    NODE_COMPILE_CACHE="$ncc" node --test --test-reporter=spec "$@" "$repo/llm-wiki/test/**/*.test.ts" || status=$?
+    if [ "${#cov_args[@]}" -gt 0 ]; then
+      NODE_COMPILE_CACHE="$ncc" node --test ${cov_args[@]+"${cov_args[@]}"} ${node_args[@]+"${node_args[@]}"} "$repo/llm-wiki/test/**/*.test.ts" || status=$?
+    else
+      NODE_COMPILE_CACHE="$ncc" node --test --test-reporter=spec "$@" "$repo/llm-wiki/test/**/*.test.ts" || status=$?
+    fi
     echo "Hinweis: Die Hosthälfte von ./brain prüft ./brain test --host (pytest, auf dem Rechner)." >&2
     exit "$status"
   fi

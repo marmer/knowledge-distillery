@@ -171,7 +171,7 @@ Alle Werkzeuge laufen über `./brain` im Container; beim ersten Aufruf wird das 
 | `./brain anlegen <zielpfad> [--engine-quelle <url>]` | neues Brain anlegen (Layout des aktuellen Formats, kein Engine-Code, kein arc42); danach `./brain einrichten` im Brain |
 | `./brain typecheck [<pfad>]` | TypeScript des Unterbaus mit `tsc` prüfen (ohne Ausgabe, kein Build); Typfehler mit Datei und Zeile, Exit-Code ≠ 0; `<pfad>`: stattdessen diese Dateien |
 | `./brain stil [<pfad>…] [--korrigieren]` | Lint und Formatierung prüfen: TypeScript und JSON mit Biome, Python-Tests mit ruff; Verstöße mit Datei und Zeile, Exit-Code ≠ 0; ändert ohne `--korrigieren` nichts; `content/` und `raw/` nie |
-| `./brain test` | Typecheck, Stil, dann Testsuite der Werkzeuge |
+| `./brain test [--coverage]` | Typecheck, Stil, dann Testsuite der Werkzeuge; `--coverage` schreibt zusätzlich lcov nach `.brain/coverage/node/lcov.info` |
 
 ### Architektur
 
@@ -206,5 +206,6 @@ Alle Werkzeuge laufen über `./brain` im Container; beim ersten Aufruf wird das 
 ### Tests
 
 - `./brain test`: führt zuerst `./brain typecheck`, dann `./brain stil` aus (bei Typfehlern oder Stilverstößen Abbruch), dann die Tests der Werkzeuge (Node-Testrunner im Container; Filter z. B. `./brain test --test-name-pattern=anlegen`). Sie rufen `./brain` so auf wie Skills und Kuratierende.
+- **Coverage** (Vertrag zu SonarCloud): `./brain test --coverage` schreibt lcov (nur `llm-wiki/src`) nach `.brain/coverage/node/lcov.info`, `./brain test --host --coverage` Cobertura-XML (Pfade relativ zur Klon-Wurzel, nur `tests/`) nach `.brain/coverage/python/coverage.xml` (zieht `pytest-cov` in der Host-venv nach). Die Berichte liegen nur in diesem festen, ignorierten Ordner, werden je Lauf neu geschrieben und die Testausgabe bleibt unverändert; ohne `--coverage` entsteht nichts und die Läufe bleiben wie zuvor.
 - Hook-Tests (`llm-wiki/test/hook.test.ts`) laufen in temporären Git-Repos, nie im echten Klon.
 - `python -m pytest tests`: Python-Tests mit pytest (virtuelle Umgebung mit `pip install pytest pyyaml`): `test_brain_ui_image.py` für die Oberfläche, `test_brain_launcher.py` für die Host-Hälfte von `./brain` (Registry und Brain-Wurzeln einhängen, `anlegen`-Ziel, Git-Identität), die die Node-Tests nie erreichen. Die Integrationstests brauchen Docker und werden sonst als übersprungen gemeldet (`-rs` zeigt den Grund); die UI-Tests dauern einige Minuten.
