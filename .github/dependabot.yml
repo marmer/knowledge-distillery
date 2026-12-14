@@ -1,0 +1,44 @@
+# Abhängigkeits-Updates (Ticket #434): wöchentlich, je Ökosystem gruppiert. Security-Updates laufen unabhängig
+# davon über die Repo-Einstellung (Dependabot security updates).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /llm-wiki
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7 # frische Releases erst nach einer Woche vorschlagen (Schutz vor gekaperten Releases)
+    groups:
+      npm:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directory: /.agents/skills/humanizer-de
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7 # frische Releases erst nach einer Woche vorschlagen (Schutz vor gekaperten Releases)
+    groups:
+      pip:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directories:
+      - /llm-wiki
+      - /brain-ui
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7 # frische Releases erst nach einer Woche vorschlagen (Schutz vor gekaperten Releases)
+    groups:
+      docker:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/werkzeug-image
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7 # frische Releases erst nach einer Woche vorschlagen (Schutz vor gekaperten Releases)
+    groups:
+      github-actions:
+        patterns: ["*"]

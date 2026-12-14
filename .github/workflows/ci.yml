@@ -87,10 +87,18 @@ jobs:
             brain startBrainUI.sh tests/*.sh .githooks/pre-commit \
             llm-wiki/launcher/brain beispiele/leitstand-sued/brain llm-wiki/fixtures/*/brain
 
+  security:
+    name: security
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [tests, host, images, shellcheck]
+    needs: [tests, host, images, shellcheck, security]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
