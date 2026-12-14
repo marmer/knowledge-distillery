@@ -10,3 +10,8 @@ query-filters:
   # Ausgabe ist Markdown für den Agenten, kein Sicherheitsfilter. Bei Gelegenheit im Code beheben, dann Filter streichen.
   - exclude:
       id: js/incomplete-sanitization
+# Tests liefern absichtlich Attrappen (z. B. HTTP-Server, die die Anfrage-URL zurückgeben, js/reflected-xss in
+# llm-wiki/test/brain-proxy.test.ts). Das ist Testcode ohne Angriffsfläche; die Engine selbst bleibt voll gescannt.
+paths-ignore:
+  - llm-wiki/test
+  - tests
