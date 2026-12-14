@@ -19,12 +19,6 @@ export function ungetestet(a: number, b: number): number {
       r += 4;
     }
   }
-  if (a == 1) {
-    return r;
-  }
-  if (a == 1) {
-    return r;
-  }
   return r;
 }
 export function ungetestet2(a: number, b: number): number {
