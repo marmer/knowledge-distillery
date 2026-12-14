@@ -116,7 +116,9 @@ test("--extern: fehlender externer Pfad → klarer Abbruch", () => {
 
   assert.notEqual(r.code, 0);
   assert.match(r.stderr, /ablage/);
-  assert.match(r.stderr, /nicht gefunden/);
+  assert.match(r.stderr, /im Container nicht eingehängt/);
+  assert.match(r.stderr, /BRAIN_WURZEL/);
+  assert.match(r.stderr, /--extern/);
 });
 
 /**
@@ -168,7 +170,9 @@ test("Startskript: fehlender externer Pfad → Abbruch, ohne Docker zu starten",
   const r = startskriptAufrufen(`ablage /gibt/es/nicht (wirklich) #2\n`, "fassungen", "--extern");
 
   assert.notEqual(r.code, 0);
-  assert.match(r.stderr, /nicht gefunden/);
+  assert.match(r.stderr, /ablage/);
+  assert.match(r.stderr, /Pfad fehlt auf dem Rechner/);
+  assert.ok(r.stderr.includes("/gibt/es/nicht (wirklich) #2"), r.stderr);
   assert.deepEqual(r.run, []);
 });
 

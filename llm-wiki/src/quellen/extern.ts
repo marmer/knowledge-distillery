@@ -57,7 +57,12 @@ export function externeDateien(wurzel: string): ExterneDatei[] {
   const gefunden: ExterneDatei[] = [];
   for (const { name, pfad } of ladeEintraege(wurzel)) {
     if (!existsSync(pfad))
-      throw new Abbruch(`Externe Quelle „${name}“ nicht gefunden (Eintrag in ${EXTERNE_QUELLEN}).`, 1);
+      throw new Abbruch(
+        `Externe Quelle „${name}“ (${pfad}) ist im Container nicht eingehängt. Existiert der Pfad auf dem Rechner, ` +
+          `den Launcher aus dem Brain-Ordner mit --extern aufrufen (er liest das Register aus BRAIN_WURZEL und hängt die Pfade ein); ` +
+          `fehlt er, den Eintrag in ${EXTERNE_QUELLEN} prüfen.`,
+        1,
+      );
     if (statSync(pfad).isFile()) {
       gefunden.push({ pfad: externerOrt(name), name, original: pfad, ort: name });
       continue;
