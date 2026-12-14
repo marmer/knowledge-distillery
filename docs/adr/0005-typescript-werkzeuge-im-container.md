@@ -1,6 +1,6 @@
 # Wiki-Werkzeuge in TypeScript, ausgeführt im Container
 
-Der Befehl `wiki` ist in TypeScript geschrieben und läuft auf Node 24 ohne Build-Schritt. Er wird nie mit lokal installierten Werkzeugen ausgeführt, sondern immer in einem Docker-Container. Damit hängt das Projekt nicht davon ab, was auf einem bestimmten Rechner eingerichtet ist. Wir haben TypeScript statt Python gewählt, weil die Wiki-Oberfläche (Quartz) Markdown mit unified/remark verarbeitet: Die Prüfung nutzt dieselbe Bibliothek und löst Links damit genau so auf wie die Oberfläche. Außerdem passt Playwright für spätere Tests der Oberfläche zu TypeScript.
+Der Befehl `wiki` ist in TypeScript geschrieben und läuft auf Node 26 ohne Build-Schritt. Er wird nie mit lokal installierten Werkzeugen ausgeführt, sondern immer in einem Docker-Container. Damit hängt das Projekt nicht davon ab, was auf einem bestimmten Rechner eingerichtet ist. Wir haben TypeScript statt Python gewählt, weil die Wiki-Oberfläche (Quartz) Markdown mit unified/remark verarbeitet: Die Prüfung nutzt dieselbe Bibliothek und löst Links damit genau so auf wie die Oberfläche. Außerdem passt Playwright für spätere Tests der Oberfläche zu TypeScript.
 
 ## Considered Options
 
@@ -32,7 +32,7 @@ Ein neuer Adapter darf ein Paket hinzufügen, wenn es reines JavaScript ist (kei
 
 Node entfernt die Typen zur Laufzeit nur, prüft sie aber nicht. Deshalb prüft `./wiki typecheck` den Unterbau (Quellcode und Tests) mit `tsc`; `./wiki test` führt ihn vor den Tests aus.
 
-- `typescript` und `@types/node` (passend zu Node 24) sind exakt gepinnte Entwicklungsabhängigkeiten in `llm-wiki/package.json` und liegen wie die übrigen Pakete in der `npm ci`-Schicht des Images; das Image-Tag hängt weiter nur an Dockerfile, Manifest und Lockfile.
+- `typescript` und `@types/node` (passend zu Node 26; Hauptversionswechsel siehe ADR 0010) sind exakt gepinnte Entwicklungsabhängigkeiten in `llm-wiki/package.json` und liegen wie die übrigen Pakete in der `npm ci`-Schicht des Images; das Image-Tag hängt weiter nur an Dockerfile, Manifest und Lockfile.
 - `llm-wiki/tsconfig.json` setzt `noEmit` und den strikten Modus, dazu `allowImportingTsExtensions`, `erasableSyntaxOnly` und `verbatimModuleSyntax`, passend zu Nodes Typ-Entfernung: Syntax, die Node nicht entfernen kann (Enums, Parameter-Properties), meldet der Typecheck schon vorher. `lib` enthält `dom`, weil die Typen von `@xmldom/xmldom` die globalen DOM-Typen voraussetzen.
 - `tsc` erzeugt nichts und ist kein Build: Zur Laufzeit läuft weiter der Quellcode selbst, und es gibt kein `dist`.
 

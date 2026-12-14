@@ -83,7 +83,7 @@ test("ungültige Eingabedaten brechen aufbereiten mit klarer Meldung ab", () => 
   assert.match(r.stderr, /changelog-daten\.json/);
 });
 
-test("aus GitHub-Pull-Requests werden nur gemergte Änderungen mit Ticket übernommen", () => {
+test("ausPullRequests sollte nur gemergte Pull Requests mit Ticket übernehmen", () => {
   const daten = ausPullRequests([
     { number: 30, title: "Regeln auf gh (#28)", body: "", mergedAt: "2026-12-14T10:00:00Z" },
     { number: 29, title: "Gate", body: "Closes #21\n", mergedAt: "2026-12-13T09:00:00Z" },
