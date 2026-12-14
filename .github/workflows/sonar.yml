@@ -1,0 +1,65 @@
+# SonarCloud-Analyse mit Quality Gate (Ticket #436, ADR 0010). Läuft als Job sonar aus ci.yml (workflow_call,
+# damit ci-ok ihn abdeckt) und nur dort: kein eigener pull_request-/push-Trigger, sonst liefe alles doppelt.
+# Das Gate prüft nur neuen Code ("Sonar way"); Bestandscode blockiert nicht.
+name: Sonar
+
+on:
+  workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        required: false # Fork- und Dependabot-PRs bekommen die Repo-Secrets nicht; der Job überspringt dann die Analyse
+
+permissions:
+  contents: read
+
+env:
+  BRAIN_KEINE_COMPLETION: "1"
+
+jobs:
+  sonar:
+    name: sonar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      # Nur ob das Secret vorhanden ist (der Wert selbst bleibt auf dem Schritt, der ihn braucht).
+      HAT_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}
+    steps:
+      - name: Ohne SONAR_TOKEN (Fork-PR) keine Analyse
+        if: env.HAT_TOKEN != 'true'
+        run: >-
+          echo "::notice::SONAR_TOKEN fehlt (PR aus einem Fork oder von Dependabot): Sonar-Analyse und Quality Gate entfallen;
+          vor dem Merge prüft die Pflege-Person den Code von Hand."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.HAT_TOKEN == 'true'
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # Sonar braucht die Historie für neuen Code und Blame
+          lfs: true # Fixtures (docx, xlsx, pdf) liegen in Git LFS
+      - uses: ./.github/actions/werkzeug-image
+        if: env.HAT_TOKEN == 'true'
+      - name: pip-Cache für die Host-venv
+        if: env.HAT_TOKEN == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-${{ hashFiles('brain') }}
+          restore-keys: pip-${{ runner.os }}-
+      - name: ./brain test --coverage
+        if: env.HAT_TOKEN == 'true'
+        run: ./brain test --coverage
+      - name: ./brain test --host --coverage
+        if: env.HAT_TOKEN == 'true'
+        run: ./brain test --host --coverage
+      - name: SonarCloud-Scan
+        if: env.HAT_TOKEN == 'true'
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      - name: Quality Gate abwarten
+        if: env.HAT_TOKEN == 'true'
+        uses: SonarSource/sonarqube-quality-gate-action@7a5fffe8e523c40e0c740b6bc2712ab503e52efa # v1.2.1
+        timeout-minutes: 10
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
