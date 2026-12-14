@@ -1,0 +1,30 @@
+# Veröffentlichung auf GitHub und Gate-Pipeline als dünner Adapter über `./brain test` (ergänzt ADR 0005 und ADR 0007)
+
+Dieser ADR ergänzt ADR 0005 (Werkzeuge nur im Container, `./brain`) und ADR 0007 (Engine-Repo ohne Fachinhalte). Beide bleiben als Verlauf stehen. Die Regel „keine CI“ aus `AGENTS.md` entfällt damit.
+
+## Kontext
+
+Das Engine-Repo enthält nach ADR 0007 keine Fachinhalte, nur Werkzeuge, Oberfläche, Skills, Vorlage, Tests und synthetische Beispiele. Es kann deshalb öffentlich liegen. Bisher prüfte nur der Mensch oder Agent vor dem Merge lokal mit `./brain test`; nichts verhinderte einen Merge mit rotem Stand. Mit dem Umzug nach GitHub (Spec #429) gibt es die Möglichkeit, dieselbe Prüfung bei jedem PR zwingend zu machen.
+
+## Entscheidung
+
+1. **Öffentlich von Anfang an, als Einzel-Commit.** Das Repo wird auf GitHub mit einem einzigen Anfangs-Commit veröffentlicht, nicht mit der bisherigen Historie. Die Historie bleibt im GitLab-Repo erhalten. So gelangt nichts aus alten Ständen (Entwürfe, Zwischenstände) versehentlich in die Öffentlichkeit, und es gibt nichts zu bereinigen. Fachinhalte gab es nie im Repo (ADR 0007).
+2. **CI als dünner Adapter über `./brain test`.** Die Pipeline (`.github/workflows/ci.yml`) ruft nur die vorhandenen Befehle auf (`./brain test`, `./brain test --host`), baut beide Dockerfiles und führt Shellcheck aus. Die Prüflogik bleibt in `./brain` und den Tests (ADR 0005); die Pipeline hat keine eigene. Was lokal grün ist, ist in CI grün, und umgekehrt.
+3. **Ein Required Check: `ci-ok`.** Ein Sammel-Job hängt von allen Prüf-Jobs ab, läuft immer (`if: always()`) und schlägt bei jedem nicht erfolgreichen Job fehl. Das Ruleset auf `main` verlangt nur diesen einen Check. Neue Jobs ändern das Ruleset nicht; sie werden in `needs` von `ci-ok` aufgenommen. Das Ruleset wird erst scharf, nachdem `ci-ok` einmal grün war (sonst ließe sich nichts mehr mergen); es verlangt einen PR, verbietet Force-Push und direkten Push und fordert keine Freigabe durch eine zweite Person. Zusammengeführt wird per Squash, mit Auto-Merge und Löschen des Branches nach dem Merge.
+4. **Coverage als Dateivertrag.** Spätere Prüfungen (Abdeckung, Sonar) lesen ihre Eingaben aus Dateien unter `.brain/coverage`, die `./brain test` schreibt. Die Pipeline reicht diese Dateien nur weiter.
+5. **Keine neue `./brain`-Funktion für Scans.** Statische Scans und Dienste (Sonar, Trivy, CodeQL) laufen als eigene Jobs oder Actions in der Pipeline, nicht als Befehle von `./brain`. Der Launcher bleibt der Weg zu Tests und Werkzeugen, kein Plattform-Adapter.
+6. **Gehärtet:** Alle Actions sind auf vollständige Commit-SHAs gepinnt (Version als Kommentar), Rechte standardmäßig `contents: read`, veraltete PR-Läufe werden per `concurrency` abgebrochen, Workflows werden mit `actionlint` und `zizmor` geprüft.
+
+## Erwogene Alternativen
+
+- **Historie mitveröffentlichen:** verworfen. Sie bringt Risiko ohne Nutzen; die vollständige Historie bleibt im GitLab-Repo.
+- **Ein Required Check je Job:** verworfen. Jeder neue Job bräuchte eine Änderung am Ruleset, und umbenannte Jobs blockierten Merges ohne Hinweis.
+- **Eigene Prüflogik in der Pipeline (YAML-Schritte statt `./brain test`):** verworfen. Sie liefe neben den Tests und könnte von ihnen abweichen.
+- **Scans als `./brain`-Befehle:** verworfen. Sie machten den Launcher abhängig von Diensten und Zugangsdaten und brächten Container-in-Container-Probleme.
+
+## Folgen
+
+- Ein Merge auf `main` setzt einen grünen `ci-ok` voraus; wer lokal vor dem Push `./brain test` laufen lässt, spart sich die Wartezeit.
+- Die Pipeline braucht Docker auf dem Runner; `ubuntu-24.04` für alle Jobs mit Docker, das leichtere `ubuntu-slim` nur für Jobs ohne Docker (Shellcheck, `ci-ok`).
+- Der Node-Kompiliercache von `./brain test` (#420) liegt bewusst im Container und verschwindet mit ihm; in der Pipeline wirkt er innerhalb eines Laufs. Über Läufe hinweg tragen der BuildKit-Cache (Image-Schichten samt `npm ci`) und der pip-Cache der Host-venv.
+- Die Entwickler-Arbeitsweise (PR statt GitLab-MR) stellt ein eigenes Ticket um; dieser ADR regelt nur die Pipeline.

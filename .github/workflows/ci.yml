@@ -1,0 +1,104 @@
+# Gate-Pipeline (ADR 0010): dünner Adapter über ./brain test. Einziger Required Check ist ci-ok.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  BRAIN_KEINE_COMPLETION: "1"
+
+jobs:
+  tests:
+    name: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          lfs: true # Fixtures (docx, xlsx, pdf) liegen in Git LFS
+      - uses: ./.github/actions/werkzeug-image
+      - name: ./brain test
+        run: ./brain test
+
+  host:
+    name: host
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          lfs: true # Fixtures (docx, xlsx, pdf) liegen in Git LFS
+      - uses: ./.github/actions/werkzeug-image
+      - name: pip-Cache für die Host-venv
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          # Die Pins der Host-venv stehen in ./brain.
+          key: pip-${{ runner.os }}-${{ hashFiles('brain') }}
+          restore-keys: pip-${{ runner.os }}-
+      - name: ./brain test --host
+        run: ./brain test --host
+
+  images:
+    name: images (${{ matrix.image }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [llm-wiki, brain-ui]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Image bauen (kein Push)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.image }}
+          push: false
+          tags: ${{ matrix.image }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+
+  shellcheck:
+    name: shellcheck
+    # ubuntu-slim: laut GitHub-Doku vorhanden, Image-README führt shellcheck 0.9.0; der Job braucht kein Docker.
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: shellcheck (Fehler brechen ab, Warnungen sind offen)
+        run: |
+          shellcheck --severity=error \
+            brain startBrainUI.sh tests/*.sh .githooks/pre-commit \
+            llm-wiki/launcher/brain beispiele/leitstand-sued/brain llm-wiki/fixtures/*/brain
+
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [tests, host, images, shellcheck]
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Alle Jobs erfolgreich?
+        env:
+          ERGEBNISSE: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Ergebnisse: $ERGEBNISSE"
+          for r in $ERGEBNISSE; do
+            [ "$r" = "success" ] || { echo "Ein Job war nicht erfolgreich ($r)." >&2; exit 1; }
+          done

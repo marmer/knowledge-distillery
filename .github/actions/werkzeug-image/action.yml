@@ -1,0 +1,25 @@
+name: Werkzeug-Image bereitstellen
+description: >-
+  Baut das Werkzeug-Image von ./brain (llm-wiki/Dockerfile) mit BuildKit-GHA-Cache und legt es unter dem
+  Tag ab, den ./brain erwartet. ./brain findet es dann vor und überspringt seinen eigenen Build.
+runs:
+  using: composite
+  steps:
+    - name: Image-Tag wie in ./brain berechnen
+      id: tag
+      shell: bash
+      # Dieselbe Formel wie im Launcher ./brain (Dockerfile, package.json, Lockfile).
+      run: |
+        stand=$(cd llm-wiki && cat Dockerfile package.json package-lock.json | sha256sum | cut -c1-12)
+        echo "image=llm-wiki-werkzeug:$stand" >> "$GITHUB_OUTPUT"
+    - name: Docker Buildx einrichten
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+    - name: Image bauen und laden
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: llm-wiki
+        load: true
+        push: false
+        tags: ${{ steps.tag.outputs.image }}
+        cache-from: type=gha,scope=llm-wiki
+        cache-to: type=gha,scope=llm-wiki,mode=max
