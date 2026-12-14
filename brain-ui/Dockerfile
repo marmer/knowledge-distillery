@@ -1,4 +1,4 @@
-FROM node:22.24.0-slim
+FROM node:26.14.0-slim
 
 # Werkzeuge für Klon und Plugin-Installation
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
