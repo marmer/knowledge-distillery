@@ -97,10 +97,18 @@ jobs:
       id-token: write # Attestation der SBOMs (nur auf main)
       attestations: write
 
+  security:
+    name: security
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [tests, host, images, shellcheck, image-scan]
+    needs: [tests, host, images, shellcheck, security, image-scan]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:

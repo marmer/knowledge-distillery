@@ -1,0 +1,5 @@
+rules:
+  self-repository:
+    ignore:
+      # './...' ist die etablierte, von actionlint verstandene Schreibweise; '$/...' ist neu und noch nicht überall unterstützt.
+      - ci.yml
