@@ -40,11 +40,12 @@ jobs:
           SPRACHE: ${{ matrix.language }}
         run: |
           # Der Upload in den Security-Tab ist schon erfolgt; hier entscheidet die Schwere über ci-ok.
-          anzahl=$(jq -s '
-            [ .[].runs[] as $run
+          funde='[ .[].runs[] as $run
               | ([$run.tool.driver.rules // [], ($run.tool.extensions // [])[].rules // []] | add | map(select((.properties["security-severity"] // "0" | tonumber) >= 7.0) | .id)) as $hart
               | $run.results[]? | select(.ruleId as $r | $hart | index($r)) | select((.suppressions // []) | length == 0)
-            ] | length' sarif-results/*.sarif)
+            ]'
+          jq -s -r "$funde | .[] | \"  \(.ruleId) \(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine)\"" sarif-results/*.sarif
+          anzahl=$(jq -s "$funde | length" sarif-results/*.sarif)
           echo "CodeQL ($SPRACHE): $anzahl Funde mit HIGH/CRITICAL"
           [ "$anzahl" -eq 0 ]
 
