@@ -1,0 +1,4 @@
+ignored:
+  # DL3008: apt-Pakete nicht auf Versionen pinnen. Die Debian-Paketstände wandern mit dem gepinnten Basis-Image
+  # (node:<Version>-slim, per Dependabot aktualisiert); exakte apt-Pins brächen bei jedem Sicherheits-Rebuild.
+  - DL3008

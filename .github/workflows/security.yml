@@ -1,0 +1,132 @@
+# Code- und Abhängigkeits-Scans (Ticket #434, ADR 0010). Läuft aus ci.yml (workflow_call, bei PR und Push auf
+# main) und wöchentlich allein (schedule). Kein eigener pull_request-/push-Trigger, sonst liefe alles doppelt.
+name: Security
+
+on:
+  workflow_call:
+  workflow_dispatch: # manueller Lauf (gh workflow run)
+  schedule:
+    - cron: "17 4 * * 1" # montags 04:17 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  codeql:
+    name: codeql (${{ matrix.language }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, python, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          config-file: ./.github/codeql/codeql-config.yml
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: /language:${{ matrix.language }}
+          output: sarif-results
+      - name: Bei HIGH/CRITICAL (security-severity >= 7.0) abbrechen
+        env:
+          SPRACHE: ${{ matrix.language }}
+        run: |
+          # Der Upload in den Security-Tab ist schon erfolgt; hier entscheidet die Schwere über ci-ok.
+          read -r -d '' funde <<'JQ' || true
+          [ .[].runs[] as $run
+              | ([$run.tool.driver.rules // [], ($run.tool.extensions // [])[].rules // []] | add | map(select((.properties["security-severity"] // "0" | tonumber) >= 7.0) | .id)) as $hart
+              | $run.results[]? | select(.ruleId as $r | $hart | index($r)) | select((.suppressions // []) | length == 0)
+          ]
+          JQ
+          jq -s -r "$funde | .[] | \"  \(.ruleId) \(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine)\"" sarif-results/*.sarif
+          anzahl=$(jq -s "$funde | length" sarif-results/*.sarif)
+          echo "CodeQL ($SPRACHE): $anzahl Funde mit HIGH/CRITICAL"
+          [ "$anzahl" -eq 0 ]
+
+  dependency-review:
+    name: dependency-review
+    # workflow_call läuft auch bei Push und Schedule; Dependency Review braucht einen PR (base/head).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          # Copyleft mit Netzwerk-/Starkklausel; das Repo selbst steht unter Apache-2.0.
+          deny-licenses: AGPL-1.0-only, AGPL-1.0-or-later, AGPL-3.0-only, AGPL-3.0-or-later, GPL-2.0-only, GPL-2.0-or-later, GPL-3.0-only, GPL-3.0-or-later, SSPL-1.0
+          comment-summary-in-pr: never
+
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: gitleaks (Binary, Prüfsumme gepinnt) über die ganze Historie
+        run: |
+          datei="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$datei" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$datei"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$datei" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$datei" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --verbose .
+
+  hadolint:
+    name: hadolint
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      HADOLINT_VERSION: "2.16.1"
+      HADOLINT_SHA256: a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: hadolint (Binary, Prüfsumme gepinnt) für beide Dockerfiles
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/hadolint" "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64"
+          echo "$HADOLINT_SHA256  $RUNNER_TEMP/hadolint" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/hadolint"
+          "$RUNNER_TEMP/hadolint" llm-wiki/Dockerfile brain-ui/Dockerfile
+
+  zizmor:
+    name: zizmor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          inputs: .github
+          advanced-security: false
+          annotations: true
+          version: "1.33.1"
