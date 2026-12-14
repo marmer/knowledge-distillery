@@ -6,7 +6,7 @@ import { Abbruch } from "../../abbruch.ts";
 /** Namensraum der Beziehungs-IDs (`r:id`) in Office-Dokumenten. */
 export const OFFICE_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
-/** Liest einen XML-Teil des Pakets; null, wenn es ihn nicht gibt. */
+/** Liest einen XML-Teil des Pakets; null, wenn es ihn nicht gibt oder er kein Element enthält. Fehlerhaftes XML wird zu Exit 3. */
 export type LiesTeil = (pfad: string) => Promise<Element | null>;
 
 /** Öffnet ein Office-Paket; ein beschädigtes Paket wird zu Exit 3 mit `art` in der Meldung. */
@@ -19,7 +19,13 @@ export async function oeffnePaket(inhalt: Buffer, art: string): Promise<LiesTeil
   }
   return async (pfad) => {
     const datei = paket.file(pfad);
-    return datei ? new DOMParser().parseFromString(await datei.async("string"), "text/xml").documentElement : null;
+    if (!datei) return null;
+    try {
+      const dokument = new DOMParser().parseFromString(await datei.async("string"), "text/xml");
+      return dokument.documentElement as unknown as Element | null;
+    } catch (fehler) {
+      throw new Abbruch(`${art}-Datei nicht lesbar (${pfad}: ${(fehler as Error).message}).`, 3);
+    }
   };
 }
 

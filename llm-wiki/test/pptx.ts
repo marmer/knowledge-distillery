@@ -7,7 +7,12 @@ import { zip } from "./docx.ts";
 
 export type Folie = { titel?: string; texte?: string[]; notizen?: string[]; bild?: boolean };
 
-export function pptx(folien: Folie[], reihenfolge = folien.map((_, i) => i)): Buffer {
+/** `ersetze` überschreibt Teile des Pakets (Pfad → Inhalt) oder entfernt sie (Pfad → null), etwa für beschädigte Pakete. */
+export function pptx(
+  folien: Folie[],
+  reihenfolge = folien.map((_, i) => i),
+  ersetze: Record<string, string | null> = {},
+): Buffer {
   const absaetze = (texte: string[]) => texte.map((t) => `<a:p><a:r><a:t>${xml(t)}</a:t></a:r></a:p>`).join("");
   const form = (id: number, platzhalter: string | null, texte: string[]) =>
     `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Form ${id}"/><p:cNvSpPr/><p:nvPr>` +
@@ -41,7 +46,7 @@ export function pptx(folien: Folie[], reihenfolge = folien.map((_, i) => i)): Bu
     }
   });
 
-  return zip({
+  const teile: Record<string, string | null> = {
     "[Content_Types].xml":
       '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
       '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
@@ -61,7 +66,9 @@ export function pptx(folien: Folie[], reihenfolge = folien.map((_, i) => i)): Bu
         .join("") +
       "</Relationships>",
     ...dateien,
-  });
+    ...ersetze,
+  };
+  return zip(Object.fromEntries(Object.entries(teile).filter((e): e is [string, string] => e[1] !== null)));
 }
 
 /** Ein Bild auf der Folie (Bildform `p:pic`, ohne eingebettete Bilddatei). */

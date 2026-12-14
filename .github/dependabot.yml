@@ -9,9 +9,6 @@ updates:
     cooldown:
       default-days: 7 # frische Releases erst nach einer Woche vorschlagen (Schutz vor gekaperten Releases)
     ignore:
-      # xmldom-Major folgt in einem eigenen Ticket.
-      - dependency-name: "@xmldom/xmldom"
-        update-types: ["version-update:semver-major"]
       # @types/node bleibt bei der Node-Version der Laufzeit (22/24).
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
