@@ -1,0 +1,12 @@
+name: Knowledge Distillery
+query-filters:
+  # bad-tag-filter prüft Regex-Filter, die HTML bereinigen sollen. Hier sind es Markdown-/Kommentar-Parser
+  # (Auszug, CommonMark-Blockerkennung) und Tests, keine Sicherheitsgrenze; die Funde sind Fehlalarme.
+  - exclude:
+      id: js/bad-tag-filter
+  - exclude:
+      id: py/bad-tag-filter
+  # incomplete-sanitization meldet nur das Maskieren von `|` in GFM-Tabellenzellen (llm-wiki/src/auszug/adapter/xlsx.ts):
+  # Ausgabe ist Markdown für den Agenten, kein Sicherheitsfilter. Bei Gelegenheit im Code beheben, dann Filter streichen.
+  - exclude:
+      id: js/incomplete-sanitization

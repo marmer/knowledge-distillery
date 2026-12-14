@@ -7,6 +7,7 @@ on:
     - cron: "43 4 * * 1" # montags 04:43 UTC
   push:
     branches: [main]
+  workflow_dispatch: # manueller Lauf (gh workflow run)
 
 permissions: read-all
 
