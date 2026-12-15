@@ -1,5 +1,5 @@
 // Dünne Hülle des Portal-Dienstes: bindet den Handler an einen HTTP-Server (Node); die Brain-Ports hält der
-// Brain-Proxy (proxy.ts). Keine eigene Logik; getestet wird der Handler ohne Socket.
+// Brain-Proxy (proxy.ts). Keine eigene Logik; getestet wird der Handler ohne Socket, die Fehlerhülle am Socket.
 import { createServer, type Server } from "node:http";
 import type { Anfrage, Antwort } from "./handler.ts";
 
@@ -11,7 +11,10 @@ export function httpServer(behandle: (a: Anfrage) => Antwort): Server {
     try {
       antwort = behandle({ methode: req.method ?? "GET", pfad: req.url ?? "/", kopf });
     } catch (fehler) {
-      console.error(`Portal: unerwarteter Fehler: ${(fehler as Error).message}`);
+      // Die Meldung kann Nutzeingaben (Pfad, Kopfzeilen) enthalten: Zeilenumbrüche streichen, damit niemand
+      // Logzeilen fälschen kann (Log Injection).
+      const meldung = String((fehler as Error).message).replace(/[\r\n]+/g, " ");
+      console.error(`Portal: unerwarteter Fehler: ${meldung}`);
       antwort = { status: 500, kopf: { "content-type": "text/plain; charset=utf-8" }, text: "Interner Fehler." };
     }
     res.writeHead(antwort.status, antwort.kopf);
