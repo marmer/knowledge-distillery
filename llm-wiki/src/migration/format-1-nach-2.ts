@@ -5,7 +5,8 @@
 //   - Konfigurationsdatei wiki-konfig.json → brain-konfig.json, format: 2, Feld engine-quelle ergänzt
 //   - Frontmatter in content/: Felder x-wiki-<name> → x-brain-<name> (Werte, auch Skill-Namen, bleiben)
 //   - Launcher wiki → brain (neuer Launcher), Skill-Stubs init/ingest/query/wiki-* → brain-* (alte Stub-Ordner weg)
-//   - .gitignore: .wiki/ → .brain/; AGENTS.md: fehlend → Vorlage, unverändert alt → Vorlage, sonst unberührt
+//   - .gitignore: Standard-Inhalt (inkl. IDE-Ignores), .wiki/ → .brain/, eigene Zeilen bleiben erhalten;
+//     AGENTS.md: fehlend → Vorlage, unverändert alt → Vorlage, sonst unberührt
 //   - lokaler Ordner .wiki/ → .brain/ (nicht versioniert, daher nicht Teil des Commits)
 // Nicht angefasst: raw/, protokoll/, Werte in Seiten, alles andere im Brain.
 import {
@@ -22,6 +23,7 @@ import {
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { KONFIGURATION, KONFIGURATION_FORMAT_1 } from "../brain.ts";
+import { GITIGNORE_ZEILEN } from "../gitignore.ts";
 import { erzeugeStubs, LINK_ORDNER, linkPfad, stubPfad } from "../skills.ts";
 import { CONTENT } from "../wurzel.ts";
 
@@ -100,14 +102,14 @@ function stubsUmstellen(wurzel: string, geaendert: string[]): void {
 
 function gitignoreUmstellen(wurzel: string, geaendert: string[]): void {
   const pfad = join(wurzel, ".gitignore");
-  const bisher = existsSync(pfad) ? readFileSync(pfad, "utf8").split("\n") : [];
-  const zeilen = bisher.map((z) => (z === `${LOKAL_FORMAT_1}/` ? `${LOKAL}/` : z));
-  if (!zeilen.includes(`${LOKAL}/`)) {
-    if (zeilen.length > 0 && zeilen[zeilen.length - 1] === "") zeilen.pop();
-    zeilen.push(`${LOKAL}/`, "");
-  }
-  const neu = zeilen.join("\n");
-  if (neu !== bisher.join("\n")) {
+  const bisher = existsSync(pfad) ? readFileSync(pfad, "utf8") : "";
+  const zeilen = bisher === "" ? [] : bisher.split("\n").slice(0, bisher.endsWith("\n") ? -1 : undefined);
+  const umbenannt = zeilen.map((z) => (z === `${LOKAL_FORMAT_1}/` ? `${LOKAL}/` : z));
+  const standard = new Set(GITIGNORE_ZEILEN.filter((z) => z !== ""));
+  // Eigene Zeilen bleiben erhalten und rutschen hinter den Standard-Block; Doppelte entfallen.
+  const eigene = umbenannt.filter((z) => z !== "" && !standard.has(z));
+  const neu = [...GITIGNORE_ZEILEN, ...eigene].join("\n") + "\n";
+  if (neu !== bisher) {
     writeFileSync(pfad, neu);
     geaendert.push(".gitignore");
   }

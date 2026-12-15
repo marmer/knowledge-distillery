@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { AKTUELLE_FORMAT_VERSION } from "../src/brain.ts";
 import { baum, BRAIN_FORMAT_1, FIXTURES, fixtureBrain } from "./fixture-brain.ts";
@@ -200,7 +200,45 @@ test("migrieren: eigene Skills neben den Stubs und eine eigene .gitignore-Zeile 
   assert.equal(brainCli(brain, "migrieren").code, 0);
 
   assert.ok(gibtEs(brain, ".claude/skills/mein-skill/SKILL.md"));
-  assert.equal(lies(brain, ".gitignore"), ".local/\n.brain/\nmeins/\n");
+  assert.equal(
+    lies(brain, ".gitignore"),
+    ".local/\n.brain/\n\n# JetBrains IDE\n.idea/\n*.iml\n*.iws\n*.ipr\nout/\nmeins/\n",
+  );
+});
+
+test("migrieren sollte eine fehlende .gitignore mit dem Standard-Inhalt anlegen", () => {
+  const brain = brainRepo("brain-format-1-leer");
+  rmSync(join(brain, ".gitignore"));
+  git(brain, "add", "-A");
+  git(brain, "commit", "--quiet", "-m", "ohne .gitignore");
+
+  assert.equal(brainCli(brain, "migrieren").code, 0);
+
+  assert.equal(lies(brain, ".gitignore"), ".local/\n.brain/\n\n# JetBrains IDE\n.idea/\n*.iml\n*.iws\n*.ipr\nout/\n");
+});
+
+test("migrieren sollte eine .gitignore ohne abschließenden Zeilenumbruch auf den Standard-Inhalt bringen", () => {
+  const brain = brainRepo("brain-format-1-leer");
+  schreibe(brain, { ".gitignore": ".local/\n.wiki/" });
+  git(brain, "add", "-A");
+  git(brain, "commit", "--quiet", "-m", "ohne Zeilenumbruch");
+
+  assert.equal(brainCli(brain, "migrieren").code, 0);
+
+  assert.equal(lies(brain, ".gitignore"), ".local/\n.brain/\n\n# JetBrains IDE\n.idea/\n*.iml\n*.iws\n*.ipr\nout/\n");
+});
+
+test("migrieren sollte eine .gitignore, die dem Standard-Inhalt entspricht, unverändert lassen", () => {
+  const brain = brainRepo("brain-format-1-leer");
+  schreibe(brain, { ".gitignore": ".local/\n.brain/\n\n# JetBrains IDE\n.idea/\n*.iml\n*.iws\n*.ipr\nout/\n" });
+  git(brain, "add", "-A");
+  git(brain, "commit", "--quiet", "-m", "Standard-gitignore");
+
+  const r = brainCli(brain, "migrieren");
+
+  assert.equal(r.code, 0, r.stderr);
+  const json = JSON.parse(r.stdout) as { dateien: string[] };
+  assert.equal(json.dateien.includes(".gitignore"), false, json.dateien.join(", "));
 });
 
 test("schreibender Befehl im Format 1 → „bitte migrieren“, nichts verändert", () => {

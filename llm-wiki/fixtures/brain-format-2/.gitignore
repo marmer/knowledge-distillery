@@ -1,2 +1,9 @@
 .local/
 .brain/
+
+# JetBrains IDE
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
