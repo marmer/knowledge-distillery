@@ -17,8 +17,41 @@ env:
   BRAIN_KEINE_COMPLETION: "1"
 
 jobs:
+  changes:
+    name: changes
+    # Klassifiziert die geänderten Dateien eines Pull Requests (Ticket #29, ADR 0010): Nur wenn nicht
+    # alle Pfade auf die Allowlist in tests/klassifizieren.py passen (derzeit docs/), muss der volle
+    # Lauf folgen. Push auf main läuft immer vollständig; die eigenständigen Wochenläufe der
+    # Sicherheits-Workflows (security.yml, image-scan.yml, sonar.yml) bleiben unberührt — hier wird
+    # nur ihre Aufrufstelle in diesem Workflow gesteuert.
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      voll: ${{ steps.klassifizieren.outputs.voll }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # die Basis-SHA des Pull Requests muss im Klon auflösbar sein
+      - name: Geänderte Dateien klassifizieren
+        id: klassifizieren
+        env:
+          EVENT: ${{ github.event_name }}
+          BASIS_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            geaendert="$(git diff --name-only "$BASIS_SHA...HEAD")"
+          else
+            # Push auf main (und jeder andere Event) läuft immer vollständig (Ticket #29).
+            geaendert=""
+          fi
+          voll="$(printf '%s' "$geaendert" | python3 tests/klassifizieren.py --event "$EVENT")"
+          echo "voll=$voll" >> "$GITHUB_OUTPUT"
+
   tests:
     name: tests
+    needs: [changes]
+    if: needs.changes.outputs.voll == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -32,6 +65,8 @@ jobs:
 
   host:
     name: host
+    needs: [changes]
+    if: needs.changes.outputs.voll == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -52,6 +87,8 @@ jobs:
 
   images:
     name: images (${{ matrix.image }})
+    needs: [changes]
+    if: needs.changes.outputs.voll == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -90,6 +127,9 @@ jobs:
   image-scan:
     name: image-scan
     # Trivy und Syft in eigener Datei (image-scan.yml), hier eingehängt, damit ci-ok sie abdeckt.
+    # Bei Doku-only-Pull Requests übersprungen (Ticket #29): der eigenständige Wochenlauf bleibt voll.
+    needs: [changes]
+    if: needs.changes.outputs.voll == 'true'
     uses: ./.github/workflows/image-scan.yml
     permissions:
       contents: read
@@ -107,6 +147,10 @@ jobs:
 
   sonar:
     name: sonar
+    # Bei Doku-only-Pull Requests übersprungen (Ticket #29): der eigenständige Wochenlauf auf main
+    # bleibt voll; ein Doku-only-Pull bringt keinen neuen Code, den das Gate prüfen könnte.
+    needs: [changes]
+    if: needs.changes.outputs.voll == 'true'
     uses: ./.github/workflows/sonar.yml
     permissions:
       contents: read
@@ -116,15 +160,17 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [tests, host, images, shellcheck, security, image-scan, sonar]
+    needs: [changes, tests, host, images, shellcheck, security, image-scan, sonar]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     steps:
-      - name: Alle Jobs erfolgreich?
+      - name: Alle Jobs erfolgreich oder übersprungen?
         env:
           ERGEBNISSE: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "Ergebnisse: $ERGEBNISSE"
           for r in $ERGEBNISSE; do
-            [ "$r" = "success" ] || { echo "Ein Job war nicht erfolgreich ($r)." >&2; exit 1; }
+            # skipped ist ordentlich: der changes-Job überspringt bei Doku-only-Pull Requests die
+            # teuren Jobs (Ticket #29); ein Fehler im changes-Job selbst fällt hier trotzdem auf.
+            [ "$r" = "success" ] || [ "$r" = "skipped" ] || { echo "Ein Job war nicht erfolgreich ($r)." >&2; exit 1; }
           done

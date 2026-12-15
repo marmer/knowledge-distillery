@@ -70,3 +70,30 @@ Dieser Abschnitt ergänzt die Veröffentlichung der gebauten Images; er steht be
 
 - Jeder Merge auf `main` veröffentlicht die Images neu (SHA- und `latest`-Tag); ein roher Veröffentlichungslauf ist sichtbar als roter Lauf unter Actions und per Mail an den Eigentümer (Standard-Benachrichtigung).
 - Die Images sind öffentlich ziehbar (`ghcr.io/marmer/knowledge-distillery/…`); Signaturen und Attestationen machen die Herkunft jedes Images prüfbar.
+
+## Nachtrag (Ticket #29, 2026-12-15): nur die nötigen Prüfungen je Änderung
+
+- **Der Job `changes` in ci.yml klassifiziert die im Pull Request geänderten Dateien** (via
+  `tests/klassifizieren.py`, Allowlist statt Blocklist): `tests`, `host`, `images`, `image-scan` und
+  `sonar` laufen nur, wenn nicht ALLE geänderten Pfade auf die Allowlist passen (derzeit nur `docs/`).
+  Unbekannte oder neue Pfade lösen immer den vollen Lauf aus; ein Push auf `main` läuft immer
+  vollständig (alle Events außer `pull_request` melden `voll=true`). `ci-ok` erscheint weiterhin bei
+  jedem Lauf (`if: always()`, einziger Required Check) und wertet `skipped` als in Ordnung — so wird
+  ein Doku-only-PR in wenigen Minuten grün, ohne dass der Required Check hängt.
+- **Die Allowlist ist eng und bleibt durch Tests wahr:** `README.md` steht bewusst nicht auf der
+  Liste, weil `tests/test_brain_ui_image.py` das Repo-README liest. `tests/test_klassifizieren.py`
+  erzwingt, dass kein Test und kein Werkzeug (geprüft in `tests/`, `llm-wiki/test/`, `llm-wiki/src/`,
+  `llm-wiki/launcher/`, `.githooks/`, `dev/`, `brain`, `startBrainUI.sh`; Kommentare zählen nicht)
+  eine Datei unter einem Allowlist-Pfad liest; wird das nötig, schlägt der Test fehl und erzwingt die
+  Anpassung. Ein weiterer Test belegt, dass ein unbekannter Pfad den vollen Lauf auslöst.
+- **Die Sicherheits-Workflows bleiben ungefiltert:** `security.yml` (CodeQL, gitleaks, Dependency
+  Review, hadolint, zizmor) ist auch in ci.yml nicht gated. Die Aufrufstellen von `image-scan.yml`
+  und `sonar.yml` in ci.yml werden dagegen gated: `sonar` führt die Testsuite doppelt mit Coverage
+  aus und `image-scan` baut beide Images — ohne Gating würde kein Doku-only-PR die Acceptance
+  criteria von Ticket #29 („grün in wenigen Minuten“) erfüllen. Die eigenständigen Wochenläufe
+  (schedule) aller drei Workflows bleiben unverändert vollständig; in ihren Dateien gibt es keine
+  `paths`-Filter, gesteuert wird nur die Aufrufstelle in ci.yml.
+- **Folgen:** Doku-only-PRs überspringen die teuren Prüfungen (schnelleres Feedback, weniger
+  Build-Minuten); eine Erweiterung der Allowlist besteht den Enforcement-Test nur, wenn kein Test und
+  kein Werkzeug die neuen Pfade liest; ein Doku-Verweis in einem Test oder Werkzeug wird zum Befund,
+  der zur Anpassung zwingt.
