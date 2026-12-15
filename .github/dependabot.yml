@@ -35,7 +35,8 @@ updates:
     ignore:
       # Sprünge der Node-Hauptversion (node:26.x-slim) geschehen bewusst über ein Ticket: Dann ziehen Images,
       # @types/node und engines gemeinsam um. Minor und Patch kommen weiter automatisch.
-      - dependency-name: "*"
+      # Auf node eingeschränkt (statt "*"): Majors anderer Docker-Abhängigkeiten sollen als eigene PRs kommen.
+      - dependency-name: "node"
         update-types: ["version-update:semver-major"]
     groups:
       docker:

@@ -22,7 +22,11 @@ for ((versuch = 1; versuch <= versuche; versuch++)); do
   if [ "$auto_merge_gesetzt" = 0 ]; then
     if ! gh pr merge "$pr" --auto --squash; then
       # Nur "Auto-Merge ist schon aktiv" ist harmlos (gh meldet dann einen Fehler); alles andere ist ein Abbruch.
-      aktiv=$(gh pr view "$pr" --json autoMergeRequest --jq '.autoMergeRequest != null' 2>/dev/null || echo false)
+      # Eine fehlgeschlagene Abfrage (Netz, Rechte) ist etwas anderes als "Auto-Merge nicht aktiv".
+      if ! aktiv=$(gh pr view "$pr" --json autoMergeRequest --jq '.autoMergeRequest != null'); then
+        echo "Auto-Merge fuer PR $pr liess sich nicht anschalten und der Auto-Merge-Stand ist nicht abfragbar (Netz oder Rechte?); Ticket $ticket bleibt offen." >&2
+        exit 1
+      fi
       if [ "$aktiv" != "true" ]; then
         echo "Auto-Merge fuer PR $pr liess sich nicht anschalten; Ticket $ticket bleibt offen." >&2
         exit 1
@@ -45,11 +49,18 @@ if ! gh issue close "$ticket"; then
   ticket_fehler=1
 fi
 
-git fetch -q origin main
+# Ab hier ist das Ticket geschlossen; Fehler beim Ziehen von main werden entsprechend gemeldet.
+if ! git fetch -q origin main; then
+  echo "Ticket $ticket ist geschlossen, aber git fetch origin main ist fehlgeschlagen (Netz?); main wurde nicht gezogen. Danach von Hand: git fetch origin main und main per ff nachziehen." >&2
+  exit 1
+fi
 # Wo ist main ausgecheckt? (Hauptklon oder anderer Worktree; sonst nirgends)
 main_pfad=$(git worktree list --porcelain | awk '/^worktree /{p=substr($0,10)} $0=="branch refs/heads/main"{print p; exit}')
 if [ -z "$main_pfad" ]; then
-  git fetch -q origin main:main
+  if ! git fetch -q origin main:main; then
+    echo "Ticket $ticket ist geschlossen, aber main liess sich nicht auf origin/main ziehen (git fetch origin main:main fehlgeschlagen); von Hand klaeren." >&2
+    exit 1
+  fi
 elif ! git -C "$main_pfad" merge -q --ff-only origin/main; then
   # Pfad fuer die Meldung in einfache Anfuehrungszeichen setzen, damit der Befehl kopierbar bleibt
   pfad_q="'${main_pfad//\'/\'\\\'\'}'"

@@ -12,6 +12,8 @@ dateien=()
 while IFS= read -r -d '' datei; do
   case "$datei" in
     content/* | raw/* | .agents/skills/* | .claude/skills/*) continue ;;
+    # Lockfiles ignoriert Biome; allein gestaget liesse das den Hook an "keine Dateien" scheitern.
+    package-lock.json | */package-lock.json) continue ;;
     *.ts | *.mts | *.cts | *.js | *.mjs | *.cjs | *.json | *.jsonc | *.py) dateien+=("$datei") ;;
   esac
 done < <(git diff --cached --name-only --diff-filter=ACMR -z)
