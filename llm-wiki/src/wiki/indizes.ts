@@ -93,7 +93,7 @@ export function erwarteteIndizes(wurzel: string): Map<string, string> {
   const bereichOrdner = hatArc42(wurzel) ? arc42Ordner() : [];
   const alleOrdner = [...new Set([...ordnerInContent(wurzel), ...bereichOrdner])]
     .filter((o) => !teilOrdner.has(o))
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
   const ergebnis = new Map<string, string>();
 
   // Erst alle Köpfe, damit Einträge für Unterordner nicht von der Reihenfolge abhängen.

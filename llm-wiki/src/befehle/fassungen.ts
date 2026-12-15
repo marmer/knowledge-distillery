@@ -315,5 +315,5 @@ function quellenInRaw(wurzel: string): string[] {
     }
   };
   besuche(RAW);
-  return gefunden.sort();
+  return gefunden.sort((a, b) => a.localeCompare(b));
 }

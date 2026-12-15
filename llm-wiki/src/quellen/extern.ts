@@ -77,7 +77,7 @@ export function externeDateien(wurzel: string): ExterneDatei[] {
       }
     };
     besuche(pfad);
-    for (const voll of dateien.sort()) {
+    for (const voll of dateien.sort((a, b) => a.localeCompare(b))) {
       const rel = relative(pfad, voll).split(sep).join("/");
       gefunden.push({
         pfad: externerOrt(name, pruefsumme(rel).slice(0, 12)),
