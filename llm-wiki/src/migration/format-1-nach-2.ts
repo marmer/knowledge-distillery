@@ -163,5 +163,5 @@ export function format1Nach2(wurzel: string): Schrittergebnis {
     renameSync(join(wurzel, LOKAL_FORMAT_1), join(wurzel, LOKAL));
   }
 
-  return { dateien: [...new Set(geaendert)].sort(), hinweise };
+  return { dateien: [...new Set(geaendert)].sort((a, b) => a.localeCompare(b)), hinweise };
 }

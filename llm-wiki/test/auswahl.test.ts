@@ -148,10 +148,10 @@ test("--extern --offen: listet die noch nicht erfassten Dateien (auch mit Auswah
 
   assert.deepEqual(
     offen.map((o) => o.ort),
-    ["ablage/Workshops/Protokoll (final) #2.md", "ablage/anderes.md"],
+    ["ablage/anderes.md", "ablage/Workshops/Protokoll (final) #2.md"],
   );
-  assert.equal(offen[1].original, join(ordner, "anderes.md"));
-  assert.match(offen[1].pfad, /^extern:ablage\/[0-9a-f]{12}$/);
+  assert.equal(offen[0].original, join(ordner, "anderes.md"));
+  assert.match(offen[0].pfad, /^extern:ablage\/[0-9a-f]{12}$/);
   assert.equal(lies(repo, "raw/quellenregister.json"), registerVorher);
 
   const imUnterordner = brainCliJson<{ ort: string }[]>(repo, "fassungen", "--extern", "--offen", "ablage/Workshops");

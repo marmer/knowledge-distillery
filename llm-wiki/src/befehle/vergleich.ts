@@ -144,7 +144,7 @@ function blattInhalt(bereiche: Stelle[]): string {
 }
 
 function sortiert(zeilen: string[]): string {
-  return [...zeilen].sort().join("\n");
+  return [...zeilen].sort((a, b) => a.localeCompare(b)).join("\n");
 }
 
 function waehle(wurzel: string, argumente: string[]): { quelle: Quelle; alt: Fassung; neu: Fassung } {

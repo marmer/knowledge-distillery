@@ -79,6 +79,6 @@ export function migriere(wurzel: string, von: number): Migration {
     format = schritt.nach;
   }
   if (format !== AKTUELLE_FORMAT_VERSION) throw new Error(`Kein Migrationsweg von Format ${von}`);
-  ergebnis.dateien = [...new Set(ergebnis.dateien)].sort();
+  ergebnis.dateien = [...new Set(ergebnis.dateien)].sort((a, b) => a.localeCompare(b));
   return ergebnis;
 }
