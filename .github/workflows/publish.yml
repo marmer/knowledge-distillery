@@ -1,0 +1,134 @@
+# Image-Veröffentlichung (Ticket #31, ADR 0010 „Ergänzung: Image-Veröffentlichung auf GHCR“):
+# baut beide Images (llm-wiki = Werkzeug-Image von ./brain, brain-ui = Oberfläche) für
+# linux/amd64 und linux/arm64, veröffentlicht sie in die GitHub Container Registry (GHCR),
+# signiert sie mit cosign (keyless, GitHub-OIDC) und bescheinigt sie (Build-Provenance und
+# CycloneDX-SBOM, an das Image-Digest gebunden; Syft wie in image-scan.yml).
+# Veröffentlichung nur aus main (push), aus Release-Tags (release) und per Hand
+# (workflow_dispatch: dort nur Test-Tags, nie latest). Bewusst kein pull_request-Trigger:
+# Pull Requests (auch aus Forks) veröffentlichen nie. Der Workflow hängt nicht an ci-ok:
+# das Mergeen nach main ist über ci.yml geprüft, die Veröffentlichung folgt dem Merge.
+name: Veröffentlichung
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Ein Veröffentlichungslauf wird mitten im Push nicht unterbrochen (wäre ein halber Stand:
+# Tags ohne Signatur/Attestationen); überholte Läufe warten statt abzubrechen.
+concurrency:
+  group: publish-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  # Syft 1.57.2, per Digest gepinnt (derselbe Pin wie in image-scan.yml).
+  SYFT_IMAGE: ghcr.io/anchore/syft@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a
+
+jobs:
+  publish:
+    name: publish (${{ matrix.image }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write # Image, Signatur und Attestationen in GHCR ablegen
+      id-token: write # cosign keyless und Attestationen (GitHub-OIDC)
+      attestations: write # GitHub-Attestations-API
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [llm-wiki, brain-ui]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Image-Name und Tags bestimmen
+        id: ziel
+        env:
+          IMAGE: ${{ matrix.image }}
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          # Tag-Schema (ADR 0010): jede Veröffentlichung erhält den Commit-SHA
+          # (unveränderlich); ein Push auf main zusätzlich latest; ein Release zusätzlich
+          # seinen Release-Tag; ein Dispatch-Lauf nur ein Test-Tag (nie latest), das nach
+          # dem Test wieder gelöscht werden kann.
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/$IMAGE"
+          case "$EVENT" in
+            push) tags="$image:$SHA,$image:latest" ;;
+            release) tags="$image:$SHA,$image:$RELEASE_TAG" ;;
+            workflow_dispatch) tags="$image:test-$RUN_ID" ;;
+            *) echo "Unbekanntes Ereignis: $EVENT" >&2; exit 1 ;;
+          esac
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Anmeldung an GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image bauen und veröffentlichen (linux/amd64, linux/arm64)
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.image }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.ziel.outputs.tags }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+      - name: cosign installieren
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Image signieren (cosign keyless, GitHub-OIDC)
+        env:
+          IMAGE: ${{ steps.ziel.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+      - name: SBOM des veröffentlichten Images (Syft, CycloneDX)
+        env:
+          IMAGE: ${{ steps.ziel.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          # Das Image liegt nur in der Registry (Multi-Arch lässt sich nicht in den lokalen
+          # Docker-Daemon laden); Syft scannt die Registry-Referenz direkt.
+          mkdir -p "$RUNNER_TEMP/sbom"
+          docker run --rm \
+            -v "$RUNNER_TEMP/sbom:/sbom" \
+            -e SYFT_CHECK_FOR_APP_UPDATE=false \
+            "$SYFT_IMAGE" scan "$IMAGE@$DIGEST" \
+            -o "cyclonedx-json=/sbom/sbom-$(basename "$IMAGE").cdx.json"
+      - name: SBOM-Artefakt hochladen
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-${{ matrix.image }}
+          path: ${{ runner.temp }}/sbom/*.cdx.json
+          if-no-files-found: error
+          retention-days: ${{ github.ref == 'refs/heads/main' && 90 || 7 }}
+      - name: Build-Provenance attestieren (Image-Digest, in GHCR abgelegt)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.ziel.outputs.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+          # Storage-Records sind Organisationen vorbehalten (artifact-metadata-API); dieses
+          # Repo gehört einem persönlichen Konto.
+          create-storage-record: false
+      - name: SBOM-Attestation (CycloneDX, an das Image-Digest gebunden)
+        uses: actions/attest@508db95dd578ae2727ebd6217d5ba78e4fbda05d # v4.2.1
+        with:
+          subject-name: ${{ steps.ziel.outputs.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          sbom-path: ${{ runner.temp }}/sbom/sbom-${{ matrix.image }}.cdx.json
+          push-to-registry: true
+          create-storage-record: false

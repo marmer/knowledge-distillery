@@ -50,7 +50,7 @@ export function containerPlan(
   const ports = lesbar.map((k) => ({ name: k.name, port: k.port })).sort((a, b) => a.port - b.port);
   const mounts = [
     ...new Set([...lesbar.map((k) => k.wurzel), seitenOrdner, ...(dienstQuelle ? [dienstQuelle] : [])]),
-  ].sort();
+  ].sort((a, b) => a.localeCompare(b));
   const schreibbar = registryDatei ? [dirname(registryDatei)] : [];
   const umgebung = {
     BRAIN_PORTAL_BRAINS: ports.map((p) => `${p.name}=${p.port}`).join(","),

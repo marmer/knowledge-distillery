@@ -66,7 +66,7 @@ export function anlegen(_wurzel: string, argumente: string[]): number {
         ziel,
         git: gitErgebnis,
         registry,
-        dateien: [...Object.keys(dateien), ...Object.keys(soll.links)].sort(),
+        dateien: [...Object.keys(dateien), ...Object.keys(soll.links)].sort((a, b) => a.localeCompare(b)),
         ordner: soll.ordner,
         einrichten: `cd ${ziel} && ./brain einrichten --engine ${ENGINE}`,
         naechsterSchritt: gitErgebnis.vorhanden ? "brain-ziel" : "git-einrichten",

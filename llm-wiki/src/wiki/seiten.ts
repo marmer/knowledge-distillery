@@ -86,7 +86,7 @@ export function markdownDateien(wurzel: string): string[] {
     }
   };
   besuche(CONTENT);
-  return gefunden.sort();
+  return gefunden.sort((a, b) => a.localeCompare(b));
 }
 
 /** Alle Ordner unter content/ (relativ zu content/, "" = Wurzel), ohne versteckte. */
@@ -103,5 +103,5 @@ export function ordnerInContent(wurzel: string): string[] {
     }
   };
   besuche("");
-  return gefunden.sort();
+  return gefunden.sort((a, b) => a.localeCompare(b));
 }
