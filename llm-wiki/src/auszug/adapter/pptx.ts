@@ -6,6 +6,7 @@ import { Abbruch } from "../../abbruch.ts";
 import type { Adapter } from "../adapter.ts";
 import { stellenmarke } from "../adapter.ts";
 import { OFFICE_REL, elemente, oeffnePaket } from "./office.ts";
+import type { LiesTeil } from "./office.ts";
 import {
   BILDLASTIG_BIS_ZEICHEN,
   mitTranskription,
@@ -43,52 +44,80 @@ export const pptx: Adapter = {
 
 async function leseFolien(inhalt: Buffer): Promise<Folie[]> {
   const lies = await oeffnePaket(inhalt, "PowerPoint");
-  /** Ziele der Beziehungen eines Teils, als Pfade im Paket. */
-  const beziehungen = async (teil: string) => {
-    const rels = await lies(posix.join(posix.dirname(teil), "_rels", posix.basename(teil) + ".rels"));
-    return elemente(rels, "Relationship").map((r) => ({
-      id: r.getAttribute("Id") ?? "",
-      typ: r.getAttribute("Type") ?? "",
-      pfad: ziel(teil, r.getAttribute("Target") ?? ""),
-    }));
-  };
-
   const praesentation = await lies("ppt/presentation.xml");
   if (!praesentation) throw new Abbruch("PowerPoint-Datei nicht lesbar (ppt/presentation.xml fehlt).", 3);
-  const zuFolien = await beziehungen("ppt/presentation.xml");
 
   const folien: Folie[] = [];
-  let nummer = 0;
-  for (const eintrag of elemente(praesentation, "p:sldId")) {
-    const id = eintrag.getAttributeNS(OFFICE_REL, "id") ?? eintrag.getAttribute("r:id");
-    const pfad = zuFolien.find((b) => b.id === id)?.pfad;
-    if (!pfad) continue;
-    nummer++;
-    const folie = await lies(pfad);
-    const titel: string[] = [];
-    const text: string[] = [];
-    for (const absatz of elemente(folie, "a:p")) {
-      const zeile = absatzText(absatz);
-      if (!zeile) continue;
-      const art = platzhalter(absatz);
-      if (art && VORLAGE.has(art)) continue;
-      (art === "title" || art === "ctrTitle" ? titel : text).push(zeile);
-    }
-    const notizTeil = (await beziehungen(pfad)).find((b) => b.typ.endsWith("/notesSlide"))?.pfad;
-    const notizen = notizTeil
-      ? elemente(await lies(notizTeil), "a:p")
-          .filter((a) => platzhalter(a) === "body")
-          .map(absatzText)
-          .filter(Boolean)
-      : [];
-
-    folien.push({ nummer, titel, text, notizen, hatBild: elemente(folie, "p:pic").length > 0 });
+  for (const pfad of folienPfade(praesentation, await beziehungen(lies, "ppt/presentation.xml"))) {
+    folien.push(await leseFolie(lies, pfad, folien.length + 1));
   }
   return folien;
 }
 
+type Beziehung = { id: string; typ: string; pfad: string };
+
+/** Beziehungen eines Teils; die Ziele als Pfade im Paket. */
+async function beziehungen(lies: LiesTeil, teil: string): Promise<Beziehung[]> {
+  const rels = await lies(posix.join(posix.dirname(teil), "_rels", posix.basename(teil) + ".rels"));
+  return elemente(rels, "Relationship").map((r) => ({
+    id: r.getAttribute("Id") ?? "",
+    typ: r.getAttribute("Type") ?? "",
+    pfad: ziel(teil, r.getAttribute("Target") ?? ""),
+  }));
+}
+
+/** Pfade der Folien in Anzeigereihenfolge. Ein Verweis ohne Beziehung fällt weg, die Nummerierung rückt nach. */
+function folienPfade(praesentation: Element, zuFolien: Beziehung[]): string[] {
+  return elemente(praesentation, "p:sldId")
+    .map((eintrag) => {
+      const id = eintrag.getAttributeNS(OFFICE_REL, "id") ?? eintrag.getAttribute("r:id");
+      return zuFolien.find((b) => b.id === id)?.pfad;
+    })
+    .filter((pfad): pfad is string => !!pfad);
+}
+
+/** Eine Folie mit ihrer Nummer im Auszug, Titel, Text und Notizen. */
+async function leseFolie(lies: LiesTeil, pfad: string, nummer: number): Promise<Folie> {
+  const folie = await lies(pfad);
+  const { titel, text } = sortiereAbsaetze(folie);
+  return {
+    nummer,
+    titel,
+    text,
+    notizen: await leseNotizen(lies, pfad),
+    hatBild: elemente(folie, "p:pic").length > 0,
+  };
+}
+
+/** Teilt die Absätze einer Folie in Titel und übrigen Text; leere Absätze und Vorlagenteile fallen weg. */
+function sortiereAbsaetze(folie: Element | null): { titel: string[]; text: string[] } {
+  const titel: string[] = [];
+  const text: string[] = [];
+  for (const absatz of elemente(folie, "a:p")) {
+    const zeile = absatzText(absatz);
+    if (!zeile) continue;
+    const art = platzhalter(absatz);
+    if (art && VORLAGE.has(art)) continue;
+    (art && TITEL.has(art) ? titel : text).push(zeile);
+  }
+  return { titel, text };
+}
+
+/** Sprecher-Notizen einer Folie: die Absätze des Platzhalters body ihrer Notizfolie. */
+async function leseNotizen(lies: LiesTeil, folienPfad: string): Promise<string[]> {
+  const notizTeil = (await beziehungen(lies, folienPfad)).find((b) => b.typ.endsWith("/notesSlide"))?.pfad;
+  if (!notizTeil) return [];
+  return elemente(await lies(notizTeil), "a:p")
+    .filter((a) => platzhalter(a) === "body")
+    .map(absatzText)
+    .filter(Boolean);
+}
+
 /** Platzhalter der Folienvorlage ohne Inhalt der Folie: Fußzeile, Foliennummer, Datum. */
 const VORLAGE = new Set(["ftr", "sldNum", "dt"]);
+
+/** Platzhalter, deren Absätze in die Marke wandern: Folientitel und Titel der Titelfolie. */
+const TITEL = new Set(["title", "ctrTitle"]);
 
 /** Pfad eines Beziehungsziels im Paket (relativ zum Ordner des Teils oder absolut). */
 function ziel(teil: string, target: string): string {
