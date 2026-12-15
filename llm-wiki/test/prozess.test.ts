@@ -54,15 +54,39 @@ test("ein Dummy-Prozess wird gestartet, meldet Bereitschaft, schreibt ins Log un
   assert.equal(laufzeit.momentaufnahme()[0]?.zustand, "gestoppt");
 });
 
-test("Stopp beendet auch einen Prozess, der SIGTERM ignoriert (nach der Frist hart), und die Enkel der Gruppe", async () => {
-  const laufzeit = laufzeitMit(`process.on("SIGTERM", () => {}); console.log("bereit"); setInterval(() => {}, 1000);`);
+function lebt(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (fehler) {
+    if ((fehler as NodeJS.ErrnoException).code === "ESRCH") return false;
+    throw fehler;
+  }
+}
+
+async function warteBisTot(pid: number, fristMs: number): Promise<boolean> {
+  const frist = Date.now() + fristMs;
+  while (lebt(pid) && Date.now() < frist) await new Promise((r) => setTimeout(r, 50));
+  return !lebt(pid);
+}
+
+test("laufzeit sollte beim Stopp auch einen Prozess beenden, der SIGTERM ignoriert", async () => {
+  const laufzeit = laufzeitMit(
+    `console.log("pid " + process.pid); process.on("SIGTERM", () => {}); console.log("bereit"); setInterval(() => {}, 1000);`,
+  );
+
   laufzeit.starte("x");
   await warteAuf(laufzeit, "laeuft");
+  const pid = Number(
+    laufzeit
+      .log("x")
+      .find((zeile) => zeile.startsWith("pid "))
+      ?.slice("pid ".length),
+  );
 
   laufzeit.stoppe("x");
-  laufzeit.starte("x");
-  await warteAuf(laufzeit, "laeuft");
-  laufzeit.stoppe("x");
+
+  assert.equal(await warteBisTot(pid, 5000), true);
 });
 
 test("ein Prozess, der mit Code endet, lässt das Brain mit Ursache und Log abstürzen", async () => {
