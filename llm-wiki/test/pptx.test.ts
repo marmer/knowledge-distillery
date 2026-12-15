@@ -139,3 +139,84 @@ test("auszug sollte bei wohlgeformter Folie ohne Inhalt eine leere Stelle liefer
   assert.match(text, /\[Stelle: Folie 1\]/);
   assert.match(text, /^Text zwei$/m);
 });
+
+const NS_FOLIE =
+  'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+  'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
+
+/** Folienteil mit einer Textform, deren Absätze `absaetze` (XML) sind. */
+function folieMit(absaetze: string): string {
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?><p:sld ${NS_FOLIE}><p:cSld><p:spTree>` +
+    `<p:sp><p:nvSpPr><p:cNvPr id="3" name="Text"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/>` +
+    `<p:txBody><a:bodyPr/>${absaetze}</p:txBody></p:sp>` +
+    "</p:spTree></p:cSld></p:sld>"
+  );
+}
+
+test("auszug sollte bei einer Folie mit Verweis ohne Beziehung diese überspringen und die übrigen ohne Lücke nummerieren", () => {
+  const repo = neuesRepo({ "raw/v.pptx": pptx(ZWEI_FOLIEN, [0, 5, 1]) });
+
+  const r = brainCli(repo, "auszug", fassungVon(repo));
+
+  assert.equal(r.code, 0, r.stderr);
+  const text = lies(repo, r.stdout.trim());
+  assert.deepEqual(text.match(/^\[Stelle: .*\]$/gm), ["[Stelle: Folie 1 – Eins]", "[Stelle: Folie 2]"]);
+  assert.match(text, /^Text zwei$/m);
+});
+
+test("auszug sollte den Titel einer Titelfolie (ctrTitle) in die Marke setzen", () => {
+  const { r, text } = auszugVon({
+    "ppt/slides/slide1.xml": folieMit("<a:p><a:r><a:t>Titelfolie</a:t></a:r></a:p>").replace(
+      'name="Text"/><p:cNvSpPr/><p:nvPr/>',
+      'name="Titel"/><p:cNvSpPr/><p:nvPr><p:ph type="ctrTitle"/></p:nvPr>',
+    ),
+  });
+
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(text, /^\[Stelle: Folie 1 – Titelfolie\]$/m);
+  assert.doesNotMatch(text, /^Titelfolie$/m);
+});
+
+test("auszug sollte leere Absätze einer Folie überspringen, ohne Leerzeilen zu liefern", () => {
+  const { r, text } = auszugVon({
+    "ppt/slides/slide2.xml": folieMit(
+      "<a:p/><a:p><a:r><a:t>Text zwei</a:t></a:r></a:p><a:p><a:r><a:t>   </a:t></a:r></a:p>",
+    ),
+  });
+
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(text, /\[Stelle: Folie 2\]\n\nText zwei\n/);
+});
+
+test("auszug sollte einen Zeilenumbruch im Absatz als Leerzeichen liefern", () => {
+  const { r, text } = auszugVon({
+    "ppt/slides/slide2.xml": folieMit("<a:p><a:r><a:t>Oracle</a:t></a:r><a:br/><a:r><a:t>Forms</a:t></a:r></a:p>"),
+  });
+
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(text, /^Oracle Forms$/m);
+});
+
+test("auszug sollte bei Beziehungen mit absolutem Ziel die Folien trotzdem lesen", () => {
+  const { r, text } = auszugVon({
+    "ppt/_rels/presentation.xml.rels":
+      '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId10" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="/ppt/slides/slide1.xml"/>' +
+      '<Relationship Id="rId11" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="/ppt/slides/slide2.xml"/>' +
+      "</Relationships>",
+  });
+
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(text, /^Text eins$/m);
+  assert.match(text, /^Text zwei$/m);
+});
+
+test("auszug sollte bei einer Präsentation ohne Folien den Befund „leerer Auszug“ liefern", () => {
+  const repo = neuesRepo({ "raw/leer.pptx": pptx([]) });
+
+  const r = brainCli(repo, "auszug", fassungVon(repo));
+
+  assert.equal(r.code, 4);
+  assert.match(r.stderr, /keinen Text außer Überschriften/);
+});
