@@ -17,6 +17,7 @@ runs:
   using: composite
   steps:
     - name: Trivy (SARIF-Bericht, danach Gate)
+      id: scan
       shell: bash
       env:
         ART: ${{ inputs.art }}
@@ -40,20 +41,38 @@ runs:
             -v "$PWD:/src:ro" \
             -v "$RUNNER_TEMP/trivy-ausgabe:/ausgabe" \
             -v "$RUNNER_TEMP/trivy-cache:/root/.cache" \
-            "${socket[@]}" \
+            ${socket[@]+"${socket[@]}"} \
             -e TRIVY_NO_PROGRESS=true \
             "$TRIVY_IMAGE" "${sub[@]}" \
             --severity HIGH,CRITICAL --ignore-unfixed \
             --ignorefile /src/.trivyignore.yaml \
             "$@"
         }
-        # Erst der Bericht (bricht nie ab), dann das Gate (HIGH/CRITICAL mit Fix brechen ab); der Upload
-        # darunter läuft auch bei rotem Gate.
-        trivy --format sarif --output "/ausgabe/$KATEGORIE.sarif" --exit-code 0
-        trivy --format table --exit-code 1
+        # Zwei Läufe, zwei Fehlerarten. Infrastrukturfehler (Scan konnte nicht laufen: Image nicht ladbar,
+        # Docker, Datenbank): Schritt scheitert mit klarer Meldung, es gibt keine SARIF-Datei und der Upload
+        # entfällt. Funde (HIGH/CRITICAL mit Fix): Gate-Exit 1 erst nach dem Bericht; der Upload darunter
+        # läuft dann trotzdem.
+        sarif="$RUNNER_TEMP/trivy-ausgabe/$KATEGORIE.sarif"
+        rm -f "$sarif"
+        if ! trivy --format sarif --output "/ausgabe/$KATEGORIE.sarif" --exit-code 0; then
+          echo "::error::Trivy-Scan ($KATEGORIE) konnte nicht laufen (Infrastrukturfehler, keine Aussage zu Funden); kein SARIF-Upload."
+          exit 2
+        fi
+        if [ ! -s "$sarif" ]; then
+          echo "::error::Trivy-Scan ($KATEGORIE) lieferte keine SARIF-Datei; kein SARIF-Upload."
+          exit 2
+        fi
+        echo "sarif=ja" >> "$GITHUB_OUTPUT"
+        rc=0
+        trivy --format table --exit-code 1 || rc=$?
+        case "$rc" in
+          0) ;;
+          1) echo "::error::Trivy-Gate ($KATEGORIE): HIGH/CRITICAL-Funde mit verfügbarem Fix (Details oben und im Security-Tab)."; exit 1 ;;
+          *) echo "::error::Trivy-Gate ($KATEGORIE) konnte nicht laufen (Exit $rc, Infrastrukturfehler)."; exit 2 ;;
+        esac
     - name: SARIF in den Security-Tab laden
-      # Fork-PRs bekommen keinen Schreibzugriff auf security-events.
-      if: ${{ !cancelled() && github.event.pull_request.head.repo.fork != true }}
+      # Nur mit SARIF-Datei (sonst war es ein Infrastrukturfehler). Fork-PRs bekommen keinen Schreibzugriff auf security-events.
+      if: ${{ !cancelled() && steps.scan.outputs.sarif == 'ja' && github.event.pull_request.head.repo.fork != true }}
       uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
       with:
         sarif_file: ${{ runner.temp }}/trivy-ausgabe/${{ inputs.kategorie }}.sarif

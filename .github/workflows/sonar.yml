@@ -1,7 +1,9 @@
 # SonarCloud-Analyse mit Quality Gate (Ticket #436, ADR 0010). Läuft als Job sonar aus ci.yml (workflow_call,
 # damit ci-ok ihn abdeckt) und nur dort: kein eigener pull_request-/push-Trigger, sonst liefe alles doppelt.
 # Das Gate prüft nur neuen Code ("Sonar way"); Bestandscode blockiert nicht. Wöchentlich läuft die Analyse zusätzlich
-# allein auf main (schedule), damit neue Sonar-Regeln auch ohne Code-Änderung auffallen.
+# allein auf main (schedule), damit neue Sonar-Regeln auch ohne Code-Änderung auffallen. Bei schedule, push auf main
+# und workflow_dispatch MUSS SONAR_TOKEN vorhanden sein (sonst scheitert der Job); übersprungen wird nur bei PRs
+# aus Forks und von Dependabot (ADR 0010, Entscheidung 7).
 name: Sonar
 
 on:
@@ -11,7 +13,7 @@ on:
   workflow_call:
     secrets:
       SONAR_TOKEN:
-        required: false # Fork- und Dependabot-PRs bekommen die Repo-Secrets nicht; der Job überspringt dann die Analyse
+        required: false # Fork- und Dependabot-PRs bekommen die Repo-Secrets nicht; nur dort überspringt der Job die Analyse
 
 permissions:
   contents: read
@@ -29,9 +31,16 @@ jobs:
     env:
       # Nur ob das Secret vorhanden ist (der Wert selbst bleibt auf dem Schritt, der ihn braucht).
       HAT_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}
+      # Nur PRs dürfen ohne Token laufen (Fork, Dependabot); alles andere (schedule, push, dispatch) braucht es.
+      IST_PR: ${{ github.event_name == 'pull_request' }}
     steps:
+      - name: SONAR_TOKEN fehlt außerhalb von PRs
+        if: env.HAT_TOKEN != 'true' && env.IST_PR != 'true'
+        run: |
+          echo "::error::SONAR_TOKEN fehlt (Lauf: $GITHUB_EVENT_NAME); auf main und im Wochenlauf ist das Token Pflicht (abgelaufen? gh secret set SONAR_TOKEN)."
+          exit 1
       - name: Ohne SONAR_TOKEN (Fork-PR) keine Analyse
-        if: env.HAT_TOKEN != 'true'
+        if: env.HAT_TOKEN != 'true' && env.IST_PR == 'true'
         run: >-
           echo "::notice::SONAR_TOKEN fehlt (PR aus einem Fork oder von Dependabot): Sonar-Analyse und Quality Gate entfallen;
           vor dem Merge prüft die Pflege-Person den Code von Hand."
