@@ -129,6 +129,6 @@ jobs:
         with:
           subject-name: ${{ steps.ziel.outputs.image }}
           subject-digest: ${{ steps.build.outputs.digest }}
-          sbom-path: ${{ runner.temp }}/sbom/*.cdx.json
+          sbom-path: ${{ runner.temp }}/sbom/sbom-${{ matrix.image }}.cdx.json
           push-to-registry: true
           create-storage-record: false
