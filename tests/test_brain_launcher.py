@@ -427,6 +427,15 @@ def _freier_port() -> int:
             return port
 
 
+def _anderer_freier_port(*ausser: int) -> int:
+    """Ein freier Port, der nicht in `ausser` steht (Ticket #71). bind(0) kann den Port eines Brains wieder liefern:
+    Dann bliebe der Plan gleich, und der Test wartete auf eine Neuerzeugung, die nie kommt."""
+    while True:
+        port = _freier_port()
+        if port not in ausser:
+            return port
+
+
 @pytest.fixture
 def start_umgebung(tmp_path: Path) -> dict[str, object]:
     """Registry mit Brain `alpha` und eine Docker-Attrappe, die nur den Aufruf aufzeichnet (`run` merkt sich
@@ -596,7 +605,9 @@ def test_portal_erzeugt_den_container_bei_geaendertem_plan_neu(
     assert _start(env=env).returncode == 0
     registry: Path = start_umgebung["registry"]  # type: ignore[assignment]
     daten = json.loads(registry.read_text(encoding="utf-8"))
-    daten["brains"][0]["port"] = _freier_port()  # neuer Brain-Port = geaenderter Plan
+    daten["brains"][0]["port"] = _anderer_freier_port(
+        cast(int, start_umgebung["port"]), cast(int, start_umgebung["beispiel"])
+    )  # neuer Brain-Port = geaenderter Plan
     registry.write_text(json.dumps(daten), encoding="utf-8")
     lauf = _start(env=env)
     assert lauf.returncode == 0, lauf.stderr
@@ -656,8 +667,14 @@ def test_container_name_standard_bleibt_brain_portal(start_umgebung: dict[str, o
     assert "--name brain-portal " in run
 
 
+@pytest.mark.parametrize(
+    "zufall_liefert_alten_port",
+    [pytest.param(False, id="neuer-port"), pytest.param(True, id="zufall-gleich")],
+)
 def test_neuerzeugung_und_stop_nutzen_den_eigenen_containernamen(
     start_umgebung: dict[str, object],
+    monkeypatch: pytest.MonkeyPatch,
+    zufall_liefert_alten_port: bool,
 ) -> None:
     env = {
         **start_umgebung["env"],  # type: ignore[dict-item]
@@ -665,8 +682,16 @@ def test_neuerzeugung_und_stop_nutzen_den_eigenen_containernamen(
     }
     assert _start(env=env).returncode == 0
     registry: Path = start_umgebung["registry"]  # type: ignore[assignment]
+    if zufall_liefert_alten_port:
+        # Regressionsfall (Ticket #71): Die nächste Ziehung liefert den Port, den das Brain schon trägt. bind(0)
+        # kann sich wiederholen; der Test darf dann nicht stillschweigend ohne Planänderung weiterlaufen.
+        ziehung = _freier_port
+        alte = iter([cast(int, start_umgebung["port"])])
+        monkeypatch.setitem(globals(), "_freier_port", lambda: next(alte, None) or ziehung())
     daten = json.loads(registry.read_text(encoding="utf-8"))
-    daten["brains"][0]["port"] = _freier_port()
+    daten["brains"][0]["port"] = _anderer_freier_port(
+        cast(int, start_umgebung["port"]), cast(int, start_umgebung["beispiel"])
+    )
     registry.write_text(json.dumps(daten), encoding="utf-8")
     assert _start(env=env).returncode == 0
     assert _docker_aufrufe(start_umgebung, "rm") == ["rm -f brain-abnahme-2"]
@@ -997,7 +1022,9 @@ def test_belegter_brain_port_ohne_ss_meldet_allgemeinen_verursacher(
 def _plan_aendern(start_umgebung: dict[str, object]) -> None:
     registry: Path = start_umgebung["registry"]  # type: ignore[assignment]
     daten = json.loads(registry.read_text(encoding="utf-8"))
-    daten["brains"][0]["port"] = _freier_port()
+    daten["brains"][0]["port"] = _anderer_freier_port(
+        cast(int, start_umgebung["port"]), cast(int, start_umgebung["beispiel"])
+    )
     registry.write_text(json.dumps(daten), encoding="utf-8")
 
 
