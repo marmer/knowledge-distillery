@@ -181,7 +181,8 @@ function eintrag(gruppe: Marke[]): string {
 function seitenVerweis(m: Marke): string {
   const titel = (typeof m.seite.frontmatter?.title === "string" && m.seite.frontmatter.title.trim()) || m.seite.name;
   const url = encodeURI(`/${m.seite.datei.slice(CONTENT.length + 1)}`);
-  return `[${titel.replace(/([[\]\\])/g, String.raw`\$1`)}](${url})`;
+  const titelText = titel.replace(/([[\]\\])/g, String.raw`\$1`);
+  return `[${titelText}](${url})`;
 }
 
 /** Eine Zeile ohne Fußnoten (Belege bleiben auf der Seite; im Prüfkorb wären sie ohne sources). */

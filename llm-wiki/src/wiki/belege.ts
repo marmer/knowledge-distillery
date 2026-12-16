@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { quelleDerFassung } from "../auszug/stellen.ts";
 import { felder } from "../felder.ts";
 import { absolut } from "../wurzel.ts";
+import { wertText } from "./wert.ts";
 
 export type Beleg = { id: string; resource: string; stelle?: string };
 
@@ -14,8 +15,6 @@ export function belegeAufFassungen(wurzel: string, sources: unknown): Beleg[] {
     const { id, resource, [felder.stelle]: stelle } = (q ?? {}) as Record<string, unknown>;
     if (typeof resource !== "string" || !quelleDerFassung(resource)) return [];
     if (!existsSync(absolut(wurzel, resource.replace(/^\/+/, "")))) return []; // meldet quellen-pfade
-    return [
-      { id: String(id ?? ""), resource, stelle: typeof stelle === "string" && stelle.trim() ? stelle : undefined },
-    ];
+    return [{ id: wertText(id), resource, stelle: typeof stelle === "string" && stelle.trim() ? stelle : undefined }];
   });
 }

@@ -163,7 +163,8 @@ function werte(aussage: string): Wert[] {
 
 function enthaelt(stelle: string, wert: Wert): boolean {
   if (!wert.zahl) return stelle.includes(wert.text);
-  const muster = new RegExp(String.raw`(?<![\d])${wert.text.replace(/[.*+?^${}()|[\]\\/]/g, String.raw`\$&`)}(?![\d])`);
+  const maske = wert.text.replace(/[.*+?^${}()|[\]\\/]/g, String.raw`\$&`);
+  const muster = new RegExp(String.raw`(?<![\d])${maske}(?![\d])`);
   return muster.test(stelle);
 }
 

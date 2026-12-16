@@ -4,6 +4,7 @@
 import type { Befund, Regel } from "../regel.ts";
 import { istInhaltsseite } from "../../wiki/seiten.ts";
 import { zeitwert } from "../../wiki/zeit.ts";
+import { wertText } from "../../wiki/wert.ts";
 
 export const verifiedVeraltet: Regel = {
   name: "verified-veraltet",
@@ -21,7 +22,7 @@ export const verifiedVeraltet: Regel = {
             regel: "verified-veraltet",
             datei: seite.datei,
             meldung:
-              `verified von ${String(eintrag?.by ?? "?")} (${String(eintrag?.at ?? "ohne at")}) liegt vor generated.at: ` +
+              `verified von ${wertText(eintrag?.by, "?")} (${wertText(eintrag?.at, "ohne at")}) liegt vor generated.at: ` +
               "Die Seite wurde seitdem neu erzeugt und gilt als ungeprüft. Eintrag entfernen; Kuratierende prüfen neu.",
           });
         }
