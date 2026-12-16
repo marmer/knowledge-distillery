@@ -29,6 +29,9 @@ A spec is a GitHub issue titled `Spec: <topic>` that carries the labels `Spec` a
 - **When a skill says "publish the spec"** (for example `/to-spec`, which applies only `ready-for-agent`), add the `Spec` label and the title prefix yourself: this rule applies on top of the skill.
 - **Tickets cut from a spec** (`/to-tickets`) link to it in a `## Parent` section and carry `ready-for-agent`, not `Spec`.
 - **List specs**: `gh issue list --label Spec`.
+- **Link tickets as sub-issues**: Tickets cut from a spec are linked to it as native GitHub sub-issues (GraphQL mutation `addSubIssue`; in the web UI under "Sub-issues"). The `## Parent` section stays in the ticket for readability, but the sub-issue relation is the machine-readable link to the spec.
+- **Closing rule**: A spec closes only when all of its sub-issues are closed. Otherwise its closing comment lists the open follow-up tickets explicitly by number (e.g. "Offen: #45, #46").
+- **implement-spec**: A run may take a closed spec as its target as long as the spec still has open sub-issues. It determines the task graph from the sub-issue relations (GraphQL field `subIssues`), not from a free-text search for `## Parent`.
 
 ## Pull requests as a triage surface
 
