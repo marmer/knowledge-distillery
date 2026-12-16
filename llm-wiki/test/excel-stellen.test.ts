@@ -235,3 +235,41 @@ test("vergleich: Beleg `Blatt <Name>` und `Blatt <n>` auf ein großes Blatt beme
     ],
   );
 });
+
+test("vergleich sollte bei einem Beleg auf ein großes Blatt, das es nicht mehr gibt, entfernt melden und die Seite als betroffen kennzeichnen", () => {
+  const repo = neuesRepo({ "raw/plan.xlsx": xlsx([blatt("Systeme", 3), blatt("Kataster", 60)]) });
+  const alt = fassungVon(repo);
+  schreibe(repo, { "raw/plan.xlsx": xlsx([blatt("Systeme", 3)]) });
+  brainCliJson(repo, "fassungen");
+  schreibe(repo, { "content/quellen/plan.md": seite(alt, [["k", "Blatt Kataster"]], "Text.\n") });
+
+  const e = brainCliJson<{ seiten: { betroffen: boolean; belege: { id: string; status: string }[] }[] }>(
+    repo,
+    "vergleich",
+    "plan",
+  );
+
+  assert.equal(e.seiten[0].betroffen, true);
+  assert.deepEqual(
+    e.seiten[0].belege.map((b) => [b.id, b.status]),
+    [["k", "entfernt"]],
+  );
+});
+
+test("vergleich sollte bei einem Beleg `Blatt <n>` (alte Form) auf ein großes Blatt, das nur umgestellt wurde, verschoben mit neuer Stelle melden", () => {
+  const repo = neuesRepo({ "raw/plan.xlsx": xlsx([blatt("Systeme", 3), blatt("Kataster", 60)]) });
+  const alt = fassungVon(repo);
+  schreibe(repo, { "raw/plan.xlsx": xlsx([blatt("Kataster", 60), blatt("Systeme", 3)]) });
+  brainCliJson(repo, "fassungen");
+  schreibe(repo, { "content/quellen/plan.md": seite(alt, [["b", "Blatt 2"]], "Text.\n") });
+
+  const e = brainCliJson<{
+    seiten: { betroffen: boolean; belege: { id: string; status: string; neueStelle?: string }[] }[];
+  }>(repo, "vergleich", "plan");
+
+  assert.equal(e.seiten[0].betroffen, false);
+  assert.deepEqual(
+    e.seiten[0].belege.map((b) => [b.id, b.status, b.neueStelle]),
+    [["b", "verschoben", "Blatt Kataster"]],
+  );
+});

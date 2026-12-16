@@ -204,6 +204,27 @@ test("vergleich → umbenannte und umnummerierte Stelle mit gleichem Text: versc
   ]);
 });
 
+test("vergleich sollte bei einem Beleg auf eine umbenannte und zugleich geänderte Stelle den Status geändert mit neuer Stelle liefern", () => {
+  const repo = neuesRepo({ "raw/notiz.md": "# Ziele\n\nDrei Ziele.\nZweites Ziel.\n" });
+  brainCliJson(repo, "fassungen");
+  schreibe(repo, { "raw/notiz.md": "# Zielbild\n\nDrei Ziele.\nNeues Ziel.\n" });
+  const [zweite] = brainCliJson<(Eintrag & { vorige: string })[]>(repo, "fassungen");
+  schreibe(repo, { "content/ziele.md": seite([["z", "Abschnitt 1 – Ziele", zweite.vorige]]) });
+
+  const e = brainCliJson<Ergebnis>(repo, "vergleich", "notiz");
+
+  assert.deepEqual(e.seiten[0].belege, [
+    {
+      id: "z",
+      resource: zweite.vorige,
+      stelle: "Abschnitt 1 – Ziele",
+      status: "geändert",
+      neueStelle: "Abschnitt 1 – Zielbild",
+    },
+  ]);
+  assert.equal(e.seiten[0].betroffen, true);
+});
+
 test("vergleich mit zwei Fassungen als Argument; Quelle mit nur einer Fassung → Abbruch", () => {
   const { repo, alt, neu } = zweiFassungen();
   assert.equal(brainCliJson<Ergebnis>(repo, "vergleich", alt, neu).stellen.length, 3);
