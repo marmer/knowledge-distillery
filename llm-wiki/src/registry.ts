@@ -349,7 +349,7 @@ function ausdruecklichePort(
   const bisher = eintrag.port;
   if (bisher !== undefined && bisher !== port) {
     throw new Abbruch(
-      `Das Brain „${String(eintrag.name)}“ hat schon den Brain-Port ${String(bisher)}; ./brain port ${String(eintrag.name)} ${port} ändert ihn.`,
+      `Das Brain „${String(eintrag.name)}“ hat schon den Brain-Port ${typeof bisher === "number" ? bisher : JSON.stringify(bisher)}; ./brain port ${String(eintrag.name)} ${port} ändert ihn.`,
       1,
     );
   }

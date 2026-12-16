@@ -115,7 +115,7 @@ export function proxySeite(
   inhalt: string,
   portalPort: number,
 ): string {
-  return `<!DOCTYPE html>
+  return String.raw`<!DOCTYPE html>
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -137,7 +137,7 @@ async function pruefe() {
   try {
     const r = await fetch(${JSON.stringify(ZUSTAND_PFAD)}, { cache: "no-store" });
     const d = await r.json();
-    document.querySelectorAll("pre.log").forEach((p) => { p.textContent = d.zeilen.join("\\n") || "(noch keine Ausgabe)"; p.scrollTop = p.scrollHeight; });
+    document.querySelectorAll("pre.log").forEach((p) => { p.textContent = d.zeilen.join("\n") || "(noch keine Ausgabe)"; p.scrollTop = p.scrollHeight; });
     if (d.zustand === "gestoppt") {
       document.querySelectorAll(".zustand").forEach((z) => { z.textContent = "gestoppt"; });
       document.getElementById("hinweis").textContent = "Das Brain wurde gestoppt. Im Portal wieder starten.";
@@ -334,7 +334,7 @@ const STIL = `
   .toast { position: fixed; top: 1rem; right: 1rem; background: var(--bg-card); color: var(--text); border: 1px solid var(--border); padding: .6rem 1rem; border-radius: 8px; font-size: .88rem; max-width: 22rem; box-shadow: var(--shadow); z-index: 100; }
 `;
 
-const SKRIPT = `
+const SKRIPT = String.raw`
 const token = document.querySelector('meta[name="brain-token"]').content;
 // Theme: gespeicherte Wahl, sonst System-Einstellung (prefers-color-scheme).
 const themeToggle = document.getElementById("theme-toggle");
@@ -410,7 +410,7 @@ async function holeLog(n) {
   try {
     const r = await fetch("/api/log/" + encodeURIComponent(n));
     if (!r.ok) return;
-    const z = (await r.json()).zeilen.join("\\n") || "(noch keine Ausgabe)";
+    const z = (await r.json()).zeilen.join("\n") || "(noch keine Ausgabe)";
     flaeche(n).querySelectorAll("pre.log").forEach((p) => { p.textContent = z; p.scrollTop = p.scrollHeight; });
   } catch {}
 }

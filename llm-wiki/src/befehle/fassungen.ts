@@ -80,7 +80,7 @@ type Modus = {
   kennung?: string;
 };
 
-const OPTIONEN = ["--extern", "--nur-zuordnen", "--offen", "--bekannte", "--kennung"];
+const OPTIONEN = new Set(["--extern", "--nur-zuordnen", "--offen", "--bekannte", "--kennung"]);
 
 /** Wert und Position von `--kennung`; undefined ohne die Option. Fehlt der Wert oder ist er ungültig, bricht der Aufruf ab. */
 function kennungAus(alle: string[]): { stelle: number; wert: string } | undefined {
@@ -94,7 +94,7 @@ function kennungAus(alle: string[]): { stelle: number; wert: string } | undefine
 }
 
 function parseOptionen(alle: string[]): Modus {
-  const unbekannt = alle.filter((a) => a.startsWith("--") && !OPTIONEN.includes(a));
+  const unbekannt = alle.filter((a) => a.startsWith("--") && !OPTIONEN.has(a));
   if (unbekannt.length > 0) throw new Abbruch(`Unbekannte Argumente: ${unbekannt.join(" ")}`);
   const kennung = kennungAus(alle);
   const argumente = kennung ? alle.filter((_, i) => i !== kennung.stelle && i !== kennung.stelle + 1) : alle;

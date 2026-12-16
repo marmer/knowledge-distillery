@@ -2,9 +2,8 @@
 // (ohne node_modules und content, gemeinsames node_modules per Softlink), der Inhalt des Brains per Softlink
 // (schreibgeschützt eingehängt, Quartz schreibt nur in die Arbeitskopie), die Konfiguration des Brains hineinkopiert.
 // Start direkt mit node (ein einziger Prozess), Bereitschaft = die Seite antwortet auf dem internen Port.
-import { cpSync, existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { copyFileSync } from "node:fs";
 import { prozessStarter } from "./prozess.ts";
 import type { Prozessstarter } from "./supervisor.ts";
 
