@@ -65,57 +65,79 @@ export function erzeugeHandler(opt: {
       }),
     );
 
-  return function behandle(anfrage: Anfrage): Antwort {
-    const pfad = anfrage.pfad.split("?")[0] ?? "";
-    const lesend = anfrage.methode === "GET" || anfrage.methode === "HEAD";
+  const startseite = (): Antwort => ({
+    status: 200,
+    kopf: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "x-frame-options": "DENY",
+    },
+    text: portalSeite(
+      karten,
+      laufzeit.momentaufnahme(),
+      schutz.token,
+      Object.fromEntries([...bekannt].map((n) => [n, laufzeit.log(n)])),
+      autostart ? autostartStand() : undefined,
+    ),
+  });
 
-    // Host für jede Anfrage (gegen DNS-Rebinding, auch beim Lesen); Origin und Token nur beim Ändern.
-    const fremderHost = schutz.pruefeHost(anfrage.kopf);
-    if (fremderHost) return klartext(fremderHost.status, fremderHost.grund);
+  const zustandsstrom = (): Antwort => ({
+    status: 200,
+    kopf: { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" },
+    strom(schreibe) {
+      const sende = (wert: unknown) => schreibe(`data: ${JSON.stringify(wert)}\n\n`);
+      sende(laufzeit.momentaufnahme().map(oeffentlich));
+      return laufzeit.beobachte((e) => {
+        if (e.art === "zustand") sende(oeffentlich(e.eintrag));
+      });
+    },
+  });
 
-    if (lesend) {
-      if (pfad === "/") {
-        return {
-          status: 200,
-          kopf: {
-            "content-type": "text/html; charset=utf-8",
-            "cache-control": "no-store",
-            "x-frame-options": "DENY",
-          },
-          text: portalSeite(
-            karten,
-            laufzeit.momentaufnahme(),
-            schutz.token,
-            Object.fromEntries([...bekannt].map((n) => [n, laufzeit.log(n)])),
-            autostart ? autostartStand() : undefined,
-          ),
-        };
-      }
-      if (pfad === "/api/zustand") return json(200, laufzeit.momentaufnahme().map(oeffentlich));
-      if (pfad === "/api/ereignisse") {
-        return {
-          status: 200,
-          kopf: { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" },
-          strom(schreibe) {
-            const sende = (wert: unknown) => schreibe(`data: ${JSON.stringify(wert)}\n\n`);
-            sende(laufzeit.momentaufnahme().map(oeffentlich));
-            return laufzeit.beobachte((e) => {
-              if (e.art === "zustand") sende(oeffentlich(e.eintrag));
-            });
-          },
-        };
-      }
-      const log = LOG_PFAD.exec(pfad);
-      if (log) {
-        const name = namensteil(log[1] as string);
-        if (name === undefined) return klartext(400, "Ungültiger Brain-Name.");
-        return bekannt.has(name)
-          ? json(200, { name, zeilen: laufzeit.log(name) })
-          : klartext(404, "Unbekanntes Brain.");
-      }
-      return klartext(404, "Nicht gefunden.");
+  const logAntwort = (roh: string): Antwort => {
+    const name = namensteil(roh);
+    if (name === undefined) return klartext(400, "Ungültiger Brain-Name.");
+    return bekannt.has(name) ? json(200, { name, zeilen: laufzeit.log(name) }) : klartext(404, "Unbekanntes Brain.");
+  };
+
+  /** Lesende Aufrufe (GET, HEAD): frei, nur mit richtigem Host. */
+  const lesen = (pfad: string): Antwort => {
+    if (pfad === "/") return startseite();
+    if (pfad === "/api/zustand") return json(200, laufzeit.momentaufnahme().map(oeffentlich));
+    if (pfad === "/api/ereignisse") return zustandsstrom();
+    const log = LOG_PFAD.exec(pfad);
+    if (log) return logAntwort(log[1] as string);
+    return klartext(404, "Nicht gefunden.");
+  };
+
+  const autostartAntwort = (roh: string, an: boolean): Antwort => {
+    const brain = namensteil(roh);
+    if (brain === undefined) return klartext(400, "Ungültiger Brain-Name.");
+    if (!bekannt.has(brain) || autostart?.gesetzt(brain) === undefined) return klartext(404, "Unbekanntes Brain.");
+    try {
+      autostart.setze(brain, an);
+    } catch (fehler) {
+      return klartext(500, `Registry nicht beschreibbar: ${(fehler as Error).message}`);
     }
+    return json(200, { name: brain, autostart: autostart.gesetzt(brain) });
+  };
 
+  const brainAntwort = (roh: string, aktion: "start" | "stop"): Antwort => {
+    const name = namensteil(roh);
+    if (name === undefined) return klartext(400, "Ungültiger Brain-Name.");
+    if (!bekannt.has(name)) return klartext(404, "Unbekanntes Brain.");
+    if (aktion === "start") laufzeit.starte(name);
+    else laufzeit.stoppe(name);
+    return json(
+      200,
+      laufzeit
+        .momentaufnahme()
+        .filter((e) => e.name === name)
+        .map(oeffentlich),
+    );
+  };
+
+  /** Ändernde Aufrufe (POST): Zugriffsschutz mit Origin und Token, dann Start, Stopp, alle stoppen, Schalter. */
+  const aendern = (anfrage: Anfrage, pfad: string): Antwort => {
     const aendernd =
       anfrage.methode === "POST" &&
       (pfad === "/api/stop-alle" || BRAIN_AKTION.test(pfad) || AUTOSTART_AKTION.test(pfad));
@@ -128,29 +150,17 @@ export function erzeugeHandler(opt: {
       return json(200, laufzeit.momentaufnahme().map(oeffentlich));
     }
     const schalter = AUTOSTART_AKTION.exec(pfad);
-    if (schalter) {
-      const brain = namensteil(schalter[1] as string);
-      if (brain === undefined) return klartext(400, "Ungültiger Brain-Name.");
-      if (!bekannt.has(brain) || autostart?.gesetzt(brain) === undefined) return klartext(404, "Unbekanntes Brain.");
-      try {
-        autostart.setze(brain, schalter[2] === "an");
-      } catch (fehler) {
-        return klartext(500, `Registry nicht beschreibbar: ${(fehler as Error).message}`);
-      }
-      return json(200, { name: brain, autostart: autostart.gesetzt(brain) });
-    }
+    if (schalter) return autostartAntwort(schalter[1] as string, schalter[2] === "an");
     const treffer = BRAIN_AKTION.exec(pfad) as RegExpExecArray;
-    const name = namensteil(treffer[1] as string);
-    if (name === undefined) return klartext(400, "Ungültiger Brain-Name.");
-    if (!bekannt.has(name)) return klartext(404, "Unbekanntes Brain.");
-    if (treffer[2] === "start") laufzeit.starte(name);
-    else laufzeit.stoppe(name);
-    return json(
-      200,
-      laufzeit
-        .momentaufnahme()
-        .filter((e) => e.name === name)
-        .map(oeffentlich),
-    );
+    return brainAntwort(treffer[1] as string, treffer[2] as "start" | "stop");
+  };
+
+  return function behandle(anfrage: Anfrage): Antwort {
+    const pfad = anfrage.pfad.split("?")[0] ?? "";
+    // Host für jede Anfrage (gegen DNS-Rebinding, auch beim Lesen); Origin und Token nur beim Ändern.
+    const fremderHost = schutz.pruefeHost(anfrage.kopf);
+    if (fremderHost) return klartext(fremderHost.status, fremderHost.grund);
+    const lesend = anfrage.methode === "GET" || anfrage.methode === "HEAD";
+    return lesend ? lesen(pfad) : aendern(anfrage, pfad);
   };
 }
