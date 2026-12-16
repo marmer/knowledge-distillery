@@ -135,9 +135,10 @@ export function erwarteteIndizes(wurzel: string): Map<string, string> {
         schluessel: schluessel(titel),
       }))
       // Nach dem Schlüssel sortieren, nach dem auch geteilt wird; der Titel ordnet nur innerhalb gleicher Schlüssel.
-      .sort((a, b) =>
-        a.schluessel < b.schluessel ? -1 : a.schluessel > b.schluessel ? 1 : a.titel.localeCompare(b.titel, "de"),
-      );
+      .sort((a, b) => {
+        if (a.schluessel !== b.schluessel) return a.schluessel < b.schluessel ? -1 : 1;
+        return a.titel.localeCompare(b.titel, "de");
+      });
 
     let liste: string[];
     if (ordner === ARC42_BEREICH) {

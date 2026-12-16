@@ -47,10 +47,11 @@ export function einrichten(wurzel: string, argumente: string[]): number {
       `Registry ${registry.datei}: Einträge aus der bisherigen Registry ${registry.uebernommen} übernommen (ADR 0008).`,
     );
   }
+  const bleibt = registry.uebernommen ? "" : " (Eintrag bleibt)";
   console.log(
     registry.status === "neu"
       ? `Registry ${registry.datei}: Brain als „${registry.name}“ eingetragen (Brain-Port ${registry.port}). Oberfläche starten: ${registry.start}`
-      : `Registry ${registry.datei}: Brain steht bereits als „${registry.name}“ darin${registry.uebernommen ? "" : " (Eintrag bleibt)"}, Brain-Port ${registry.port}. Oberfläche starten: ${registry.start}`,
+      : `Registry ${registry.datei}: Brain steht bereits als „${registry.name}“ darin${bleibt}, Brain-Port ${registry.port}. Oberfläche starten: ${registry.start}`,
   );
   return 0;
 }

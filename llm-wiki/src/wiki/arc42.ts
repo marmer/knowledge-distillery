@@ -108,7 +108,7 @@ export function urteilDerSeite(seite: Seite): Urteil | string | undefined {
 export function kapitelUrteil(seiten: Seite[], kapitel: Kapitel): { urteil: Urteil; neuere: Seite[] } | undefined {
   const deren = seiten.filter((s) => istInhaltsseite(s) && kapitelDerAblage(s) === kapitel);
   const urteile = deren.map(urteilDerSeite).filter((u): u is Urteil => typeof u === "object");
-  const urteil = urteile.sort((a, b) => b.at - a.at)[0];
+  const urteil = urteile.toSorted((a, b) => b.at - a.at)[0];
   if (!urteil) return undefined;
   const erzeugt = (s: Seite) => zeitwert((s.frontmatter?.generated as Record<string, unknown> | undefined)?.at);
   return { urteil, neuere: deren.filter((s) => erzeugt(s) > urteil.at) };
@@ -164,7 +164,8 @@ export function deckungKennzahlen(seiten: Seite[]): { kapitel: KapitelDeckung[];
   const kapitel = KAPITEL.map((k): KapitelDeckung => {
     const anzahl = kapitelZahlen(seiten, k).seiten;
     const u = kapitelUrteil(seiten, k);
-    const stand = u ? u.urteil.stand : anzahl === 0 ? "leer" : "nicht beurteilt";
+    const ohneUrteil = anzahl === 0 ? "leer" : "nicht beurteilt";
+    const stand = u ? u.urteil.stand : ohneUrteil;
     return {
       nr: k.nr,
       titel: k.titel,

@@ -29,7 +29,11 @@ export type Roh = { roh: string };
 
 /** Shell-Zuweisungen (eine je Zeile) für die Ausgabe mit --env; Texte werden gequotet, Zahlen und `Roh` nicht. */
 export function shellZuweisungen(werte: Record<string, string | number | Roh>): string {
-  const wert = (w: string | number | Roh) => (typeof w === "number" ? w : typeof w === "string" ? shellText(w) : w.roh);
+  const wert = (w: string | number | Roh) => {
+    if (typeof w === "number") return w;
+    if (typeof w === "string") return shellText(w);
+    return w.roh;
+  };
   return Object.entries(werte)
     .map(([name, w]) => `${name}=${wert(w)}`)
     .join("\n");
