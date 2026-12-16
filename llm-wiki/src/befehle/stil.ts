@@ -22,42 +22,45 @@ const FREMD = [".agents/skills", ".claude/skills"];
 /** Ordner, die nie durchsucht werden: Fachinhalte, Abhängigkeiten, Zwischenstände. */
 const AUSGELASSEN = new Set([".local", ".brain", ".git", "node_modules", "__pycache__", ".venv"]);
 
+/** Kopfzeile eines Biome-Befunds: Pfad, optional Zeile und Spalte, Regel. Tags wie FIXABLE stehen vor dem Trennstrich. */
+const BIOME_KOPF = /^(\S.*?)(?::(\d+):(\d+))? (\S+)(?: +[A-Z]+)* +━+$/;
+/** Befunde, die gezählt werden: Format, Lint, Parsefehler und interne Fehler von Biome. */
+const BIOME_REGELN = /^(format|lint\/|parse|internalError|organizeImports|assist\/)/;
+/** Zeile der Biome-Diff-Ausgabe mit der Zeilennummer der alten Fassung (bei Format ohne Zeile im Kopf). */
+const BIOME_DIFF = /^\s*(\d+)?\s+(\d+)?\s*│ [-+]/;
+/** Nachrichtenzeile eines Biome-Befunds: "  × …", "  ! …" oder "  i …". */
+const BIOME_NACHRICHT = /^\s+[×!i] (.*)$/;
+
 type Ziele = { biome: string[]; python: string[] };
 
 export function stil(wurzel: string, argumente: string[]): number {
   const korrigieren = argumente.includes("--korrigieren");
   const pfade = argumente.filter((a) => a !== "--korrigieren");
+  pruefeOptionen(pfade);
+  const ziele = sammleZiele(pfade, wurzel);
+  const befunde = pruefeBiome(ziele.biome, korrigieren, wurzel) + pruefeRuff(ziele.python, korrigieren, wurzel);
+  return meldeErgebnis(befunde, korrigieren);
+}
+
+function pruefeOptionen(pfade: string[]): void {
   const unbekannt = pfade.find((p) => p.startsWith("-"));
   if (unbekannt) throw new Abbruch(`Unbekannte Option: ${unbekannt}\nAufruf: ./brain stil [<pfad>…] [--korrigieren]`);
+}
 
+/** Die Dateien, die geprüft werden: ohne Pfad der Unterbau und die Python-Tests, sonst die genannten Pfade. */
+function sammleZiele(pfade: string[], wurzel: string): Ziele {
   const ziele: Ziele = { biome: [], python: [] };
   if (pfade.length === 0) {
     sammle(UNTERBAU, wurzel, ziele);
     sammle(join(QUELLE, "tests"), wurzel, ziele);
-  } else {
-    for (const pfad of pfade) {
-      const absolut = resolve(wurzel, pfad);
-      if (!existsSync(absolut)) throw new Abbruch(`Pfad nicht gefunden: ${pfad}`);
-      sammle(absolut, wurzel, ziele, true);
-    }
+    return ziele;
   }
-
-  let befunde = 0;
-  if (ziele.biome.length > 0) {
-    if (korrigieren) biome(["--write"], ziele.biome, wurzel);
-    befunde += biome([], ziele.biome, wurzel);
+  for (const pfad of pfade) {
+    const absolut = resolve(wurzel, pfad);
+    if (!existsSync(absolut)) throw new Abbruch(`Pfad nicht gefunden: ${pfad}`);
+    sammle(absolut, wurzel, ziele, true);
   }
-  if (ziele.python.length > 0) {
-    if (korrigieren) ruffKorrigieren(ziele.python, wurzel);
-    befunde += ruff(ziele.python, wurzel);
-  }
-  if (befunde > 0) {
-    console.error(
-      `${befunde} Stilverstöße${korrigieren ? " (nicht automatisch behebbar)" : "; ./brain stil --korrigieren behebt, was möglich ist"}.`,
-    );
-    return 1;
-  }
-  return 0;
+  return ziele;
 }
 
 /** Sammelt die prüfbaren Dateien unter `pfad` (Datei oder Ordner); Fachinhalte der Wurzel werden ausgelassen. */
@@ -82,6 +85,28 @@ function sammle(pfad: string, wurzel: string, ziele: Ziele, ausdruecklich = fals
   if (BIOME_ENDUNGEN.has(endung)) ziele.biome.push(pfad);
   else if (PYTHON_ENDUNGEN.has(endung)) ziele.python.push(pfad);
   else if (ausdruecklich) console.error(`Übersprungen (kein TypeScript, JSON oder Python): ${rel}`);
+}
+
+/** Biome prüft die TypeScript- und JSON-Dateien; mit --korrigieren wird vorher formatiert. Liefert die Zahl der Befunde. */
+function pruefeBiome(dateien: string[], korrigieren: boolean, wurzel: string): number {
+  if (dateien.length === 0) return 0;
+  if (korrigieren) biome(["--write"], dateien, wurzel);
+  return biome([], dateien, wurzel);
+}
+
+/** ruff prüft die Python-Dateien; mit --korrigieren werden Lint und Format vorher behoben. Liefert die Zahl der Befunde. */
+function pruefeRuff(dateien: string[], korrigieren: boolean, wurzel: string): number {
+  if (dateien.length === 0) return 0;
+  if (korrigieren) ruffKorrigieren(dateien, wurzel);
+  return ruff(dateien, wurzel);
+}
+
+function meldeErgebnis(befunde: number, korrigieren: boolean): number {
+  if (befunde === 0) return 0;
+  console.error(
+    `${befunde} Stilverstöße${korrigieren ? " (nicht automatisch behebbar)" : "; ./brain stil --korrigieren behebt, was möglich ist"}.`,
+  );
+  return 1;
 }
 
 type Lauf = { code: number; ausgabe: string };
@@ -114,34 +139,50 @@ function biome(optionen: string[], dateien: string[], wurzel: string): number {
   return befunde.length;
 }
 
-/** Liest die Befunde aus der Standardausgabe von Biome (Kopfzeile je Befund, bei Format der erste Diff-Zeile). */
+/** Ein Befund der Biome-Ausgabe: Kopfzeile und die Zeilen bis zum nächsten Kopf. */
+type BiomeBlock = { kopf: RegExpExecArray; rest: string[] };
+
+/** Liest die Befunde aus der Standardausgabe von Biome und stellt sie als "Ort Regel: Nachricht" dar. */
 function biomeBefunde(ausgabe: string, wurzel: string): string[] {
-  const zeilen = ausgabe.split("\n");
-  const befunde: string[] = [];
-  const kopf = /^(\S.*?)(?::(\d+):(\d+))? (\S+)(?: +[A-Z]+)* ━+$/;
-  for (let i = 0; i < zeilen.length; i++) {
-    const treffer = kopf.exec(zeilen[i]!);
-    if (!treffer || !/^(format|lint\/|parse|internalError|organizeImports|assist\/)/.test(treffer[4]!)) continue;
-    const [, pfad, zeile, spalte, regel] = treffer;
-    const rel = relative(wurzel, resolve(UNTERBAU, pfad!));
-    let nachricht = "";
-    let ersteZeile = zeile;
-    for (let j = i + 1; j < zeilen.length && !kopf.test(zeilen[j]!); j++) {
-      const text = zeilen[j]!;
-      if (!nachricht) {
-        const m = /^\s+[×!i] (.*)$/.exec(text);
-        if (m) nachricht = m[1]!;
-      }
-      if (regel === "format" && !ersteZeile) {
-        const d = /^\s*(\d+)?\s+(\d+)?\s*│ [-+]/.exec(text);
-        if (d) ersteZeile = d[1] ?? d[2];
-      }
-    }
-    if (regel === "format") nachricht = "Datei ist nicht formatiert (./brain stil --korrigieren)";
-    const ort = ersteZeile ? `${rel}:${ersteZeile}${spalte ? `:${spalte}` : ""}` : rel;
-    befunde.push(`${ort} ${regel}: ${nachricht}`.trimEnd());
+  return biomeBloecke(ausgabe)
+    .filter((b) => BIOME_REGELN.test(b.kopf[4]!))
+    .map((b) => biomeZeile(b, wurzel));
+}
+
+function biomeBloecke(ausgabe: string): BiomeBlock[] {
+  const bloecke: BiomeBlock[] = [];
+  for (const zeile of ausgabe.split("\n")) {
+    const kopf = BIOME_KOPF.exec(zeile);
+    if (kopf) bloecke.push({ kopf, rest: [] });
+    else bloecke.at(-1)?.rest.push(zeile);
   }
-  return befunde;
+  return bloecke;
+}
+
+function biomeZeile({ kopf: [, pfad, zeile, spalte, regel], rest }: BiomeBlock, wurzel: string): string {
+  const rel = relative(wurzel, resolve(UNTERBAU, pfad!));
+  const fundstelle = zeile ?? (regel === "format" ? ersteAenderungInDiff(rest) : undefined);
+  const ort = fundstelle ? `${rel}:${fundstelle}${spalte ? `:${spalte}` : ""}` : rel;
+  return `${ort} ${regel}: ${biomeNachricht(regel!, rest)}`.trimEnd();
+}
+
+/** Zeilennummer der ersten Änderung aus dem Diff eines Format-Befunds (Biome nennt sie nur dort). */
+function ersteAenderungInDiff(rest: string[]): string | undefined {
+  for (const zeile of rest) {
+    const d = BIOME_DIFF.exec(zeile);
+    const nummer = d?.[1] ?? d?.[2];
+    if (nummer) return nummer;
+  }
+  return undefined;
+}
+
+function biomeNachricht(regel: string, rest: string[]): string {
+  if (regel === "format") return "Datei ist nicht formatiert (./brain stil --korrigieren)";
+  for (const zeile of rest) {
+    const m = BIOME_NACHRICHT.exec(zeile);
+    if (m?.[1]) return m[1];
+  }
+  return "";
 }
 
 function ruffKorrigieren(dateien: string[], wurzel: string): void {
@@ -150,60 +191,85 @@ function ruffKorrigieren(dateien: string[], wurzel: string): void {
   lauf("ruff", ["format", "--config", RUFF_KONFIG, "--quiet", ...rel], wurzel, OHNE_FARBEN);
 }
 
+/** Ergebnis eines ruff-Laufs: zusätzlich die Zahl der Befunde, die er ausgegeben hat. */
+type RuffLauf = Lauf & { befunde: number };
+
 /** Führt ruff (Lint und Format-Prüfung) aus; liefert die Zahl der Verstöße und gibt sie mit Fundstelle aus. */
 function ruff(dateien: string[], wurzel: string): number {
   const rel = dateien.map((d) => relative(wurzel, d));
-  let befunde = 0;
-  const pruefung = lauf(
+  const lint = ruffLint(rel, wurzel);
+  // Scheitert ruff, ohne einen Befund zu nennen, ist das ein Fehler des Laufs: dann wird seine Ausgabe gemeldet und die Format-Prüfung entfällt.
+  if (lint.code !== 0 && lint.befunde === 0) {
+    console.error(lint.ausgabe);
+    return 1;
+  }
+  const format = ruffFormat(rel, wurzel);
+  if (format.code !== 0 && lint.befunde + format.befunde === 0) {
+    console.error(format.ausgabe);
+    return 1;
+  }
+  return lint.befunde + format.befunde;
+}
+
+function ruffLint(rel: string[], wurzel: string): RuffLauf {
+  const r = lauf(
     "ruff",
     ["check", "--config", RUFF_KONFIG, "--output-format=concise", "--no-fix", ...rel],
     wurzel,
     OHNE_FARBEN,
   );
-  for (const zeile of pruefung.ausgabe.split("\n")) {
-    if (/^\S+:\d+:\d+: /.test(zeile)) {
-      console.log(zeile);
-      befunde++;
-    }
+  const befunde = r.ausgabe.split("\n").filter((zeile) => /^\S+:\d+:\d+: /.test(zeile));
+  for (const befund of befunde) console.log(befund);
+  return { ...r, befunde: befunde.length };
+}
+
+function ruffFormat(rel: string[], wurzel: string): RuffLauf {
+  const r = lauf("ruff", ["format", "--config", RUFF_KONFIG, "--diff", ...rel], wurzel, OHNE_FARBEN);
+  const orte = ruffDiffOrte(r.ausgabe);
+  for (const ort of orte) console.log(`${ort} format: Datei ist nicht formatiert (./brain stil --korrigieren)`);
+  return { ...r, befunde: orte.length };
+}
+
+/** Je Datei im ruff-Diff der Ort "Datei:Zeile" der ersten Änderung (Zeile der alten Fassung). */
+function ruffDiffOrte(ausgabe: string): string[] {
+  const zeilen = ausgabe.split("\n");
+  const orte: string[] = [];
+  for (let i = 0; i < zeilen.length; i++) {
+    const datei = dateikopf(zeilen, i);
+    if (datei === undefined) continue;
+    const zeile = ersteAenderung(zeilen, i + 2);
+    if (zeile !== undefined) orte.push(`${datei}:${zeile}`);
   }
-  if (pruefung.code !== 0 && befunde === 0) {
-    console.error(pruefung.ausgabe);
-    return 1;
-  }
-  const format = lauf("ruff", ["format", "--config", RUFF_KONFIG, "--diff", ...rel], wurzel, OHNE_FARBEN);
-  let datei = "";
-  let gemeldet = false;
-  let alt = 0; // laufende Zeilennummer in der alten Fassung innerhalb eines Hunks
+  return orte;
+}
+
+/** Pfad aus dem Kopf einer Datei im Diff: "--- a/<pfad>", gefolgt von "+++ b/<pfad>". */
+function dateikopf(zeilen: string[], i: number): string | undefined {
+  const kopf = /^--- (\S+)/.exec(zeilen[i]!);
+  if (!kopf || !zeilen[i + 1]?.startsWith("+++ ")) return undefined;
+  return kopf[1]!.replace(/^a\//, "");
+}
+
+/** Zeilennummer der alten Fassung bei der ersten geänderten Zeile einer Datei; der Kopf der nächsten Datei endet den Abschnitt. */
+function ersteAenderung(zeilen: string[], start: number): number | undefined {
+  let alt = 0;
   let imHunk = false;
-  const diff = format.ausgabe.split("\n");
-  for (const [i, zeile] of diff.entries()) {
-    const kopf = /^--- (\S+)/.exec(zeile);
-    if (kopf && diff[i + 1]?.startsWith("+++ ")) {
-      datei = kopf[1]!.replace(/^a\//, "");
-      gemeldet = false;
-      imHunk = false;
-      continue;
-    }
+  for (let i = start; i < zeilen.length && dateikopf(zeilen, i) === undefined; i++) {
+    const zeile = zeilen[i]!;
     const hunk = /^@@ -(\d+)/.exec(zeile);
     if (hunk) {
       alt = Number(hunk[1]);
       imHunk = true;
-      continue;
+    } else if (imHunk && !zeile.startsWith("+++ ")) {
+      if (istAenderung(zeile)) return alt;
+      if (zeile.startsWith(" ")) alt++;
+      else imHunk = false;
     }
-    if (!imHunk || zeile.startsWith("+++ ")) continue;
-    if (zeile.startsWith("-") || zeile.startsWith("+")) {
-      if (!gemeldet) {
-        console.log(`${datei}:${alt} format: Datei ist nicht formatiert (./brain stil --korrigieren)`);
-        gemeldet = true;
-        befunde++;
-      }
-      if (zeile.startsWith("-")) alt++;
-    } else if (zeile.startsWith(" ")) alt++;
-    else imHunk = false;
   }
-  if (format.code !== 0 && !gemeldet && befunde === 0) {
-    console.error(format.ausgabe);
-    return 1;
-  }
-  return befunde;
+  return undefined;
+}
+
+/** Zeile eines Hunks, die etwas ändert: entfernt ("-") oder eingefügt ("+"). */
+function istAenderung(zeile: string): boolean {
+  return zeile.startsWith("-") || zeile.startsWith("+");
 }
