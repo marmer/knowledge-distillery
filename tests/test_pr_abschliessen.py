@@ -179,7 +179,8 @@ def test_bereits_aktiver_auto_merge_ist_kein_abbruch_wenn_der_pr_danach_merged_i
 def test_fehlgeschlagener_auto_merge_ohne_aktiven_auto_merge_bricht_klar_ab(tmp_path):
     r, calls, lokal, remote, _ = _lauf(tmp_path, 3, "MERGED", Szenario(merge_fehler=True))
     assert r.returncode != 0
-    assert "Auto-Merge" in r.stderr and "Ticket 9 bleibt offen" in r.stderr
+    assert "Auto-Merge" in r.stderr
+    assert "Ticket 9 bleibt offen" in r.stderr
     assert not any(c.startswith("issue close") for c in calls)
     assert (
         sum(c.startswith("pr view 7 --json state") for c in calls) == 1
@@ -198,7 +199,8 @@ def test_fehlgeschlagene_zustandsabfrage_bricht_klar_ab(tmp_path):
 def test_fehlgeschlagenes_ticket_schliessen_wird_gemeldet_und_main_trotzdem_gezogen(tmp_path):
     r, calls, lokal, remote, _ = _lauf(tmp_path, 0, "MERGED", Szenario(close_fehler=True))
     assert r.returncode != 0
-    assert "Ticket 9" in r.stderr and "nicht geschlossen" in r.stderr
+    assert "Ticket 9" in r.stderr
+    assert "nicht geschlossen" in r.stderr
     assert lokal == remote
 
 
@@ -222,7 +224,8 @@ def test_worktree_ff_blockiert_hinweis_und_exit_erst_nach_schliessen(tmp_path):
     )
     assert "issue close 9" in calls
     assert r.returncode != 0
-    assert "main" in r.stderr and "nicht gezogen" in r.stderr
+    assert "main" in r.stderr
+    assert "nicht gezogen" in r.stderr
     assert lokal != remote
 
 
@@ -314,7 +317,8 @@ def test_abfragefehler_beim_auto_merge_wird_von_nicht_aktiv_unterschieden(tmp_pa
         tmp_path, 3, "MERGED", Szenario(merge_fehler=True, auto_abfrage_fehler=True)
     )
     assert r.returncode != 0
-    assert "nicht abfragbar" in r.stderr and "Ticket 9 bleibt offen" in r.stderr
+    assert "nicht abfragbar" in r.stderr
+    assert "Ticket 9 bleibt offen" in r.stderr
     assert not any(c.startswith("issue close") for c in calls)
     assert lokal != remote
 

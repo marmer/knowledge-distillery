@@ -84,7 +84,8 @@ def test_erster_aufruf_installiert_und_meldet_einmal(umgebung: dict[str, str]) -
     assert _ziel(umgebung).read_text() == SKRIPT.read_text()
     assert erst.stderr.count(MELDUNG) == 1
     assert "neuen Shell" in erst.stderr
-    assert "rm " in erst.stderr and "BRAIN_KEINE_COMPLETION=1" in erst.stderr
+    assert "rm " in erst.stderr
+    assert "BRAIN_KEINE_COMPLETION=1" in erst.stderr
 
     zweit = _brain(umgebung, "stubs")
     assert MELDUNG not in zweit.stderr
@@ -102,7 +103,8 @@ def test_mit_bash_completion_paket_kein_hinweis(umgebung: dict[str, str], tmp_pa
     vorhanden.write_text("")
     env = {**umgebung, "BRAIN_BASH_COMPLETION_PFAD": str(vorhanden)}
     r = _brain(env, "stubs")
-    assert MELDUNG in r.stderr and FEHLT not in r.stderr
+    assert MELDUNG in r.stderr
+    assert FEHLT not in r.stderr
 
 
 def _installiere_version(env: dict[str, str], version: int, rest: str = "# alt\n") -> Path:
@@ -126,7 +128,8 @@ def test_aeltere_version_wird_aktualisiert_und_gemeldet_einmal(
     assert erst.stderr.count(AKTUALISIERT) == 1
     assert FEHLT in erst.stderr  # Paket-Hinweis auch beim Aktualisieren
     zweit = _brain(env, "stubs")
-    assert AKTUALISIERT not in zweit.stderr and MELDUNG not in zweit.stderr
+    assert AKTUALISIERT not in zweit.stderr
+    assert MELDUNG not in zweit.stderr
 
 
 def test_gleiche_oder_neuere_version_bleibt_unberuehrt(umgebung: dict[str, str]) -> None:
@@ -135,7 +138,8 @@ def test_gleiche_oder_neuere_version_bleibt_unberuehrt(umgebung: dict[str, str])
         inhalt = ziel.read_text()
         r = _brain(umgebung, "stubs")
         assert ziel.read_text() == inhalt
-        assert AKTUALISIERT not in r.stderr and MELDUNG not in r.stderr
+        assert AKTUALISIERT not in r.stderr
+        assert MELDUNG not in r.stderr
         ziel.unlink()
         ziel.parent.rmdir()
         ziel.parent.parent.rmdir()
@@ -204,7 +208,8 @@ def test_skript_ist_fuer_brain_und_pfadaufruf_registriert(umgebung: dict[str, st
     zeilen = r.stdout.strip().splitlines()
     assert len(zeilen) == 2
     assert all("_brain_completion" in z for z in zeilen)
-    assert any(z.endswith(" brain") for z in zeilen) and any(z.endswith(" ./brain") for z in zeilen)
+    assert any(z.endswith(" brain") for z in zeilen)
+    assert any(z.endswith(" ./brain") for z in zeilen)
 
 
 def test_pfadaufruf_wird_vervollstaendigt(umgebung: dict[str, str]) -> None:

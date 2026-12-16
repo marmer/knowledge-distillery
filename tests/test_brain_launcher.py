@@ -159,12 +159,17 @@ def test_portal_waechter_erkennt_schreibung_im_attrappen_klon(tmp_path: Path) ->
         (portal / "neu.json").unlink(missing_ok=True)
 
 
+def _legt_portal_an(klon: Path) -> None:
+    with _portal_unberuehrt(klon):
+        (klon / ".brain" / "portal").mkdir(parents=True)
+        (klon / ".brain" / "portal" / "x").write_text("1", encoding="utf-8")
+
+
 def test_portal_waechter_erkennt_neu_entstandenen_portal_ordner(tmp_path: Path) -> None:
     klon = tmp_path / "klon"
     klon.mkdir()
-    with pytest.raises(AssertionError, match="portal"), _portal_unberuehrt(klon):
-        (klon / ".brain" / "portal").mkdir(parents=True)
-        (klon / ".brain" / "portal" / "x").write_text("1", encoding="utf-8")
+    with pytest.raises(AssertionError, match="portal"):
+        _legt_portal_an(klon)
 
 
 def test_ui_findet_registry_und_brain_ausserhalb_des_repos(werkstatt: Path) -> None:
@@ -658,7 +663,8 @@ def test_container_name_ueber_brain_portal_container_aenderbar(
     assert "--name brain-portal " not in run
     assert _docker_aufrufe(start_umgebung, "logs") == ["logs -f brain-abnahme-1"]
     inspiziert = _docker_aufrufe(start_umgebung, "inspect")
-    assert inspiziert and all(z.endswith(" brain-abnahme-1") for z in inspiziert)
+    assert inspiziert
+    assert all(z.endswith(" brain-abnahme-1") for z in inspiziert)
 
 
 def test_container_name_standard_bleibt_brain_portal(start_umgebung: dict[str, object]) -> None:
@@ -995,10 +1001,8 @@ def test_belegter_brain_port_meldung_nennt_port_brain_und_verursacher(
         besetzt.listen()
         lauf = _start(env=start_umgebung["env"])  # type: ignore[arg-type]
     assert lauf.returncode != 0
-    assert (
-        f"Port {start_umgebung['port']} (Brain alpha) ist belegt von" in lauf.stderr
-        and f"(PID {os.getpid()})" in lauf.stderr
-    ), lauf.stderr
+    assert f"Port {start_umgebung['port']} (Brain alpha) ist belegt von" in lauf.stderr, lauf.stderr
+    assert f"(PID {os.getpid()})" in lauf.stderr, lauf.stderr
 
 
 def test_belegter_brain_port_ohne_ss_meldet_allgemeinen_verursacher(
@@ -1041,7 +1045,8 @@ def test_neuerzeugung_warnt_vor_dem_stopp_laufender_brains_und_nennt_sie(
     finally:
         portal.close()
     assert lauf.returncode == 0, lauf.stderr
-    assert "WARNUNG" in lauf.stderr and "stoppt die laufenden Brains: alpha" in lauf.stderr
+    assert "WARNUNG" in lauf.stderr
+    assert "stoppt die laufenden Brains: alpha" in lauf.stderr
     assert len(_docker_aufrufe(start_umgebung, "rm")) == 1
 
 
@@ -1054,7 +1059,8 @@ def test_neuerzeugung_warnt_allgemein_wenn_der_zustand_nicht_abfragbar_ist(
     _plan_aendern(start_umgebung)
     lauf = _start(env=env)
     assert lauf.returncode == 0, lauf.stderr
-    assert "WARNUNG" in lauf.stderr and "alle darin laufenden Brains" in lauf.stderr
+    assert "WARNUNG" in lauf.stderr
+    assert "alle darin laufenden Brains" in lauf.stderr
 
 
 def test_erste_erzeugung_ohne_laufenden_container_warnt_nicht(
