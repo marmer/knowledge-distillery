@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { AKTUELLE_FORMAT_VERSION } from "../src/brain.ts";
+import { format1Nach2 } from "../src/migration/format-1-nach-2.ts";
 import { baum, BRAIN_FORMAT_1, FIXTURES, fixtureBrain } from "./fixture-brain.ts";
 import { BRAIN_CLI, gibtEs, lies, schreibe, brainCli } from "./hilfen.ts";
 
@@ -289,4 +290,20 @@ test("neues Konfigurationsfeld: migrierte Konfiguration trägt Format 2 und die 
     "engine-quelle": "https://example.org/engine.git",
   });
   assert.equal(gibtEs(brain, "wiki-konfig.json"), false);
+});
+
+test("format1Nach2 sollte x-wiki-Felder auch bei CRLF-Zeilenenden und am Dateiende umbenennen, den Text lassen", () => {
+  const wurzel = fixtureBrain(BRAIN_FORMAT_1);
+  schreibe(wurzel, {
+    "content/quellen/crlf.md": "---\r\ntype: quelle\r\nx-wiki-skill: ingest/v7\r\n---\r\n\r\nText x-wiki-bleibt\r\n",
+    "content/quellen/ende.md": "---\ntype: quelle\nx-wiki-skill: init/v6\n---",
+  });
+
+  format1Nach2(wurzel);
+
+  assert.equal(
+    lies(wurzel, "content/quellen/crlf.md"),
+    "---\r\ntype: quelle\r\nx-brain-skill: ingest/v7\r\n---\r\n\r\nText x-wiki-bleibt\r\n",
+  );
+  assert.equal(lies(wurzel, "content/quellen/ende.md"), "---\ntype: quelle\nx-brain-skill: init/v6\n---");
 });

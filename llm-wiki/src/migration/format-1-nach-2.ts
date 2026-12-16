@@ -63,7 +63,9 @@ function markdownDateien(ordner: string, praefix: string): string[] {
 
 /** Benennt die Felder im Frontmatter um; Text außerhalb des Frontmatters bleibt, wie er ist. */
 function felderUmbenennen(text: string): string {
-  const treffer = /^---\r?\n[\s\S]*?\r?\n---(?=\r?\n|$)/.exec(text);
+  // Das schließende „---“ steht am Zeilenanfang; \r? nur am Zeilenende davor, nicht im Muster des Inhalts
+  // (sonst überlappen sich beide, was die Engine bei langem Frontmatter ausbremst).
+  const treffer = /^---\r?\n[\s\S]*?\n---(?=\r?\n|$)/.exec(text);
   if (!treffer) return text;
   // Leerraum nur innerhalb einer Zeile (wie \s ohne Zeilenumbruch): über Zeilen hinweg würde die Suche quadratisch.
   const neu = treffer[0].replace(/^([^\S\r\n]*(?:-[^\S\r\n]+)?)x-wiki-/gm, "$1x-brain-");
