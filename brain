@@ -291,11 +291,20 @@ fi
 # Das Image-Tag hängt nur an Dockerfile, Manifest und Lockfile: Gibt es das Image
 # schon, entfällt der Build. Sonst baut Docker in Schichten, und npm ci läuft nur
 # neu, wenn sich package.json oder der Lockfile geändert haben.
+# Stufe je Befehl (Ticket #67): test und typecheck brauchen den TypeScript-Compiler und laufen in der
+# Stufe test; alle anderen Befehle nehmen das Laufzeit-Image (Stufe werkzeug, ohne TypeScript). Der Tag
+# trägt den Namen der Stufe, damit nie das Image der anderen Stufe wiederverwendet wird.
 stand=$(cd "$repo/llm-wiki" && cat Dockerfile package.json package-lock.json | sha256sum | cut -c1-12)
-image="llm-wiki-werkzeug:$stand"
+if [ "${1:-}" = test ] || [ "${1:-}" = typecheck ]; then
+  stufe=test
+  image="llm-wiki-werkzeug-test:$stand"
+else
+  stufe=werkzeug
+  image="llm-wiki-werkzeug:$stand"
+fi
 if ! "$docker" image inspect "$image" >/dev/null 2>&1; then
   echo "Baue Werkzeug-Container $image …" >&2
-  if ! build_log=$(DOCKER_BUILDKIT=1 "$docker" build --quiet --tag "$image" "$repo/llm-wiki" 2>&1); then
+  if ! build_log=$(DOCKER_BUILDKIT=1 "$docker" build --quiet --target "$stufe" --tag "$image" "$repo/llm-wiki" 2>&1); then
     echo "Fehler: Der Werkzeug-Container ließ sich nicht bauen:" >&2
     echo "$build_log" >&2
     exit 1

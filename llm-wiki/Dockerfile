@@ -1,10 +1,14 @@
 # syntax=docker/dockerfile:1
-# Werkzeug-Container für ./brain (ADR 0005).
-# Schichten: Node-Basis → Systemwerkzeuge → ruff → Manifest/Lockfile → npm ci (mit typescript und
-# @types/node für ./brain typecheck, @biomejs/biome für ./brain stil; es entsteht keine Ausgabe,
-# ein Build-Schritt entfällt).
-# Der Quellcode wird nicht kopiert, sondern beim Aufruf eingehängt (siehe ./brain).
-FROM node:26.14.0-slim
+# Werkzeug-Container für ./brain (ADR 0005). Stufen (Ticket #67):
+#   basis                     Node-Basis, Systemwerkzeuge, ruff; ohne npm-Pakete
+#   abhaengigkeiten           npm ci mit allen Paketen, auch typescript (Zwischenstufe, nie ausgeliefert)
+#   test                      mit TypeScript (tsc) für ./brain test und ./brain typecheck
+#   laufzeit-abhaengigkeiten  wie abhaengigkeiten, ohne typescript (Zwischenstufe, nie ausgeliefert)
+#   werkzeug                  Laufzeit-Image von ./brain: letzte Stufe, ohne TypeScript (ci.yml, image-scan, publish)
+# Der TypeScript-Compiler (native tsc, Go-Laufzeit) gehört nicht ins ausgelieferte Image; ./brain wählt die
+# Stufe je Befehl (test und typecheck: test, sonst werkzeug). Der Quellcode wird nicht kopiert, sondern beim
+# Aufruf eingehängt (siehe ./brain).
+FROM node:26.14.0-slim AS basis
 
 # passwd/login.defs gezielt auf den Fix-Stand heben (CVE-2026-150246). Der Befehl muss sich ändern, damit
 # die Schicht neu gebaut wird; eine gecachte Schicht hielte den alten Stand fest.
@@ -21,14 +25,34 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 python3
     && /opt/ruff/bin/pip install --no-cache-dir --disable-pip-version-check ruff==0.17.6 \
     && ln -s /opt/ruff/bin/ruff /usr/local/bin/ruff
 
+WORKDIR /werkzeug
+COPY package.json package-lock.json ./
+
+FROM basis AS abhaengigkeiten
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+
+FROM abhaengigkeiten AS laufzeit-abhaengigkeiten
+# Ohne typescript: die Laufzeit (Werkzeug-Befehle) braucht keinen Compiler. Der Lauf bricht ab, falls
+# ein Rest von typescript bleibt (npm lässt den leeren Scope-Ordner @typescript zurück).
+RUN npm uninstall --no-save typescript \
+    && rm -rf node_modules/@typescript \
+    && test ! -e node_modules/typescript \
+    && test ! -e node_modules/.bin/tsc \
+    && test ! -e node_modules/@typescript
+
 # Node sucht Pakete in allen Elternordnern; /node_modules erreicht damit den
 # eingehängten Quellcode unter jedem Pfad. HOME gilt für jede Benutzerkennung,
 # $HOME/.npm wird beim Aufruf zum npm-Cache-Volume.
-WORKDIR /werkzeug
-COPY package.json package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund \
-    && ln -s /werkzeug/node_modules /node_modules \
+FROM basis AS test
+COPY --from=abhaengigkeiten /werkzeug/node_modules /werkzeug/node_modules
+RUN ln -s /werkzeug/node_modules /node_modules \
     && mkdir -p /home/wiki/.npm && chmod -R 1777 /home/wiki
+ENV HOME=/home/wiki \
+    BRAIN_IM_CONTAINER=1
 
+FROM basis AS werkzeug
+COPY --from=laufzeit-abhaengigkeiten /werkzeug/node_modules /werkzeug/node_modules
+RUN ln -s /werkzeug/node_modules /node_modules \
+    && mkdir -p /home/wiki/.npm && chmod -R 1777 /home/wiki
 ENV HOME=/home/wiki \
     BRAIN_IM_CONTAINER=1
