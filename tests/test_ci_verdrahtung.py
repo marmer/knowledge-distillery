@@ -1,8 +1,10 @@
 """Verdrahtung der Gate-Pipeline (Ticket #95, Spec #20).
 
-Vorübergehend sind die Image-Jobs (ci.yml: images, image-scan; publish.yml: publish) abgeschaltet,
-weil die Runner sich bei Docker Hub nicht anmelden können. Diese Tests halten fest:
+Vorübergehend sind der Bau-Job images (ci.yml) und der Publish-Job (publish.yml) abgeschaltet, weil die
+Runner sich bei Docker Hub nicht anmelden können. image-scan bleibt aktiv: der Scan ist ein Sicherheits-Gate
+und läuft ohne Docker-Hub-Anmeldung. Diese Tests halten fest:
 - die Abschaltung ist markiert und verweist auf #95 (der Rückbau steht im Ticket);
+- image-scan bleibt aktiv und meldet sich vor Buildx bei Docker Hub ab;
 - ci-ok nimmt übersprungene Jobs an, lässt aber echte Fehler rot werden;
 - der Schritt docker logout läuft vor Buildx, damit tests, host und sonar anonym ziehen.
 """
@@ -19,6 +21,7 @@ from tests.support import ROOT
 WORKFLOWS = ROOT / ".github" / "workflows"
 CI = WORKFLOWS / "ci.yml"
 PUBLISH = WORKFLOWS / "publish.yml"
+IMAGE_SCAN = WORKFLOWS / "image-scan.yml"
 WERKZEUG_ACTION = ROOT / ".github" / "actions" / "werkzeug-image" / "action.yml"
 TICKET = "#95"
 
@@ -46,9 +49,7 @@ def _ergebnis_von_ci_ok(ergebnisse: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-@pytest.mark.parametrize(
-    ("pfad", "job"), [(CI, "images"), (CI, "image-scan"), (PUBLISH, "publish")]
-)
+@pytest.mark.parametrize(("pfad", "job"), [(CI, "images"), (PUBLISH, "publish")])
 def test_abgeschaltete_image_jobs_sind_mit_ticket_markiert(pfad, job):
     zeilen = _zeilen(pfad)
     kopf = next(i for i, z in enumerate(zeilen) if z.startswith(f"  {job}:"))
@@ -65,6 +66,23 @@ def test_ci_ok_hat_die_image_jobs_weiterhin_als_abhaengigkeit():
     needs = _lade(CI)["jobs"]["ci-ok"]["needs"]
 
     assert {"images", "image-scan"} <= set(needs)
+
+
+def test_image_scan_bleibt_aktiv_und_ist_nicht_abgeschaltet():
+    job = _lade(CI)["jobs"]["image-scan"]
+
+    assert job.get("if") == "needs.changes.outputs.voll == 'true'"
+
+
+def test_image_scan_meldet_sich_vor_buildx_bei_docker_hub_ab():
+    schritte = _lade(IMAGE_SCAN)["jobs"]["images"]["steps"]
+    logout = next(i for i, s in enumerate(schritte) if "docker logout" in s.get("run", ""))
+    buildx = next(i for i, s in enumerate(schritte) if "setup-buildx-action" in s.get("uses", ""))
+
+    assert logout < buildx
+    zeilen = _zeilen(IMAGE_SCAN)
+    stelle = next(i for i, z in enumerate(zeilen) if "docker logout" in z)
+    assert TICKET in "\n".join(zeilen[max(0, stelle - 6) : stelle])
 
 
 @pytest.mark.parametrize(
