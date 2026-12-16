@@ -23,7 +23,7 @@ export const docx: Adapter = {
       html = (
         await mammoth.convertToHtml(
           { buffer: inhalt },
-          { convertImage: mammoth.images.imgElement(async () => ({ src: "" })) },
+          { convertImage: mammoth.images.imgElement(() => Promise.resolve({ src: "" })) },
         )
       ).value;
     } catch (fehler) {

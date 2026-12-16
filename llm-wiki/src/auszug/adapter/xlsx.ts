@@ -89,7 +89,7 @@ function tabelle(blatt: Element | null, texte: string[], datumsStile: Set<number
 function spaltenNummer(ref: string | null): number | null {
   const buchstaben = /^[A-Z]+/.exec(ref ?? "")?.[0];
   if (!buchstaben) return null;
-  return [...buchstaben].reduce((n, b) => n * 26 + b.charCodeAt(0) - 64, 0) - 1;
+  return [...buchstaben].reduce((n, b) => n * 26 + (b.codePointAt(0) ?? 0) - 64, 0) - 1;
 }
 
 function wert(zelle: Element, texte: string[], datumsStile: Set<number>): string {

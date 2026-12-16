@@ -18,7 +18,7 @@ export function zerlegeTranskription(text: string, art: string): Map<string, str
   for (const zeile of text.split(/\r?\n/)) {
     const marke = /^\[Stelle: (.*)\]$/.exec(zeile);
     if (marke) {
-      const m = new RegExp(`^${art} (\\d+)$`).exec(marke[1]);
+      const m = new RegExp(String.raw`^${art} (\d+)$`).exec(marke[1]);
       if (!m) {
         throw new Abbruch(
           `Die Transkription darf nur Marken [Stelle: ${art} <Nummer>] enthalten, nicht [Stelle: ${marke[1]}].`,
