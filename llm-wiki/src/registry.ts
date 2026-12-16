@@ -118,20 +118,17 @@ export function darfGemeinsam(registry: Registry, a: string, b: string): boolean
   return x.gruppe !== undefined && x.gruppe === y.gruppe;
 }
 
-/** Liest und prüft die Registry-Datei; Abbruch mit klarer Meldung bei fehlender oder ungültiger Datei. */
-export function ladeRegistry(datei: string = registryPfad()): Registry {
-  if (!existsSync(datei)) {
-    throw new Abbruch(
-      `Keine Registry gefunden: ${datei}. Sie ist eine JSON-Datei {"brains": [{"name": "…", "wurzel": "/absoluter/pfad", "gruppe": "…"}]} (Gruppe optional); BRAIN_REGISTRY nennt einen anderen Ort.`,
-      1,
-    );
-  }
-  let roh: unknown;
+/** Liest die Datei als JSON; eine kaputte Datei bricht mit klarer Meldung ab. */
+function leseJson(datei: string): unknown {
   try {
-    roh = JSON.parse(readFileSync(datei, "utf8"));
+    return JSON.parse(readFileSync(datei, "utf8"));
   } catch (fehler) {
     throw new Abbruch(`Registry ${datei} ist kein gültiges JSON (${(fehler as Error).message}).`, 1);
   }
+}
+
+/** Format-Version: fehlt sie, gilt die Datei als Version 1; eine höhere wird abgelehnt (die Datei bleibt unverändert). */
+function pruefeVersion(roh: unknown, datei: string): void {
   const version = (roh as { version?: unknown } | null)?.version;
   if (version !== undefined && (!Number.isInteger(version) || (version as number) < 1)) {
     throw new Abbruch(`Registry ${datei}: Feld "version" ist keine gültige Versionsnummer.`, 1);
@@ -142,37 +139,76 @@ export function ladeRegistry(datei: string = registryPfad()): Registry {
       1,
     );
   }
+}
+
+function pruefeEintragName(wert: unknown, wo: string): string {
+  if (typeof wert !== "string" || !NAME.test(wert)) {
+    throw new Abbruch(`${wo}: Name fehlt oder ist ungültig (Kleinbuchstaben, Ziffern und „-“, kein Leerzeichen).`, 1);
+  }
+  return wert;
+}
+
+function pruefeEintragWurzel(wert: unknown, wo: string, name: string): string {
+  if (typeof wert !== "string" || !isAbsolute(wert)) {
+    throw new Abbruch(`${wo} (${name}): wurzel muss ein absoluter lokaler Pfad sein.`, 1);
+  }
+  return wert;
+}
+
+function pruefeEintragGruppe(wert: unknown, wo: string, name: string): void {
+  if (wert !== undefined && (typeof wert !== "string" || wert === "")) {
+    throw new Abbruch(`${wo} (${name}): gruppe muss ein nichtleerer Text sein.`, 1);
+  }
+}
+
+function pruefeEintragPort(wert: unknown, wo: string, name: string): void {
+  if (wert !== undefined && !istBrainPort(wert)) {
+    throw new Abbruch(`${wo} (${name}): port muss eine ganze Zahl von ${MIN_PORT} bis ${MAX_PORT} sein.`, 1);
+  }
+}
+
+function pruefeEintragAutostart(wert: unknown, wo: string, name: string): void {
+  if (wert !== undefined && typeof wert !== "boolean") {
+    throw new Abbruch(`${wo} (${name}): autostart muss true oder false sein.`, 1);
+  }
+}
+
+/** Liest einen Eintrag der Liste brains und prüft ihn in fester Reihenfolge; `bisherige` sind die schon gelesenen
+ * Einträge (für die Dopplungsprüfung). Gibt den Eintrag nur mit den Feldern zurück, die die Datei trägt. */
+function liesEintrag(roh: unknown, wo: string, bisherige: BrainEintrag[]): BrainEintrag {
+  const e = (roh ?? {}) as Partial<BrainEintrag>;
+  const name = pruefeEintragName(e.name, wo);
+  const wurzel = pruefeEintragWurzel(e.wurzel, wo, name);
+  pruefeEintragGruppe(e.gruppe, wo, name);
+  if (bisherige.some((b) => b.name === name)) {
+    throw new Abbruch(`${wo}: Name „${name}“ kommt doppelt vor.`, 1);
+  }
+  pruefeEintragPort(e.port, wo, name);
+  pruefeEintragAutostart(e.autostart, wo, name);
+  return {
+    name,
+    wurzel,
+    ...(e.gruppe ? { gruppe: e.gruppe } : {}),
+    ...(e.port !== undefined ? { port: e.port } : {}),
+    ...(e.autostart !== undefined ? { autostart: e.autostart } : {}),
+  };
+}
+
+/** Liest und prüft die Registry-Datei; Abbruch mit klarer Meldung bei fehlender oder ungültiger Datei. */
+export function ladeRegistry(datei: string = registryPfad()): Registry {
+  if (!existsSync(datei)) {
+    throw new Abbruch(
+      `Keine Registry gefunden: ${datei}. Sie ist eine JSON-Datei {"brains": [{"name": "…", "wurzel": "/absoluter/pfad", "gruppe": "…"}]} (Gruppe optional); BRAIN_REGISTRY nennt einen anderen Ort.`,
+      1,
+    );
+  }
+  const roh = leseJson(datei);
+  pruefeVersion(roh, datei);
   const liste = (roh as { brains?: unknown } | null)?.brains;
   if (!Array.isArray(liste)) throw new Abbruch(`Registry ${datei}: Feld "brains" (Liste) fehlt.`, 1);
   const brains: BrainEintrag[] = [];
   for (const [i, e] of liste.entries()) {
-    const eintrag = e as Partial<BrainEintrag> | null;
-    const wo = `Registry ${datei}, Eintrag ${i + 1}`;
-    if (typeof eintrag?.name !== "string" || !NAME.test(eintrag.name)) {
-      throw new Abbruch(`${wo}: Name fehlt oder ist ungültig (Kleinbuchstaben, Ziffern und „-“, kein Leerzeichen).`, 1);
-    }
-    if (typeof eintrag.wurzel !== "string" || !isAbsolute(eintrag.wurzel)) {
-      throw new Abbruch(`${wo} (${eintrag.name}): wurzel muss ein absoluter lokaler Pfad sein.`, 1);
-    }
-    if (eintrag.gruppe !== undefined && (typeof eintrag.gruppe !== "string" || eintrag.gruppe === "")) {
-      throw new Abbruch(`${wo} (${eintrag.name}): gruppe muss ein nichtleerer Text sein.`, 1);
-    }
-    if (brains.some((b) => b.name === eintrag.name)) {
-      throw new Abbruch(`${wo}: Name „${eintrag.name}“ kommt doppelt vor.`, 1);
-    }
-    if (eintrag.port !== undefined && !istBrainPort(eintrag.port)) {
-      throw new Abbruch(`${wo} (${eintrag.name}): port muss eine ganze Zahl von ${MIN_PORT} bis ${MAX_PORT} sein.`, 1);
-    }
-    if (eintrag.autostart !== undefined && typeof eintrag.autostart !== "boolean") {
-      throw new Abbruch(`${wo} (${eintrag.name}): autostart muss true oder false sein.`, 1);
-    }
-    brains.push({
-      name: eintrag.name,
-      wurzel: eintrag.wurzel,
-      ...(eintrag.gruppe ? { gruppe: eintrag.gruppe } : {}),
-      ...(eintrag.port !== undefined ? { port: eintrag.port } : {}),
-      ...(eintrag.autostart !== undefined ? { autostart: eintrag.autostart } : {}),
-    });
+    brains.push(liesEintrag(e, `Registry ${datei}, Eintrag ${i + 1}`, brains));
   }
   return { brains };
 }
@@ -265,6 +301,77 @@ function schreibeAtomar(datei: string, roh: Record<string, unknown>): void {
   renameSync(temp, datei);
 }
 
+/** Der Inhalt einer Registry-Datei für Schreibvorgänge; Felder und Einträge bleiben, wie sie gelesen wurden. */
+type RegistryRoh = { brains: Record<string, unknown>[] } & Record<string, unknown>;
+
+const startBefehl = (name: string): string => `./startBrainUI.sh start ${name}`;
+
+/** Der Stand für registriere: die Nutzer-Registry; fehlt sie, übernimmt der Standardort die alte Engine-Registry. */
+function ladeStand(datei: string, alt: string): { roh: RegistryRoh; uebernommen?: string } {
+  if (existsSync(datei)) {
+    ladeRegistry(datei); // Abbruch mit klarer Meldung bei kaputter Datei
+    return { roh: JSON.parse(readFileSync(datei, "utf8")) };
+  }
+  if (istStandard() && existsSync(alt)) {
+    ladeRegistry(alt); // Abbruch bei kaputter Altdatei oder neuerer Version
+    return { roh: JSON.parse(readFileSync(alt, "utf8")), uebernommen: alt };
+  }
+  return { roh: { brains: [] } };
+}
+
+/** Ein neuer Name darf nicht schon für eine andere Wurzel in der Registry stehen. */
+function pruefeNameFrei(brains: Record<string, unknown>[], name: string, datei: string): void {
+  const belegt = brains.find((b) => b.name === name);
+  if (belegt) {
+    throw new Abbruch(
+      `Der Name „${name}“ ist in der Registry ${datei} schon für ${String(belegt.wurzel)} vergeben. Bitte mit --name <name> einen anderen wählen.`,
+      1,
+    );
+  }
+}
+
+/** Ausdrücklicher Port (--port, ./brain port): gültig und frei; ein schon vergebener Port des Brains bleibt, Abweichung ist ein Abbruch. */
+function ausdruecklichePort(
+  brains: Record<string, unknown>[],
+  portWunsch: number,
+  eintrag: Record<string, unknown>,
+): { port: number; neu: boolean } {
+  const port = pruefeAusdruecklich(brains, portWunsch, String(eintrag.name));
+  const bisher = eintrag.port;
+  if (bisher !== undefined && bisher !== port) {
+    throw new Abbruch(
+      `Das Brain „${String(eintrag.name)}“ hat schon den Brain-Port ${String(bisher)}; ./brain port ${String(eintrag.name)} ${port} ändert ihn.`,
+      1,
+    );
+  }
+  return { port, neu: bisher === undefined };
+}
+
+/** Vergibt einen Port ohne Angabe und ohne bisherigen: der Wunsch aus der Brain-Konfiguration, sonst der niedrigste freie. */
+function automatischerPort(
+  brains: Record<string, unknown>[],
+  wurzel: string,
+): { port: number; neu: true; hinweis?: string } {
+  const vergabe = vergebePort(brains as { port?: number }[], wunschPort(wurzel));
+  const hinweis =
+    vergabe.abweichung === undefined
+      ? undefined
+      : `Wunsch-Port ${vergabe.abweichung} aus brain-konfig.json ist vergeben oder reserviert; Brain-Port ${vergabe.port} vergeben.`;
+  return { port: vergabe.port, neu: true, hinweis };
+}
+
+/** Der Brain-Port eines Eintrags bei registriere: Die Angabe gilt vor dem bisherigen Port, der bisherige vor der Vergabe. */
+function bestimmePort(
+  brains: Record<string, unknown>[],
+  wurzel: string,
+  eintrag: Record<string, unknown>,
+  portWunsch?: number,
+): { port: number; neu: boolean; hinweis?: string } {
+  if (portWunsch !== undefined) return ausdruecklichePort(brains, portWunsch, eintrag);
+  if (typeof eintrag.port === "number") return { port: eintrag.port, neu: false };
+  return automatischerPort(brains, wurzel);
+}
+
 /** Trägt ein Brain (Name, Wurzel) in die Registry ein, idempotent: Steht die Wurzel schon drin, bleibt alles
  * unverändert (kein Umbenennen); ist der Name für eine andere Wurzel belegt, Abbruch mit Hinweis auf --name.
  * Jedes Brain bekommt einen Brain-Port (vergebePort): ausdrücklich `port`, sonst der Wunsch aus der Brain-Konfiguration,
@@ -283,54 +390,13 @@ export function registriere(
 ): Registrierung {
   const datei = registryPfad();
   const name = wunschName(wurzel, ausdruecklich);
-  let roh: { brains: Record<string, unknown>[] } & Record<string, unknown> = { brains: [] };
-  let uebernommen: string | undefined;
-  if (existsSync(datei)) {
-    ladeRegistry(datei); // Abbruch mit klarer Meldung bei kaputter Datei
-    roh = JSON.parse(readFileSync(datei, "utf8"));
-  } else if (istStandard() && existsSync(alt)) {
-    ladeRegistry(alt); // Abbruch bei kaputter Altdatei oder neuerer Version
-    roh = JSON.parse(readFileSync(alt, "utf8"));
-    uebernommen = alt;
-  }
-  const start = (n: string) => `./startBrainUI.sh start ${n}`;
+  const { roh, uebernommen } = ladeStand(datei, alt);
   const vorhanden = roh.brains.find((b) => typeof b.wurzel === "string" && gleicherPfad(b.wurzel, wurzel));
-  if (!vorhanden) {
-    const belegt = roh.brains.find((b) => b.name === name);
-    if (belegt) {
-      throw new Abbruch(
-        `Der Name „${name}“ ist in der Registry ${datei} schon für ${String(belegt.wurzel)} vergeben. Bitte mit --name <name> einen anderen wählen.`,
-        1,
-      );
-    }
-  }
+  if (!vorhanden) pruefeNameFrei(roh.brains, name, datei);
   const eintrag: Record<string, unknown> = vorhanden ?? { name, wurzel: resolve(wurzel) };
-  const bisher = vorhanden?.port;
-  let port: number;
-  let portHinweis: string | undefined;
-  let portNeu = false;
-  if (portWunsch !== undefined) {
-    port = pruefeAusdruecklich(roh.brains, portWunsch, String(eintrag.name));
-    if (bisher !== undefined && bisher !== port) {
-      throw new Abbruch(
-        `Das Brain „${String(eintrag.name)}“ hat schon den Brain-Port ${String(bisher)}; ./brain port ${String(eintrag.name)} ${port} ändert ihn.`,
-        1,
-      );
-    }
-    portNeu = bisher === undefined;
-  } else if (typeof bisher === "number") {
-    port = bisher;
-  } else {
-    const wunsch = wunschPort(wurzel);
-    const vergabe = vergebePort(roh.brains as { port?: number }[], wunsch);
-    port = vergabe.port;
-    portNeu = true;
-    if (vergabe.abweichung !== undefined) {
-      portHinweis = `Wunsch-Port ${vergabe.abweichung} aus brain-konfig.json ist vergeben oder reserviert; Brain-Port ${port} vergeben.`;
-    }
-  }
-  if (portNeu) eintrag.port = port;
-  if (!nurPruefen && (uebernommen || !vorhanden || portNeu)) {
+  const vergabe = bestimmePort(roh.brains, wurzel, eintrag, portWunsch);
+  if (vergabe.neu) eintrag.port = vergabe.port;
+  if (!nurPruefen && (uebernommen || !vorhanden || vergabe.neu)) {
     if (!vorhanden) roh.brains.push(eintrag);
     schreibeAtomar(datei, roh);
   }
@@ -339,9 +405,9 @@ export function registriere(
     datei,
     name: genannt,
     status: vorhanden ? "vorhanden" : "neu",
-    start: start(genannt),
-    port,
-    ...(portHinweis ? { portHinweis } : {}),
+    start: startBefehl(genannt),
+    port: vergabe.port,
+    ...(vergabe.hinweis ? { portHinweis: vergabe.hinweis } : {}),
     ...(uebernommen ? { uebernommen } : {}),
   };
 }
