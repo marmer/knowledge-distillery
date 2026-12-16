@@ -63,11 +63,11 @@ function stripTags(html: string): string {
 
 function dekodiere(text: string): string {
   return text
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
     .replace(/&(?:apos|#39);/g, "'")
-    .replace(/&amp;/g, "&");
+    .replaceAll("&amp;", "&");
 }
 
 function normalisiere(text: string): string {

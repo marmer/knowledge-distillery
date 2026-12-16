@@ -67,11 +67,15 @@ export function gliedere(text: string, nummerAusText: boolean): string {
     const ebene = u.tiefe - flachste;
     if (eigene) {
       const eigeneNummer = nummern[i];
-      while (anker.length && anker[anker.length - 1].tiefe >= u.tiefe) anker.pop();
+      let oben = anker.at(-1);
+      while (oben && oben.tiefe >= u.tiefe) {
+        anker.pop();
+        oben = anker.at(-1);
+      }
       if (eigeneNummer) {
         anker.push({ nummer: eigeneNummer[1], tiefe: u.tiefe });
       } else {
-        const haupt = anker[anker.length - 1];
+        const haupt = anker.at(-1);
         const nummer = haupt?.nummer ?? "0";
         const z = zaehlerJeAnker.get(nummer) ?? [];
         zaehlerJeAnker.set(nummer, z);

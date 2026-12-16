@@ -38,10 +38,11 @@ export function zerlege(auszug: string): Stelle[] {
   const stellen: Stelle[] = [];
   for (const zeile of auszug.split("\n")) {
     const marke = MARKE.exec(zeile);
+    const letzte = stellen.at(-1);
     if (marke) {
       stellen.push({ ...parseStellenangabe(marke[1]), text: "" });
-    } else if (stellen.length) {
-      stellen[stellen.length - 1].text += zeile + "\n";
+    } else if (letzte) {
+      letzte.text += zeile + "\n";
     }
   }
   return stellen;
