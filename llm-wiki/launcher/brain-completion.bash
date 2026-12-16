@@ -19,7 +19,7 @@ _brain_optionen() {
     ui) echo "--env" ;;
     suche) echo "--max" ;;
     stil) echo "--korrigieren" ;;
-    mutation) echo "--wochen --geaendert --inkrementell" ;;
+    mutation) echo "--wochen --aus --inkrementell" ;;
     test) echo "--host" ;;
   esac
 }

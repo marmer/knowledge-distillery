@@ -1,10 +1,11 @@
 // ./brain mutation (ADR 0011, Ticket #45): Mutation Testing mit Stryker, nur meldend. Mutiert wird die Positivliste
-// aus llm-wiki/test-stryker-mapping.json: alle (--wochen), die seit einer Basis geänderten (--geaendert <basis>) oder
-// die genannten Dateien (<datei>…, relativ zu llm-wiki/). Ergebnis: .brain/mutation/bericht.html, mutation.json und
-// zusammenfassung.md (überlebende Mutanten; im Wochenlauf tote Einträge). Der Befehl endet mit 0, sobald Stryker
-// gelaufen ist, auch bei überlebenden Mutanten; ein Fehler im Lauf selbst (z. B. rote Tests) bricht ab.
-import { spawnSync } from "node:child_process";
+// aus llm-wiki/test-stryker-mapping.json: alle (--wochen), die in einer Liste genannten (--aus <datei>, Zeilen wie
+// git diff --name-only; andere Zeilen zählen nicht) oder die genannten Dateien (<datei>…, relativ zu llm-wiki/).
+// Ergebnis: .brain/mutation/bericht.html, mutation.json und zusammenfassung.md (überlebende Mutanten; im Wochenlauf
+// tote Einträge). Der Befehl endet mit 0, sobald Stryker gelaufen ist, auch bei überlebenden Mutanten; ein Fehler im
+// Lauf selbst (z. B. rote Tests) bricht ab.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { Abbruch } from "../abbruch.ts";
@@ -14,31 +15,37 @@ import { type Bericht, zusammenfassung } from "../mutation/zusammenfassung.ts";
 /** Unterbau (llm-wiki/) und Repo-Wurzel, zu der er gehört (dort liegt der Ordner .brain/ für die Ausgabe). */
 const UNTERBAU = resolve(import.meta.dirname, "../..");
 const QUELLE = resolve(UNTERBAU, "..");
-const AUSGABE = join(QUELLE, ".brain", "mutation");
-const AUFRUF = "Aufruf: ./brain mutation (--wochen | --geaendert <basis-sha> | <datei>…) [--inkrementell]";
+const AUFRUF = "Aufruf: ./brain mutation (--wochen | --aus <datei> | <datei>…) [--inkrementell]";
+const LLM_WIKI = "llm-wiki/";
 
 export type Auswahl = { quellen: string[]; wochen: boolean; inkrementell: boolean };
 
-/** Geänderte .ts-Dateien seit der Basis, relativ zu llm-wiki/. */
-function geaenderte(basis: string): string[] {
-  const r = spawnSync("git", ["-C", QUELLE, "diff", "--name-only", "--diff-filter=ACMR", `${basis}...HEAD`], {
-    encoding: "utf8",
-  });
-  if (r.status !== 0) throw new Abbruch(`git diff ${basis}...HEAD ist fehlgeschlagen: ${r.stderr.trim()}`);
-  return r.stdout
-    .split("\n")
-    .filter((p) => p.startsWith("llm-wiki/"))
-    .map((p) => p.slice("llm-wiki/".length));
-}
+/** Was der Befehl von außen braucht; im Betrieb Stryker und das Ausgabe-Verzeichnis, in Tests Ersatzteile. */
+export type Umgebung = {
+  ausgabe: string;
+  starten: (auswahl: Auswahl) => number;
+  lesen: (pfad: string) => string;
+};
 
 function wochenAuswahl(rest: string[], z: Zuordnung, inkrementell: boolean): Auswahl {
   if (rest.length !== 1) throw new Abbruch(AUFRUF);
   return { quellen: Object.keys(z.zuordnung), wochen: true, inkrementell };
 }
 
-function geaendertAuswahl(rest: string[], z: Zuordnung, inkrementell: boolean): Auswahl {
+/** Pfade aus einer Liste im Format von git diff (relativ zur Repo-Wurzel); nur llm-wiki/-Pfade der Positivliste zählen. */
+function auslistAuswahl(rest: string[], z: Zuordnung, inkrementell: boolean, lesen: Umgebung["lesen"]): Auswahl {
   if (rest.length !== 2) throw new Abbruch(AUFRUF);
-  const quellen = geaenderte(rest[1]).filter((p) => Object.hasOwn(z.zuordnung, p));
+  let inhalt: string;
+  try {
+    inhalt = lesen(rest[1]);
+  } catch {
+    throw new Abbruch(`Liste nicht lesbar: ${rest[1]}\n${AUFRUF}`);
+  }
+  const quellen = inhalt
+    .split("\n")
+    .filter((zeile) => zeile.startsWith(LLM_WIKI))
+    .map((zeile) => zeile.slice(LLM_WIKI.length))
+    .filter((pfad) => Object.hasOwn(z.zuordnung, pfad));
   return { quellen, wochen: false, inkrementell };
 }
 
@@ -52,21 +59,21 @@ function dateiAuswahl(rest: string[], z: Zuordnung, inkrementell: boolean): Ausw
 }
 
 /** Die Auswahl aus den Argumenten; jede genannte Datei muss in der Positivliste stehen. */
-export function auswahlAus(argumente: string[], z: Zuordnung): Auswahl {
+export function auswahlAus(argumente: string[], z: Zuordnung, lesen: Umgebung["lesen"]): Auswahl {
   const inkrementell = argumente.includes("--inkrementell");
   const rest = argumente.filter((a) => a !== "--inkrementell");
   if (rest.includes("--wochen")) return wochenAuswahl(rest, z, inkrementell);
-  if (rest[0] === "--geaendert") return geaendertAuswahl(rest, z, inkrementell);
+  if (rest[0] === "--aus") return auslistAuswahl(rest, z, inkrementell, lesen);
   return dateiAuswahl(rest, z, inkrementell);
 }
 
 /** Stryker starten: im Werkzeug-Image liegt es als Abhängigkeit des Unterbaus, seine Datei findet die Paketauflösung. */
-function stryker(auswahl: Auswahl): number {
+export function startStryker(auswahl: Auswahl, lauf: typeof spawnSync = spawnSync): number {
   const paket = createRequire(join(UNTERBAU, "package.json")).resolve("@stryker-mutator/core/package.json");
   const args = [join(dirname(paket), "bin", "stryker.js"), "run", "llm-wiki/stryker.config.mjs"];
-  if (!auswahl.wochen) args.push("--mutate", auswahl.quellen.map((q) => `llm-wiki/${q}`).join(","));
+  if (!auswahl.wochen) args.push("--mutate", auswahl.quellen.map((q) => `${LLM_WIKI}${q}`).join(","));
   if (auswahl.inkrementell) args.push("--incremental");
-  const lauf = spawnSync(process.execPath, args, {
+  const ergebnis = lauf(process.execPath, args, {
     cwd: QUELLE,
     stdio: "inherit",
     env: {
@@ -75,24 +82,34 @@ function stryker(auswahl: Auswahl): number {
       BRAIN_MUTATION_QUELLEN: auswahl.quellen.join(","),
     },
   });
-  return lauf.status ?? 1;
+  return ergebnis.status ?? 1;
 }
 
-export function mutation(_wurzel: string, argumente: string[]): number {
-  const z = JSON.parse(readFileSync(join(UNTERBAU, "test-stryker-mapping.json"), "utf8")) as Zuordnung;
-  const auswahl = auswahlAus(argumente, z);
-  rmSync(join(AUSGABE, "zusammenfassung.md"), { force: true });
+/** Der Lauf für eine Auswahl: Stryker starten, dann die Zusammenfassung aus dem Bericht schreiben. */
+export function ausfuehren(auswahl: Auswahl, z: Zuordnung, umgebung: Umgebung): number {
+  rmSync(join(umgebung.ausgabe, "zusammenfassung.md"), { force: true });
   if (auswahl.quellen.length === 0) {
     console.log("Keine geänderten Dateien der Positivliste; nichts zu mutieren.");
     return 0;
   }
-  mkdirSync(AUSGABE, { recursive: true });
-  const status = stryker(auswahl);
+  mkdirSync(umgebung.ausgabe, { recursive: true });
+  const status = umgebung.starten(auswahl);
   if (status !== 0) return status;
 
-  const bericht = JSON.parse(readFileSync(join(AUSGABE, "mutation.json"), "utf8")) as Bericht;
+  const bericht = JSON.parse(umgebung.lesen(join(umgebung.ausgabe, "mutation.json"))) as Bericht;
   const md = zusammenfassung(bericht, z, { wochen: auswahl.wochen });
-  writeFileSync(join(AUSGABE, "zusammenfassung.md"), `${md}\n`);
+  writeFileSync(join(umgebung.ausgabe, "zusammenfassung.md"), `${md}\n`);
   console.log(md);
   return 0;
+}
+
+const STANDARD: Umgebung = {
+  ausgabe: join(QUELLE, ".brain", "mutation"),
+  starten: startStryker,
+  lesen: (pfad) => readFileSync(pfad, "utf8"),
+};
+
+export function mutation(_wurzel: string, argumente: string[], umgebung: Umgebung = STANDARD): number {
+  const z = JSON.parse(umgebung.lesen(join(UNTERBAU, "test-stryker-mapping.json"))) as Zuordnung;
+  return ausfuehren(auswahlAus(argumente, z, umgebung.lesen), z, umgebung);
 }

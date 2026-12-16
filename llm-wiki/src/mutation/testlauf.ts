@@ -28,19 +28,36 @@ export function testdateienFuer(z: Zuordnung, kopie: string, original: string, a
   return [...new Set(relevant.flatMap((q) => z.zuordnung[q] ?? []))];
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const original = process.env.BRAIN_MUTATION_ORIGINAL;
+/**
+ * Führt die Tests einer Mutante aus (im Command-Runner). `kopie` ist der Unterbau der Sandbox, `original` der Unterbau
+ * des Repos; `auswahl` begrenzt den Trockenlauf auf die gewählten Quellen. Rückgabe: Exit-Code der Tests.
+ */
+export function laufeMutante(
+  kopie: string,
+  original: string,
+  auswahl?: string[],
+  ausgabe: "inherit" | "pipe" = "inherit",
+): number {
+  const z = JSON.parse(readFileSync(join(original, "test-stryker-mapping.json"), "utf8")) as Zuordnung;
+  const tests = testdateienFuer(z, kopie, original, auswahl);
+  const lauf = spawnSync(process.execPath, ["--test", ...tests], { cwd: kopie, stdio: ausgabe });
+  return lauf.status ?? 1;
+}
+
+/**
+ * Einstieg als Command-Runner (Stryker ruft die Datei direkt auf): Original und Auswahl kommen aus der Umgebung,
+ * der Unterbau der Sandbox liegt unter llm-wiki/ im Arbeitsordner. Rückgabe: Exit-Code.
+ */
+export function kommando(env: NodeJS.ProcessEnv, arbeitsordner: string): number {
+  const original = env.BRAIN_MUTATION_ORIGINAL;
   if (!original) {
     console.error("testlauf: BRAIN_MUTATION_ORIGINAL fehlt (Aufruf nur über ./brain mutation).");
-    process.exitCode = 2;
-  } else {
-    // Stryker läuft im Repo-Wurzelordner der Sandbox; der Unterbau liegt darin unter llm-wiki/.
-    const kopie = join(process.cwd(), "llm-wiki");
-    const z = JSON.parse(readFileSync(join(original, "test-stryker-mapping.json"), "utf8")) as Zuordnung;
-    // Stryker mutiert nur die ausgewählten Quellen (./brain mutation); der Trockenlauf prüft nur deren Tests.
-    const auswahl = process.env.BRAIN_MUTATION_QUELLEN?.split(",").filter((q) => q !== "") || undefined;
-    const tests = testdateienFuer(z, kopie, original, auswahl);
-    const lauf = spawnSync(process.execPath, ["--test", ...tests], { cwd: kopie, stdio: "inherit" });
-    process.exitCode = lauf.status ?? 1;
+    return 2;
   }
+  const auswahl = env.BRAIN_MUTATION_QUELLEN?.split(",").filter((q) => q !== "") || undefined;
+  return laufeMutante(join(arbeitsordner, "llm-wiki"), original, auswahl);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = kommando(process.env, process.cwd());
 }

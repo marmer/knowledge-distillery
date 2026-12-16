@@ -1,6 +1,6 @@
 # Mutation Testing im Pull Request (Ticket #45, ADR 0011): nur meldend, nicht Teil von ci-ok.
 # Läuft nur, wenn der PR Positivlisten-Dateien, die Zuordnung oder die Stryker-Konfiguration ändert (paths-Filter).
-# Mutiert werden nur die geänderten Dateien der Positivliste (./brain mutation --geaendert), inkrementell über den
+# Mutiert werden nur die geänderten Dateien der Positivliste (Liste aus git diff, ./brain mutation --aus), inkrementell über den
 # Cache des letzten Laufs. Überlebende Mutanten stehen in der Job-Zusammenfassung.
 name: Mutation Testing (PR)
 
@@ -46,10 +46,14 @@ jobs:
           # Jeder Lauf speichert seinen Stand; ein Lauf nimmt den jüngsten vorhandenen.
           key: stryker-inkrementell-${{ github.run_id }}
           restore-keys: stryker-inkrementell-
-      - name: Mutation Testing der geänderten Positivlisten-Dateien
+      - name: Geänderte Dateien des Pull Requests
         env:
           BASIS_SHA: ${{ github.event.pull_request.base.sha }}
-        run: ./brain mutation --inkrementell --geaendert "$BASIS_SHA"
+        run: |
+          mkdir -p .brain/mutation
+          git diff --name-only --diff-filter=ACMR "$BASIS_SHA...HEAD" > .brain/mutation/geaendert.txt
+      - name: Mutation Testing der geänderten Positivlisten-Dateien
+        run: ./brain mutation --inkrementell --aus .brain/mutation/geaendert.txt
       - name: Überlebende Mutanten in die Job-Zusammenfassung
         if: always()
         run: |
