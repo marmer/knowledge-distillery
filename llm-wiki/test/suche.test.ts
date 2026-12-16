@@ -215,6 +215,36 @@ test("suche sollte bei gleicher Punktzahl nach dem Pfad sortieren", () => {
   assert.equal(e.treffer[0]!.punkte, e.treffer[1]!.punkte);
 });
 
+test("suche sollte Seiten ohne Beschreibung über Titel und Text finden", () => {
+  const ohneBeschreibung = [
+    "---",
+    "type: komponente",
+    "title: Ohne Beschreibung",
+    "sources: []",
+    "generated:",
+    "  by: test/0",
+    "  at: 2026-01-01T00:00:00Z",
+    "---",
+    "",
+    "Der Rechnungsmodul läuft.",
+    "",
+  ].join("\n");
+
+  const e = brainCliJson<Ergebnis>(
+    neuesRepo({ "content/ohne.md": ohneBeschreibung }),
+    "suche",
+    "ohne",
+    "rechnungsmodul",
+  );
+
+  assert.deepEqual(
+    e.treffer.map((t) => t.datei),
+    ["content/ohne.md"],
+  );
+  assert.deepEqual(e.treffer[0]!.felder, ["titel", "text"]);
+  assert.equal(e.treffer[0]!.stelle, "Der Rechnungsmodul läuft.");
+});
+
 test("suche sollte in der Hilfe stehen", () => {
   assert.match(brainCli(neuesRepo(), "--help").stdout, /suche <begriffe>/);
 });

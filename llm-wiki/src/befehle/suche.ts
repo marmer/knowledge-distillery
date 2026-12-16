@@ -5,6 +5,9 @@ import { Abbruch } from "../abbruch.ts";
 import { istInhaltsseite, ladeSeiten, type Seite } from "../wiki/seiten.ts";
 
 const GEWICHT = { titel: 100, beschreibung: 20, text: 1 } as const;
+type Feld = keyof typeof GEWICHT;
+const FELDER: readonly Feld[] = ["titel", "beschreibung", "text"];
+type Treffer = { datei: string; titel: string; punkte: number; felder: Feld[]; stelle: string };
 /** Mehr Vorkommen im Text zählen nicht weiter, damit lange Seiten nicht allein durch Länge gewinnen. */
 const TEXT_MAXIMUM = 10;
 const STELLE_BREITE = 160;
@@ -59,55 +62,85 @@ function stelleAus(text: string, begriffe: string[]): string {
   return `${von > 0 ? "… " : ""}${ausschnitt}${von + STELLE_BREITE < absatz.length ? " …" : ""}`;
 }
 
-export function suche(wurzel: string, argumente: string[]): number {
+/** Optionen und Wörter aus den Argumenten; `--max` nimmt den folgenden Wert, anderes mit `--` ist unbekannt. */
+function liesArgumente(argumente: string[]): { max: number; woerter: string[] } {
   let max = STANDARD_MAX;
   const woerter: string[] = [];
   for (let i = 0; i < argumente.length; i++) {
     const a = argumente[i]!;
-    if (a === "--max") {
-      const wert = Number(argumente[++i]);
-      if (!Number.isInteger(wert) || wert < 1) throw new Abbruch("--max erwartet eine ganze Zahl ab 1.");
-      max = wert;
-    } else if (a.startsWith("--")) throw new Abbruch(`Unbekannte Option: ${a}`);
+    if (a === "--max") max = liesMax(argumente[++i]);
+    else if (a.startsWith("--")) throw new Abbruch(`Unbekannte Option: ${a}`);
     else woerter.push(a);
   }
+  return { max, woerter };
+}
+
+function liesMax(wert: string | undefined): number {
+  const zahl = Number(wert);
+  if (!Number.isInteger(zahl) || zahl < 1) throw new Abbruch("--max erwartet eine ganze Zahl ab 1.");
+  return zahl;
+}
+
+/** Gefaltete, eindeutige Suchbegriffe; eine Anfrage darf mehrere Wörter enthalten. */
+function suchbegriffe(anfrage: string): string[] {
+  return [...new Set(falte(anfrage).gefaltet.split(/\s+/).filter(Boolean))];
+}
+
+/** Vorkommen je Feld mal Gewicht; im Text zählt höchstens TEXT_MAXIMUM. */
+function gewichtet(feld: Feld, vorkommen: number): number {
+  return GEWICHT[feld] * (feld === "text" ? Math.min(vorkommen, TEXT_MAXIMUM) : 1);
+}
+
+/** Summe der Punkte und die Felder mit mindestens einem Treffer, in fester Reihenfolge. */
+function bewerte(felder: Record<Feld, string>, begriffe: string[]): { punkte: number; felder: Feld[] } {
+  let punkte = 0;
+  const trefferFelder = new Set<Feld>();
+  for (const begriff of begriffe) {
+    for (const feld of FELDER) {
+      const n = zaehle(felder[feld], begriff);
+      if (n === 0) continue;
+      trefferFelder.add(feld);
+      punkte += gewichtet(feld, n);
+    }
+  }
+  return { punkte, felder: FELDER.filter((f) => trefferFelder.has(f)) };
+}
+
+/** Treffer der Seite, wenn alle Begriffe auf ihr vorkommen; sonst `undefined`. */
+function trefferFuer(seite: Seite, begriffe: string[]): Treffer | undefined {
+  const titel = String(seite.frontmatter?.title ?? "");
+  const beschreibung = String(seite.frontmatter?.description ?? "");
+  const text = rumpf(seite);
+  const felder = {
+    titel: falte(titel).gefaltet,
+    beschreibung: falte(beschreibung).gefaltet,
+    text: falte(text).gefaltet,
+  };
+  const alles = `${felder.titel}\n${felder.beschreibung}\n${felder.text}`;
+  if (!begriffe.every((b) => alles.includes(b))) return undefined;
+
+  const { punkte, felder: trefferFelder } = bewerte(felder, begriffe);
+  const stelle = stelleAus(text, begriffe) || stelleAus(beschreibung, begriffe) || beschreibung || titel;
+  return { datei: seite.datei, titel, punkte, felder: trefferFelder, stelle };
+}
+
+/** Punkte absteigend, bei Gleichstand nach Pfad; so ist die Reihenfolge deterministisch. */
+function reihenfolge(a: Treffer, b: Treffer): number {
+  return b.punkte - a.punkte || (a.datei < b.datei ? -1 : 1);
+}
+
+export function suche(wurzel: string, argumente: string[]): number {
+  const { max, woerter } = liesArgumente(argumente);
   const anfrage = woerter.join(" ").trim();
-  const begriffe = [...new Set(falte(anfrage).gefaltet.split(/\s+/).filter(Boolean))];
+  const begriffe = suchbegriffe(anfrage);
   if (begriffe.length === 0) throw new Abbruch("Suchbegriff fehlt. Aufruf: ./brain suche <begriffe> [--max <n>]");
 
-  const gefunden = [];
+  const gefunden: Treffer[] = [];
   for (const seite of ladeSeiten(wurzel).filter(istInhaltsseite)) {
-    const titel = String(seite.frontmatter?.title ?? "");
-    const beschreibung = String(seite.frontmatter?.description ?? "");
-    const text = rumpf(seite);
-    const felder = {
-      titel: falte(titel).gefaltet,
-      beschreibung: falte(beschreibung).gefaltet,
-      text: falte(text).gefaltet,
-    };
-    const alles = `${felder.titel}\n${felder.beschreibung}\n${felder.text}`;
-    if (!begriffe.every((b) => alles.includes(b))) continue;
-
-    let punkte = 0;
-    const trefferFelder = new Set<keyof typeof felder>();
-    for (const b of begriffe) {
-      for (const feld of ["titel", "beschreibung", "text"] as const) {
-        const n = zaehle(felder[feld], b);
-        if (n === 0) continue;
-        trefferFelder.add(feld);
-        punkte += GEWICHT[feld] * (feld === "text" ? Math.min(n, TEXT_MAXIMUM) : 1);
-      }
-    }
-    const stelle = stelleAus(text, begriffe) || stelleAus(beschreibung, begriffe) || beschreibung || titel;
-    gefunden.push({
-      datei: seite.datei,
-      titel,
-      punkte,
-      felder: (["titel", "beschreibung", "text"] as const).filter((f) => trefferFelder.has(f)),
-      stelle,
-    });
+    const treffer = trefferFuer(seite, begriffe);
+    if (treffer) gefunden.push(treffer);
   }
-  gefunden.sort((a, b) => b.punkte - a.punkte || (a.datei < b.datei ? -1 : 1));
+  gefunden.sort(reihenfolge);
 
   console.log(JSON.stringify({ anfrage, begriffe, anzahl: gefunden.length, treffer: gefunden.slice(0, max) }, null, 2));
   return 0;
