@@ -120,3 +120,94 @@ test("stil: andere Dateitypen werden übersprungen, unbekannter Pfad → Exit 2"
   assert.equal(brainCli(wurzel, "stil", "notiz.md").code, 0);
   assert.equal(brainCli(wurzel, "stil", "gibt-es-nicht").code, 2);
 });
+
+test("stil sollte jeden Biome-Lint-Befund einzeln mit Fundstelle und Regel melden", () => {
+  const wurzel = neuesRepo({ "beispiel/lint.ts": "export const a = 1;\n\ndebugger;\n\ndebugger;\n" });
+
+  const r = brainCli(wurzel, "stil", "beispiel/lint.ts");
+
+  assert.notEqual(r.code, 0);
+  assert.match(r.stdout, /^beispiel\/lint\.ts:3:\d+ lint\/suspicious\/noDebugger: \S/m);
+  assert.match(r.stdout, /^beispiel\/lint\.ts:5:\d+ lint\/suspicious\/noDebugger: \S/m);
+  assert.match(r.stderr, /^2 Stilverstöße/m);
+});
+
+test("stil sollte bei einem Formatverstoß die erste unformatierte Zeile nennen, nicht Zeile 1", () => {
+  const wurzel = neuesRepo({ "beispiel/spaet.py": "x = 1\n\n\ndef f( x ):\n    return x\n" });
+
+  const r = brainCli(wurzel, "stil", "beispiel/spaet.py");
+
+  assert.notEqual(r.code, 0);
+  assert.match(r.stdout, /^beispiel\/spaet\.py:4 format: /m);
+});
+
+test("stil sollte Lint- und Formatverstoß derselben Python-Datei beide melden", () => {
+  const wurzel = neuesRepo({ "beispiel/beide.py": SCHLECHT_PY });
+
+  const r = brainCli(wurzel, "stil", "beispiel/beide.py");
+
+  assert.notEqual(r.code, 0);
+  assert.match(r.stdout, /^beispiel\/beide\.py:1:8: F401 /m);
+  assert.match(r.stdout, /^beispiel\/beide\.py:4 format: /m);
+  assert.match(r.stderr, /^2 Stilverstöße/m);
+});
+
+test("stil sollte Biome- und ruff-Befunde über mehrere Dateien in einer Zahl zusammenzählen", () => {
+  const wurzel = neuesRepo({
+    "beispiel/fmt.ts": "const   a = {x:1};\nexport { a };\n",
+    "beispiel/zwei.py": "import os\nimport sys\n",
+  });
+
+  const r = brainCli(wurzel, "stil", "beispiel");
+
+  assert.notEqual(r.code, 0);
+  assert.match(r.stdout, /^beispiel\/fmt\.ts:1 format: /m);
+  assert.match(r.stdout, /^beispiel\/zwei\.py:1:8: F401 /m);
+  assert.match(r.stdout, /^beispiel\/zwei\.py:2:8: F401 /m);
+  assert.match(r.stderr, /^3 Stilverstöße/m);
+});
+
+test("stil sollte einen Python-Syntaxfehler als Verstoß mit Fundstelle melden", () => {
+  const wurzel = neuesRepo({ "beispiel/kaputt.py": "def f(:\n" });
+
+  const r = brainCli(wurzel, "stil", "beispiel/kaputt.py");
+
+  assert.notEqual(r.code, 0);
+  assert.match(r.stdout, /^beispiel\/kaputt\.py:1:\d+: invalid-syntax: /m);
+});
+
+test("stil sollte bei einer unbekannten Option mit Exit 2 abbrechen und den Aufruf nennen", () => {
+  const wurzel = neuesRepo();
+
+  const r = brainCli(wurzel, "stil", "--foo");
+
+  assert.equal(r.code, 2);
+  assert.match(r.stdout + r.stderr, /Unbekannte Option: --foo\nAufruf: \.\/brain stil/);
+});
+
+test("stil --korrigieren sollte nicht behebbare Verstöße als solche ausweisen", () => {
+  const wurzel = neuesRepo({ "beispiel/lint.ts": "debugger;\n" });
+
+  const r = brainCli(wurzel, "stil", "--korrigieren", "beispiel");
+
+  assert.notEqual(r.code, 0);
+  assert.match(r.stderr, /^1 Stilverstöße \(nicht automatisch behebbar\)\.$/m);
+});
+
+test("stil sollte einen ausdrücklich genannten Fachinhalt mit Hinweis überspringen, ohne Fehler", () => {
+  const wurzel = neuesRepo({ "content/daten.json": '{"a":1,\n"b":2}\n' });
+
+  const r = brainCli(wurzel, "stil", "content");
+
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.match(r.stderr, /^Übersprungen \(Fachinhalt, nie Teil von \.\/brain stil\): content$/m);
+});
+
+test("stil sollte einen ausdrücklich genannten Dateityp ohne Prüfung als übersprungen melden", () => {
+  const wurzel = neuesRepo({ "notiz.md": "#  Titel  \n" });
+
+  const r = brainCli(wurzel, "stil", "notiz.md");
+
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.match(r.stderr, /^Übersprungen \(kein TypeScript, JSON oder Python\): notiz\.md$/m);
+});
