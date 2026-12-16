@@ -13,6 +13,22 @@ const eintrag = (name: string, zustand: Oberflaechenzustand, ursache?: string): 
 });
 const alpha = { name: "alpha", titel: "Alpha", port: 39002 };
 
+/** Inhalte aller <script>-Blöcke, ohne Regex (Testhilfe; die Blöcke stehen in der Seite selbst, nie in Eingaben). */
+function skriptBloecke(html: string): string[] {
+  return html
+    .split("<script>")
+    .slice(1)
+    .map((rest) => rest.slice(0, Math.max(0, rest.indexOf("</script>"))));
+}
+
+/** Die Seite ohne <script>-Blöcke, ohne Regex (Testhilfe). */
+function ohneSkriptBloecke(html: string): string {
+  return html
+    .split("<script>")
+    .map((teil, i) => (i === 0 ? teil : teil.slice(teil.indexOf("</script>") + "</script>".length)))
+    .join("");
+}
+
 test("jedes Brain erscheint in der Seitenleiste mit seinem Zustand; alle vier Zustände sind erkennbar", () => {
   const zustaende: Oberflaechenzustand[] = ["gestoppt", "startet", "laeuft", "abgestuerzt"];
   const karten: Karte[] = zustaende.map((z, i) => ({ name: `b-${z}`, titel: `T ${z}`, port: 39002 + i }));
@@ -47,7 +63,7 @@ test("Titel, Name, Ursache, Hinweis, Token und Logzeilen werden maskiert", () =>
 
   assert.doesNotMatch(html, /<img src=x/);
   assert.match(html, /&lt;img src=x onerror=&quot;a\(\)&quot;&gt;/);
-  assert.doesNotMatch(html.replace(/<script>[\s\S]*<\/script>/, ""), /onerror="a\(\)"/);
+  assert.doesNotMatch(ohneSkriptBloecke(html), /onerror="a\(\)"/);
 });
 
 test("Brains außerhalb des Versionsfensters erscheinen mit Hinweis statt Link und ohne Fläche", () => {
@@ -119,7 +135,7 @@ test("die Seite trägt das Token und nutzt Zustandsstrom und Token-Kopf für än
 test("die Skripte der Portalseite und der Proxy-Seite sind gültiges JavaScript", () => {
   const seiten = [portalSeite([alpha], [], "t"), proxySeite(alpha, "startet", wartebild(alpha, ["a"], false), 39000)];
   for (const html of seiten) {
-    const skripte = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    const skripte = skriptBloecke(html);
     assert.ok(skripte.length > 0, "mindestens ein Script-Block erwartet");
     for (const skript of skripte) {
       assert.ok(skript.trim().length > 0);

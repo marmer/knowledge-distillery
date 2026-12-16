@@ -142,9 +142,27 @@ function datum(serie: number): string {
   return `${zwei(d.getUTCDate())}.${zwei(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`;
 }
 
+/**
+ * Maskiert `|` als `\|`. Ein Backslash vor | würde das | sonst nicht maskieren: die Backslashes davor werden
+ * verdoppelt. Ohne Regex, weil die Suche nach Backslash-Läufen bei langen Läufen quadratisch würde.
+ */
+function maskierePipes(text: string): string {
+  let aus = "";
+  let lauf = 0;
+  for (const zeichen of text) {
+    if (zeichen === "|") {
+      aus += "\\".repeat(lauf) + String.raw`\|`;
+    } else {
+      aus += zeichen;
+    }
+    lauf = zeichen === "\\" ? lauf + 1 : 0;
+  }
+  return aus;
+}
+
 /** GFM-Tabelle; `|` maskiert, Zeilenumbrüche in Zellen als `<br>`. */
 function gfm(zeilen: string[][]): string {
-  const zelle = (w: string) => w.trim().replace(/\|/g, "\\|").replace(/\r?\n/g, "<br>");
+  const zelle = (w: string) => maskierePipes(w.trim()).replace(/\r?\n/g, "<br>");
   const zeile = (z: string[]) => `| ${z.map(zelle).join(" | ")} |`;
   const [kopf, ...rest] = zeilen;
   return [zeile(kopf), zeile(kopf.map(() => "---")), ...rest.map(zeile)].join("\n");

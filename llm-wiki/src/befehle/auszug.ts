@@ -77,11 +77,25 @@ export async function auszug(wurzel: string, argumente: string[]): Promise<numbe
   return 0;
 }
 
+/** Kopfkommentar (`<!-- … -->`) als ganze Zeile, ohne Regex: Anfang und Ende prüfen, mindestens `<!---->` lang. */
+function istKopfkommentar(zeile: string): boolean {
+  const t = zeile.trim();
+  return t.length >= "<!---->".length && t.startsWith("<!--") && t.endsWith("-->");
+}
+
+/** Leere Zeile, Stellenmarke `[Stelle: …]` oder Überschrift (1 bis 6 `#` und ein Leerzeichen). */
+function istLeerOderMarkeOderUeberschrift(zeile: string): boolean {
+  const t = zeile.trim();
+  return t === "" || (t.startsWith("[Stelle: ") && t.endsWith("]")) || /^#{1,6}\s/.test(t);
+}
+
 /** Gibt es Text außer Kopfkommentar, Stellenmarken und Überschriften? */
 function hatText(auszug: string): boolean {
   return auszug
     .split("\n")
-    .some((zeile) => !/^\s*(<!--.*-->|\[Stelle: .*\]|#{1,6}\s.*)?\s*$/.test(zeile) && /[\p{L}\p{N}]/u.test(zeile));
+    .some(
+      (zeile) => !(istKopfkommentar(zeile) || istLeerOderMarkeOderUeberschrift(zeile)) && /[\p{L}\p{N}]/u.test(zeile),
+    );
 }
 
 /** Akzeptiert den Pfad einer Fassung oder die Kennung einer Quelle (dann die neueste Fassung). */
