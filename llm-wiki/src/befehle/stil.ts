@@ -27,7 +27,9 @@ const BIOME_KOPF = /^(\S.*?)(?::(\d+):(\d+))? (\S+)(?: +[A-Z]+)* +━+$/;
 /** Befunde, die gezählt werden: Format, Lint, Parsefehler und interne Fehler von Biome. */
 const BIOME_REGELN = /^(format|lint\/|parse|internalError|organizeImports|assist\/)/;
 /** Zeile der Biome-Diff-Ausgabe mit der Zeilennummer der alten Fassung (bei Format ohne Zeile im Kopf). */
-const BIOME_DIFF = /^\s*(\d+)?\s+(\d+)?\s*│ [-+]/;
+// Zwei Fälle, ohne Überlappung von Leerraum-Mustern (sonst quadratisch bei langem Leerraum): mit Zeilennummer
+// der alten Fassung vorn, oder nur Leerraum (ggf. mit einer Zahl dahinter) vor dem Zeichen.
+const BIOME_DIFF = /^(?:\s*(\d+)\s+|\s+)(?:(\d+)\s*)?│ [-+]/;
 /** Nachrichtenzeile eines Biome-Befunds: "  × …", "  ! …" oder "  i …". */
 const BIOME_NACHRICHT = /^\s+[×!i] (.*)$/;
 

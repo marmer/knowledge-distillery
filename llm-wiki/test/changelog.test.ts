@@ -115,3 +115,15 @@ test("aus GitLab-Merge-Requests werden nur Engine-Änderungen mit Ticket überno
     ],
   });
 });
+
+test("ausMergeRequests sollte den Ticketzusatz am Titelende entfernen, mit oder ohne Leerraum davor", () => {
+  const daten = ausMergeRequests([
+    { iid: 1, title: "Ohne Leerraum(#12)", description: "Closes #12", merged_at: "2026-01-02T00:00:00Z" },
+    { iid: 2, title: "Mit Leerraum   (#13)  ", description: "Closes #13", merged_at: "2026-01-02T00:00:00Z" },
+  ]);
+
+  assert.deepEqual(
+    daten.eintraege.map((e) => e.titel),
+    ["Mit Leerraum", "Ohne Leerraum"],
+  );
+});

@@ -92,7 +92,7 @@ export function ausMergeRequests(mrs: GitlabMr[]): ChangelogDaten {
     eintraege.push({
       mr: mr.iid,
       ticket: Number(ticket[1]),
-      titel: mr.title.replace(/\s*\(#\d+\)\s*$/, "").trim(),
+      titel: mr.title.replace(/\(#\d+\)\s*$/, "").trim(),
       gemergt: mr.merged_at.slice(0, 10),
     });
   }
