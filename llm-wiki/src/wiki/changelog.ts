@@ -96,5 +96,5 @@ export function ausMergeRequests(mrs: GitlabMr[]): ChangelogDaten {
       gemergt: mr.merged_at.slice(0, 10),
     });
   }
-  return { eintraege: eintraege.sort((a, b) => b.mr - a.mr) };
+  return { eintraege: eintraege.toSorted((a, b) => b.mr - a.mr) };
 }

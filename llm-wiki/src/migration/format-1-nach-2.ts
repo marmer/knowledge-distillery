@@ -55,13 +55,10 @@ export type Schrittergebnis = {
 
 function markdownDateien(ordner: string, praefix: string): string[] {
   if (!existsSync(ordner)) return [];
-  return readdirSync(ordner, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory()
-      ? markdownDateien(join(ordner, e.name), `${praefix}${e.name}/`)
-      : e.name.endsWith(".md")
-        ? [`${praefix}${e.name}`]
-        : [],
-  );
+  return readdirSync(ordner, { withFileTypes: true }).flatMap((e) => {
+    if (e.isDirectory()) return markdownDateien(join(ordner, e.name), `${praefix}${e.name}/`);
+    return e.name.endsWith(".md") ? [`${praefix}${e.name}`] : [];
+  });
 }
 
 /** Benennt die Felder im Frontmatter um; Text außerhalb des Frontmatters bleibt, wie er ist. */
@@ -104,7 +101,8 @@ function stubsUmstellen(wurzel: string, geaendert: string[]): void {
 function gitignoreUmstellen(wurzel: string, geaendert: string[]): void {
   const pfad = join(wurzel, ".gitignore");
   const bisher = existsSync(pfad) ? readFileSync(pfad, "utf8") : "";
-  const zeilen = bisher === "" ? [] : bisher.split("\n").slice(0, bisher.endsWith("\n") ? -1 : undefined);
+  const ende = bisher.endsWith("\n") ? -1 : undefined;
+  const zeilen = bisher === "" ? [] : bisher.split("\n").slice(0, ende);
   const umbenannt = zeilen.map((z) => (z === `${LOKAL_FORMAT_1}/` ? `${LOKAL}/` : z));
   const standard = new Set(GITIGNORE_ZEILEN.filter((z) => z !== ""));
   // Eigene Zeilen bleiben erhalten und rutschen hinter den Standard-Block; Doppelte entfallen.

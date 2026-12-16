@@ -113,6 +113,11 @@ function wert(zelle: Element, texte: string[], datumsStile: Set<number>): string
 }
 
 /** Indizes der Zellformate (cellXfs), deren Zahlformat ein Datum ist. */
+const SCHLUSSZEICHEN = new Map([
+  ['"', '"'],
+  ["[", "]"],
+]);
+
 /**
  * Text in Anführungszeichen und Abschnitte in [] entfernen (wie /"[^"]*"|\[[^\]]*\]/g), ohne Regex: deren Suche
  * wird bei vielen offenen [ quadratisch. Ein Öffnungszeichen ohne passendes Schlusszeichen bleibt stehen.
@@ -125,7 +130,7 @@ function ohneTextUndFarben(code: string): string {
   let i = 0;
   while (i < code.length) {
     const zeichen = code[i];
-    const schluss = zeichen === '"' ? '"' : zeichen === "[" ? "]" : undefined;
+    const schluss = SCHLUSSZEICHEN.get(zeichen);
     const letzter = zeichen === '"' ? letzteAnfuehrung : letzteKlammer;
     const ende = schluss !== undefined && i + 1 <= letzter ? code.indexOf(schluss, i + 1) : -1;
     if (ende < 0) {
