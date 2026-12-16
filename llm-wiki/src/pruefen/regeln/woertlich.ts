@@ -15,8 +15,17 @@ import { type Beleg, belegeAufFassungen } from "../../wiki/belege.ts";
 
 /** Zahlen und Daten: 14, 3,5, 1.200, 12.03.2026, 2026 */
 const ZAHL = /\d+(?:[.,:/]\d+)*/g;
-/** Zitate in deutschen, englischen, französischen und geraden Anführungszeichen */
-const ZITAT = /„([^“”"]+)[“”"]|“([^”]+)”|»([^«]+)«|"([^"]+)"/g;
+/**
+ * Zitate in deutschen, englischen, französischen und geraden Anführungszeichen. Je Öffnungszeichen gilt das erste
+ * passende Schlusszeichen: „…“ (auch ” und "), “…”, »…« und "…". Ohne Regex, weil deren Suche bei vielen offenen
+ * Anführungszeichen quadratisch wird.
+ */
+const ZITAT_SCHLUSS = new Map<string, string>([
+  ["„", '“”"'],
+  ["“", "”"],
+  ["»", "«"],
+  ['"', '"'],
+]);
 /** Der Kopf einer Marke (Callout-Zeile mit Kennung) ist keine prüfbare Aussage und zählt nicht als Zahl. */
 const MARKENKOPF = /^\[!(widerspruch|unbelegt)\][+-]?[ \t]*(?:[WU]-\d+(?![\w-])[ \t:]*)?/i;
 
@@ -114,13 +123,39 @@ function aussagen(baum: Root): Aussage[] {
 
 type Wert = { text: string; zahl: boolean };
 
+type Zitat = { ganz: string; inhalt: string };
+
+/** Zitate im Text in Lesereihenfolge; Gegenstück zu ZITAT_SCHLUSS, je Öffnungszeichen höchstens ein Durchlauf. */
+function zitateIn(text: string): Zitat[] {
+  const letzte = new Map<string, number>();
+  for (const [auf, zu] of ZITAT_SCHLUSS) letzte.set(auf, Math.max(...[...zu].map((c) => text.lastIndexOf(c))));
+  const ergebnis: Zitat[] = [];
+  let i = 0;
+  while (i < text.length) {
+    const auf = text[i] as string;
+    const zu = ZITAT_SCHLUSS.get(auf);
+    const q = zu !== undefined && i + 1 <= (letzte.get(auf) ?? -1) ? naechstes(text, i + 1, zu) : -1;
+    if (q > i + 1) {
+      ergebnis.push({ ganz: text.slice(i, q + 1), inhalt: text.slice(i + 1, q) });
+      i = q + 1;
+    } else i++;
+  }
+  return ergebnis;
+}
+
+function naechstes(text: string, von: number, zeichen: string): number {
+  let i = von;
+  while (i < text.length && !zeichen.includes(text[i] as string)) i++;
+  return i < text.length ? i : -1;
+}
+
 function werte(aussage: string): Wert[] {
   const gefunden: Wert[] = [];
   let rest = aussage.replace(MARKENKOPF, " ");
-  for (const z of aussage.matchAll(ZITAT)) {
-    const inhalt = normalisiere(z[1] ?? z[2] ?? z[3] ?? z[4] ?? "");
+  for (const z of zitateIn(aussage)) {
+    const inhalt = normalisiere(z.inhalt);
     if (inhalt) gefunden.push({ text: inhalt, zahl: false });
-    rest = rest.replace(z[0], " "); // Zahlen in Zitaten prüft schon das Zitat
+    rest = rest.replace(z.ganz, " "); // Zahlen in Zitaten prüft schon das Zitat
   }
   for (const z of rest.matchAll(ZAHL)) gefunden.push({ text: z[0], zahl: true });
   return gefunden;

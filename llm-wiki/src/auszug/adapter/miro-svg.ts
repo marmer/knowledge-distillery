@@ -46,8 +46,19 @@ function klartext(html: string): string {
   return normalisiere(dekodiere(stripTags(dekodiere(html))));
 }
 
+/** Tags durch Leerzeichen ersetzen (wie /<[^>]*>/g), ohne Regex: ein `<` ohne `>` würde die Suche bei jedem `<` quadratisch wiederholen. */
 function stripTags(html: string): string {
-  return html.replace(/<[^>]*>/g, " ");
+  let ergebnis = "";
+  let pos = 0;
+  let auf = html.indexOf("<");
+  while (auf >= 0) {
+    const zu = html.indexOf(">", auf + 1);
+    if (zu < 0) break;
+    ergebnis += `${html.slice(pos, auf)} `;
+    pos = zu + 1;
+    auf = html.indexOf("<", pos);
+  }
+  return ergebnis + html.slice(pos);
 }
 
 function dekodiere(text: string): string {

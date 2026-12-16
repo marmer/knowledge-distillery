@@ -113,6 +113,32 @@ function wert(zelle: Element, texte: string[], datumsStile: Set<number>): string
 }
 
 /** Indizes der Zellformate (cellXfs), deren Zahlformat ein Datum ist. */
+/**
+ * Text in Anführungszeichen und Abschnitte in [] entfernen (wie /"[^"]*"|\[[^\]]*\]/g), ohne Regex: deren Suche
+ * wird bei vielen offenen [ quadratisch. Ein Öffnungszeichen ohne passendes Schlusszeichen bleibt stehen.
+ */
+function ohneTextUndFarben(code: string): string {
+  const letzteAnfuehrung = code.lastIndexOf('"');
+  const letzteKlammer = code.lastIndexOf("]");
+  let ergebnis = "";
+  let pos = 0;
+  let i = 0;
+  while (i < code.length) {
+    const zeichen = code[i];
+    const schluss = zeichen === '"' ? '"' : zeichen === "[" ? "]" : undefined;
+    const letzter = zeichen === '"' ? letzteAnfuehrung : letzteKlammer;
+    const ende = schluss !== undefined && i + 1 <= letzter ? code.indexOf(schluss, i + 1) : -1;
+    if (ende < 0) {
+      i++;
+      continue;
+    }
+    ergebnis += code.slice(pos, i);
+    pos = ende + 1;
+    i = pos;
+  }
+  return ergebnis + code.slice(pos);
+}
+
 function datumsformate(stile: Element | null): Set<number> {
   const eigene = new Map(
     elemente(stile, "numFmt").map((f) => [Number(f.getAttribute("numFmtId")), f.getAttribute("formatCode") ?? ""]),
@@ -120,12 +146,10 @@ function datumsformate(stile: Element | null): Set<number> {
   const istDatum = (id: number) => {
     if ((id >= 14 && id <= 17) || id === 22) return true;
     const code = eigene.get(id);
+    if (code === undefined) return false;
     // Text in Anführungszeichen und Farben/Bedingungen in [] zählen nicht.
-    return (
-      code !== undefined &&
-      /[dmy]/i.test(code.replace(/"[^"]*"|\[[^\]]*\]/g, "")) &&
-      !/[hs]/i.test(code.replace(/"[^"]*"|\[[^\]]*\]/g, ""))
-    );
+    const ohne = ohneTextUndFarben(code);
+    return /[dmy]/i.test(ohne) && !/[hs]/i.test(ohne);
   };
   const xfs = elemente(stile, "cellXfs")[0];
   const ergebnis = new Set<number>();

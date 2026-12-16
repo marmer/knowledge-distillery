@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { kennungAusText } from "../src/quellen/register.ts";
 import { gibtEs, lies, neuesRepo, schreibe, brainCli, brainCliJson } from "./hilfen.ts";
 
 type Eintrag = { quelle: string; status: string; fassung?: string };
@@ -216,4 +217,10 @@ test("hinweise: ganz ohne eingetragene externe Quellen meldet jeden externen Nam
   const hinweise = brainCliJson<Befund[]>(repo, "hinweise").filter((h) => h.regel === "herkunft-nicht-aufloesbar");
 
   assert.equal(hinweise.length, 1);
+});
+
+test("kennungAusText sollte Striche am Rand entfernen und Folgen von Sonderzeichen zu einem Strich machen", () => {
+  assert.equal(kennungAusText("---Ärger  Öl!!ß---"), "aerger-oel-ss");
+  assert.equal(kennungAusText("a---b"), "a-b");
+  assert.equal(kennungAusText("!!!"), "");
 });

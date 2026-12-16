@@ -11,6 +11,7 @@ import {
   istStandard,
   ladeRegistry,
   ladeRegistryOderLeer,
+  namenAus,
   registryPfad,
   registriere,
   standardPfad,
@@ -184,4 +185,10 @@ test("fehlende Registry ist leer; altPfad zeigt in den Engine-Klon", () => {
   setze("BRAIN_REGISTRY", join(temp("leer-"), "nicht-da.json"));
   assert.deepEqual(ladeRegistryOderLeer().brains, []);
   assert.ok(altPfad().endsWith(join(".brain", "registry.json")));
+});
+
+test("namenAus sollte Striche am Rand entfernen und Folgen von Sonderzeichen zu einem Strich machen", () => {
+  assert.equal(namenAus("--Wärme & Öl!!--"), "waerme-oel");
+  assert.equal(namenAus("a---b"), "a-b");
+  assert.equal(namenAus("!!!"), "");
 });

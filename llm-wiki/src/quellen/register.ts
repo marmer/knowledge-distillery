@@ -62,9 +62,18 @@ export function externerName(pfad: string): string | null {
   return istExtern(pfad) ? pfad.slice(EXTERN.length).split("/")[0] : null;
 }
 
+/** Striche am Anfang und Ende abschneiden (wie /^-+|-+$/g), ohne Regex: das Endmuster wäre bei langen Strich-Folgen quadratisch. */
+function ohneRandStriche(text: string): string {
+  let anfang = 0;
+  let ende = text.length;
+  while (anfang < ende && text[anfang] === "-") anfang++;
+  while (ende > anfang && text[ende - 1] === "-") ende--;
+  return text.slice(anfang, ende);
+}
+
 /** Kennung aus beliebigem Text: a-z, 0-9 und „-“ (Umlaute umgeschrieben); leer, wenn nichts übrig bleibt. */
 export function kennungAusText(text: string): string {
-  return text
+  const roh = text
     .toLowerCase()
     .replaceAll("ä", "ae")
     .replaceAll("ö", "oe")
@@ -72,8 +81,8 @@ export function kennungAusText(text: string): string {
     .replaceAll("ß", "ss")
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replace(/[^a-z0-9]+/g, "-");
+  return ohneRandStriche(roh);
 }
 
 /**

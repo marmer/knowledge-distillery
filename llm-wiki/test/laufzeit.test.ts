@@ -12,6 +12,7 @@ import {
   type Prozessstarter,
   type Uhr,
 } from "../src/laufzeit/supervisor.ts";
+import { ursacheAusLog } from "../src/laufzeit/ursache.ts";
 
 type Lauf = { brain: BrainSpec; anschluss: Anschluss; hoerer: ProzessHoerer; beendet: boolean };
 
@@ -449,4 +450,24 @@ test("unbekannte Brains werden abgewiesen", () => {
 
   assert.throws(() => laufzeit.starte("nix"), /Unbekanntes Brain/);
   assert.throws(() => laufzeit.log("nix"), /Unbekanntes Brain/);
+});
+
+test("ursache sollte bei Front-Matter-Fehler mit Wagenrücklauf und Leerraum vor dem Fehlertext die Datei und den Grund nennen", () => {
+  const ursache = ursacheAusLog(["Failed to process html `a.html`:\r  Invalid frontmatter: kaputt"]);
+
+  assert.equal(ursache, "Front-Matter ungültig in Datei a.html: kaputt");
+});
+
+test("ursache sollte bei langem Leerraum vor dem Fehlertext denselben Grund liefern", () => {
+  const ursache = ursacheAusLog([
+    `Failed to process markdown \`x.md\`:${" ".repeat(2000)}Invalid frontmatter: Zeile 3`,
+  ]);
+
+  assert.equal(ursache, "Front-Matter ungültig in Datei x.md: Zeile 3");
+});
+
+test("ursache sollte bei einem Zeilenende-Zeichen mitten im Fehlertext keine Verarbeitungsmeldung liefern", () => {
+  const ursache = ursacheAusLog(["Failed to process markdown `x.md`: Fehler\rmitte"]);
+
+  assert.equal(ursache, undefined);
 });

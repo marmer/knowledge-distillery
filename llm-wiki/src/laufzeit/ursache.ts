@@ -3,8 +3,11 @@
 // Erkennt nichts, bleibt es bei undefined; dann gilt der allgemeine Grund (Exit-Code, Signal).
 // biome-ignore lint/suspicious/noControlCharactersInRegex: Escape-Zeichen der Terminalfarben
 const ANSI = /\u001b\[[0-9;]*m/g;
-const VERARBEITUNG = /Failed to process (?:markdown|html) `([^`]+)`:\s*(.*)$/;
-const FRONT_MATTER = /^Invalid frontmatter:?\s*(.*)$/i;
+// Der Leerraum nach dem Doppelpunkt steht in einer Gruppe im Lookahead, damit die Engine ihn nicht
+// zwischen \s* und (.*) hin- und herschiebt (sonst quadratisch bei langem Leerraum vor einem Zeilenende-Zeichen).
+// Gruppe 2 (bzw. 1 bei FRONT_MATTER) ist der Leerraum, der Rest folgt danach.
+const VERARBEITUNG = /Failed to process (?:markdown|html) `([^`]+)`:(?=(\s*))\2(.*)$/;
+const FRONT_MATTER = /^Invalid frontmatter:?(?=(\s*))\1(.*)$/i;
 const FEHLER = /^(?:\w*Error\b.*|error:.*)$/i;
 
 export function ursacheAusLog(zeilen: string[]): string | undefined {
@@ -13,9 +16,9 @@ export function ursacheAusLog(zeilen: string[]): string | undefined {
     const treffer = VERARBEITUNG.exec(sauber[i] as string);
     if (!treffer) continue;
     const datei = treffer[1] as string;
-    const rest = (treffer[2] as string).trim();
+    const rest = (treffer[3] as string).trim();
     const fm = FRONT_MATTER.exec(rest);
-    if (fm) return `Front-Matter ungültig in Datei ${datei}${fm[1] ? `: ${fm[1]}` : ""}`;
+    if (fm) return `Front-Matter ungültig in Datei ${datei}${fm[2] ? `: ${fm[2]}` : ""}`;
     return `Verarbeitung fehlgeschlagen in Datei ${datei}${rest ? `: ${rest}` : ""}`;
   }
   for (let i = sauber.length - 1; i >= 0; i--) if (FEHLER.test(sauber[i] as string)) return sauber[i];
