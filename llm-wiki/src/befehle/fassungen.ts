@@ -34,6 +34,7 @@ import {
   speichereRegister,
 } from "../quellen/register.ts";
 import { gleicheFassung, kopieMitInhalt, ordneZu } from "../quellen/zuordnung.ts";
+import { MARKENREGISTER } from "../wiki/pruefkorb.ts";
 import { FASSUNGEN, QUELLENREGISTER, RAW, absolut } from "../wurzel.ts";
 
 /** Alle Status, die `fassungen` melden kann (das Schema beschreibt jeden). */
@@ -326,9 +327,9 @@ function lesefehler(datei: string): string | undefined {
   }
 }
 
-/** Alle Quelldateien in raw/, ohne Fassungen, Register und versteckte Dateien. */
+/** Alle Quelldateien in raw/, ohne Fassungen, Quellen- und Markenregister und versteckte Dateien. */
 function quellenInRaw(wurzel: string): string[] {
-  const ausgenommen = new Set([FASSUNGEN, QUELLENREGISTER]);
+  const ausgenommen = new Set([FASSUNGEN, QUELLENREGISTER, MARKENREGISTER]);
   const gefunden: string[] = [];
   const besuche = (ordner: string) => {
     for (const eintrag of readdirSync(absolut(wurzel, ordner), { withFileTypes: true })) {

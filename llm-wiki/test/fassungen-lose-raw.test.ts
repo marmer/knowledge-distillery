@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { brainCliJson, gibtEs, lies, neuesRepo, schreibe } from "./hilfen.ts";
+import { brainCli, brainCliJson, gibtEs, lies, neuesRepo, schreibe } from "./hilfen.ts";
 
 type Eintrag = { quelle: string; pfad: string; status: string; fassung: string; original?: string };
 type Offen = { pfad: string };
@@ -110,4 +110,39 @@ test("Skill brain-ingest: Durchlauf ohne genannte Quelle zeigt beide Arten und n
   assert.match(durchlauf, /`\.\/brain fassungen --offen`/);
   assert.match(durchlauf, /Register externer Quellen eintragen oder eine Datei nach `raw\/` legen/);
   assert.doesNotMatch(skill, /Lege keine Datei von Hand nach `raw\/`/);
+});
+
+test("fassungen sollte das Markenregister liegen lassen, wenn es lose Dateien in raw/ erfasst", () => {
+  const repo = neuesRepo({ "raw/markenregister.json": '{ "widerspruch": 3 }\n' });
+
+  const ergebnis = brainCliJson<Eintrag[]>(repo, "fassungen");
+
+  assert.deepEqual(ergebnis, []);
+  assert.equal(lies(repo, "raw/markenregister.json"), '{ "widerspruch": 3 }\n');
+});
+
+test("fassungen sollte das Markenregister liegen lassen, wenn das Quellenregister es schon als Quelle führt", () => {
+  const register = {
+    quellen: [
+      {
+        id: "markenregister",
+        pfad: "raw/markenregister.json",
+        fassungen: [
+          {
+            pruefsumme: "0".repeat(64),
+            datei: "raw/fassungen/markenregister/000000000000.json",
+            erkannt: "2026-01-01T00:00:00.000Z",
+          },
+        ],
+      },
+    ],
+  };
+  const repo = neuesRepo({
+    "raw/quellenregister.json": JSON.stringify(register),
+    "raw/markenregister.json": '{ "widerspruch": 4 }\n',
+  });
+
+  brainCli(repo, "fassungen");
+
+  assert.equal(lies(repo, "raw/markenregister.json"), '{ "widerspruch": 4 }\n');
 });
