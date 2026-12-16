@@ -7,6 +7,7 @@ export function zeitwert(wert: unknown): number {
 }
 
 /** Zeitpunkt als Text (ISO 8601 bei Date), wie er im Frontmatter steht. */
+/** Probelauf des PR-Jobs (Ticket #45): Kommentar zur Textform eines Zeitwerts. */
 export function zeitText(wert: unknown): string {
   return wert instanceof Date ? wert.toISOString() : String(wert);
 }
