@@ -19,38 +19,60 @@ export type Aktion =
   | { art: "beobachteDateien" }
   | { art: "beendeBeobachtung" };
 
+export type Ergebnis = { modell: Modell; aktionen: Aktion[] };
+
 export const anfang: Modell = { zustand: "gestoppt", lauf: 0 };
 
-export function schritt(modell: Modell, ereignis: Ereignis): { modell: Modell; aktionen: Aktion[] } {
-  const unveraendert = { modell, aktionen: [] as Aktion[] };
+const unveraendert = (modell: Modell): Ergebnis => ({ modell, aktionen: [] });
+
+const laeuftOderStartet = (modell: Modell) => modell.zustand === "startet" || modell.zustand === "laeuft";
+
+function start(modell: Modell): Ergebnis {
+  if (laeuftOderStartet(modell)) return unveraendert(modell);
+  const lauf = modell.lauf + 1;
+  const aktionen: Aktion[] = [{ art: "starteProzess", lauf }];
+  if (modell.zustand === "gestoppt") aktionen.unshift({ art: "beobachteDateien" });
+  return { modell: { zustand: "startet", lauf }, aktionen };
+}
+
+function stopp(modell: Modell): Ergebnis {
+  if (modell.zustand === "gestoppt") return unveraendert(modell);
+  const beende: Aktion[] = laeuftOderStartet(modell) ? [{ art: "beendeProzess" }] : [];
+  return {
+    modell: { zustand: "gestoppt", lauf: modell.lauf },
+    aktionen: [...beende, { art: "beendeBeobachtung" }],
+  };
+}
+
+function bereit(modell: Modell, lauf: number): Ergebnis {
+  if (lauf !== modell.lauf || modell.zustand !== "startet") return unveraendert(modell);
+  return { modell: { ...modell, zustand: "laeuft" }, aktionen: [] };
+}
+
+function beendet(modell: Modell, lauf: number, ursache: string): Ergebnis {
+  if (lauf !== modell.lauf || !laeuftOderStartet(modell)) return unveraendert(modell);
+  return { modell: { zustand: "abgestuerzt", lauf: modell.lauf, ursache }, aktionen: [] };
+}
+
+function fristAbgelaufen(modell: Modell, lauf: number): Ergebnis {
+  if (lauf !== modell.lauf || modell.zustand !== "startet") return unveraendert(modell);
+  return {
+    modell: { zustand: "abgestuerzt", lauf: modell.lauf, ursache: "Start nicht rechtzeitig bereit" },
+    aktionen: [{ art: "beendeProzess" }],
+  };
+}
+
+export function schritt(modell: Modell, ereignis: Ereignis): Ergebnis {
   switch (ereignis.art) {
-    case "start": {
-      if (modell.zustand === "startet" || modell.zustand === "laeuft") return unveraendert;
-      const lauf = modell.lauf + 1;
-      const aktionen: Aktion[] = [{ art: "starteProzess", lauf }];
-      if (modell.zustand === "gestoppt") aktionen.unshift({ art: "beobachteDateien" });
-      return { modell: { zustand: "startet", lauf }, aktionen };
-    }
-    case "stopp": {
-      if (modell.zustand === "gestoppt") return unveraendert;
-      const laeuft = modell.zustand === "startet" || modell.zustand === "laeuft";
-      return {
-        modell: { zustand: "gestoppt", lauf: modell.lauf },
-        aktionen: [...(laeuft ? [{ art: "beendeProzess" } as Aktion] : []), { art: "beendeBeobachtung" }],
-      };
-    }
+    case "start":
+      return start(modell);
+    case "stopp":
+      return stopp(modell);
     case "bereit":
-      if (ereignis.lauf !== modell.lauf || modell.zustand !== "startet") return unveraendert;
-      return { modell: { ...modell, zustand: "laeuft" }, aktionen: [] };
+      return bereit(modell, ereignis.lauf);
     case "beendet":
-      if (ereignis.lauf !== modell.lauf) return unveraendert;
-      if (modell.zustand !== "startet" && modell.zustand !== "laeuft") return unveraendert;
-      return { modell: { zustand: "abgestuerzt", lauf: modell.lauf, ursache: ereignis.ursache }, aktionen: [] };
+      return beendet(modell, ereignis.lauf, ereignis.ursache);
     case "fristAbgelaufen":
-      if (ereignis.lauf !== modell.lauf || modell.zustand !== "startet") return unveraendert;
-      return {
-        modell: { zustand: "abgestuerzt", lauf: modell.lauf, ursache: "Start nicht rechtzeitig bereit" },
-        aktionen: [{ art: "beendeProzess" }],
-      };
+      return fristAbgelaufen(modell, ereignis.lauf);
   }
 }
