@@ -61,14 +61,40 @@ function markdownDateien(ordner: string, praefix: string): string[] {
   });
 }
 
+/** Leerraum innerhalb einer Zeile (wie \s ohne Zeilenumbruch). */
+const LEERRAUM_IN_ZEILE = /^[^\S\r\n]$/;
+
+/** Ende des Präfixes „Leerraum, optional „- ““ vor x-wiki- am Zeilenanfang; -1, wenn kein x-wiki- folgt. */
+function praefixEnde(zeile: string): number {
+  let i = 0;
+  while (i < zeile.length && LEERRAUM_IN_ZEILE.test(zeile[i] as string)) i++;
+  if (zeile[i] === "-") {
+    let j = i + 1;
+    while (j < zeile.length && LEERRAUM_IN_ZEILE.test(zeile[j] as string)) j++;
+    if (j > i + 1) i = j;
+  }
+  return zeile.startsWith("x-wiki-", i) ? i : -1;
+}
+
+/** x-wiki- am Zeilenanfang durch x-brain- ersetzen; Zeilen wie im mehrzeiligen Modus getrennt (auch durch \u2028). */
+function umbenennenZeilen(text: string): string {
+  return text
+    .split(/(\r\n|[\r\n\u2028\u2029])/)
+    .map((teil, k) => {
+      if (k % 2 === 1) return teil;
+      const i = praefixEnde(teil);
+      return i < 0 ? teil : `${teil.slice(0, i)}x-brain-${teil.slice(i + "x-wiki-".length)}`;
+    })
+    .join("");
+}
+
 /** Benennt die Felder im Frontmatter um; Text außerhalb des Frontmatters bleibt, wie er ist. */
 function felderUmbenennen(text: string): string {
   // Das schließende „---“ steht am Zeilenanfang; \r? nur am Zeilenende davor, nicht im Muster des Inhalts
   // (sonst überlappen sich beide, was die Engine bei langem Frontmatter ausbremst).
   const treffer = /^---\r?\n[\s\S]*?\n---(?=\r?\n|$)/.exec(text);
   if (!treffer) return text;
-  // Leerraum nur innerhalb einer Zeile (wie \s ohne Zeilenumbruch): über Zeilen hinweg würde die Suche quadratisch.
-  const neu = treffer[0].replace(/^([^\S\r\n]*(?:-[^\S\r\n]+)?)x-wiki-/gm, "$1x-brain-");
+  const neu = umbenennenZeilen(treffer[0]);
   return neu + text.slice(treffer[0].length);
 }
 
