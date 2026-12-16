@@ -307,3 +307,18 @@ test("format1Nach2 sollte x-wiki-Felder auch bei CRLF-Zeilenenden und am Dateien
   );
   assert.equal(lies(wurzel, "content/quellen/ende.md"), "---\ntype: quelle\nx-brain-skill: init/v6\n---");
 });
+
+test("format1Nach2 sollte x-wiki- nur am Zeilenanfang umbenennen, auch nach Einzug und „- “, mitten in der Zeile nicht", () => {
+  const wurzel = fixtureBrain(BRAIN_FORMAT_1);
+  schreibe(wurzel, {
+    "content/quellen/einzug.md":
+      "---\ntype: quelle\n  x-wiki-einzug: a\n- x-wiki-liste: b\nmitte x-wiki-mitte: c\n- x-wiki-\n---\n",
+  });
+
+  format1Nach2(wurzel);
+
+  assert.equal(
+    lies(wurzel, "content/quellen/einzug.md"),
+    "---\ntype: quelle\n  x-brain-einzug: a\n- x-brain-liste: b\nmitte x-wiki-mitte: c\n- x-brain-\n---\n",
+  );
+});
