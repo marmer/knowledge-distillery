@@ -25,12 +25,15 @@ export function vertrauensstufe(frontmatter: Record<string, unknown> | null | un
     return !Number.isNaN(at) && (Number.isNaN(erzeugt) || at >= erzeugt);
   });
   if (aktuell.length === 0) return "ungeprueft";
-  return aktuell.find((e) => wertText(e?.by).startsWith("human:")) !== undefined ? "menschlich" : "maschinell";
+  return aktuell.some((e) => wertText(e?.by).startsWith("human:")) ? "menschlich" : "maschinell";
 }
+
+/** Seitentypen, die nicht in die Zählung der Stufen eingehen. */
+const NICHT_GEZAEHLT = new Set<string>([SEITENTYP.pruefkorb, SEITENTYP.retro]);
 
 /** Seiten, die in die Zählung der Stufen eingehen: Inhaltsseiten ohne Prüfkorb und Retro. */
 export function zaehltFuerStufen(seite: Seite): boolean {
-  return istInhaltsseite(seite) && ![SEITENTYP.pruefkorb, SEITENTYP.retro].some((t) => t === seitentyp(seite));
+  return istInhaltsseite(seite) && !NICHT_GEZAEHLT.has(seitentyp(seite));
 }
 
 export function stufenZaehlung(seiten: Seite[]) {
