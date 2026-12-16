@@ -9,7 +9,7 @@ usage() {
 Aufruf: ./brain <befehl> [argumente]
 
 Knowledge Distillery: Die Befehle arbeiten auf der Wurzel eines Brains (BRAIN_WURZEL, vom Launcher des Brain-Repos
-gesetzt). Nur typecheck, stil und test betreffen die Engine selbst und brauchen kein Brain.
+gesetzt). Nur typecheck, stil, test und mutation betreffen die Engine selbst und brauchen kein Brain.
 
   fassungen [--extern [--nur-zuordnen | --offen | --bekannte] [<auswahl>… [--kennung <kennung>]]]
                        Quellen in raw/ prüfen: neu | geändert | unverändert | doppelt (JSON);
@@ -109,6 +109,14 @@ gesetzt). Nur typecheck, stil und test betreffen die Engine selbst und brauchen 
                        (.githooks/pre-commit) ruft es auf den gestageten Dateien auf, ./brain aktiviert
                        ihn beim ersten Aufruf im Klon selbst (core.hooksPath), Rückbau:
                        git config --unset core.hooksPath
+  mutation (--wochen | --geaendert <basis-sha> | <datei>…) [--inkrementell]
+                       Mutation Testing mit Stryker (ADR 0011), nur meldend: mutiert die Positivliste aus
+                       llm-wiki/test-stryker-mapping.json, alle (--wochen), die seit <basis-sha> geänderten
+                       (--geaendert) oder die genannten Dateien (relativ zu llm-wiki/); --inkrementell nutzt die
+                       Ergebnisse des letzten Laufs unter .brain/mutation. Ergebnis: .brain/mutation/bericht.html,
+                       mutation.json und zusammenfassung.md (überlebende Mutanten; mit --wochen tote Einträge).
+                       Exit-Code 0 auch bei überlebenden Mutanten; ohne geänderte Datei der Positivliste
+                       läuft nichts (Exit-Code 0)
   test [--coverage]    Typecheck, Stil, dann Testsuite des Unterbaus ausführen (bei Typfehlern oder
                        Stilverstößen Abbruch); mit --coverage zusätzlich Coverage-Bericht (lcov) nach
                        .brain/coverage/node/lcov.info (ignorierter Ordner; Vertrag zu SonarCloud, ohne

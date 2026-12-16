@@ -5,3 +5,5 @@ rules:
       - ci.yml
       - image-scan.yml
       - sonar.yml
+      - mutation.yml # ruft die lokale Action werkzeug-image mit './...' auf (wie ci.yml)
+      - mutation-wochenlauf.yml # ebenso (wie ci.yml)

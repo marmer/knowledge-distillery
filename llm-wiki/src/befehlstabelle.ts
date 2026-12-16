@@ -11,6 +11,7 @@ import { liste } from "./befehle/liste.ts";
 import { markenKennung } from "./befehle/marken-kennung.ts";
 import { markenUmbenennen } from "./befehle/marken-umbenennen.ts";
 import { migrieren } from "./befehle/migrieren.ts";
+import { mutation } from "./befehle/mutation.ts";
 import { protokoll } from "./befehle/protokoll.ts";
 import { port } from "./befehle/port.ts";
 import { portal } from "./befehle/portal.ts";
@@ -45,6 +46,7 @@ export const befehle: Record<string, Befehl> = {
   "marken-kennung": markenKennung,
   "marken-umbenennen": markenUmbenennen,
   migrieren,
+  mutation,
   "repo-einrichten": repoEinrichten,
   protokoll,
   schema,
@@ -72,6 +74,7 @@ export const OHNE_BRAIN = new Set([
   "portal",
   "typecheck",
   "stil",
+  "mutation",
 ]);
 /** Befehle, die nur lesen; alle übrigen schreiben und verlangen das aktuelle Format. */
 export const LESEND = new Set(["pruefen", "hinweise", "kennzahlen", "suche", "vergleich", "arc42-pruefragen"]);

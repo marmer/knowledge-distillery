@@ -1,0 +1,66 @@
+# Mutation Testing im Pull Request (Ticket #45, ADR 0011): nur meldend, nicht Teil von ci-ok.
+# Läuft nur, wenn der PR Positivlisten-Dateien, die Zuordnung oder die Stryker-Konfiguration ändert (paths-Filter).
+# Mutiert werden nur die geänderten Dateien der Positivliste (./brain mutation --geaendert), inkrementell über den
+# Cache des letzten Laufs. Überlebende Mutanten stehen in der Job-Zusammenfassung.
+name: Mutation Testing (PR)
+
+on:
+  pull_request:
+    paths:
+      - "llm-wiki/src/pruefen/**"
+      - "llm-wiki/src/hinweise/**"
+      - "llm-wiki/src/wiki/verfall.ts"
+      - "llm-wiki/src/wiki/vertrauen.ts"
+      - "llm-wiki/src/wiki/zeit.ts"
+      - "llm-wiki/src/wiki/abloesung.ts"
+      - "llm-wiki/src/wiki/ziel-stand.ts"
+      - "llm-wiki/test-stryker-mapping.json"
+      - "llm-wiki/stryker.config.mjs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  BRAIN_KEINE_COMPLETION: "1"
+
+jobs:
+  mutation:
+    name: mutation (geänderte Positivliste)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # die Basis-SHA des Pull Requests muss im Klon auflösbar sein
+          lfs: true # Fixtures (docx, xlsx, pdf) liegen in Git LFS
+      - uses: ./.github/actions/werkzeug-image
+      - name: Zwischenstand des letzten Laufs (Stryker-Inkrementell-Datei)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .brain/mutation/incremental.json
+          # Jeder Lauf speichert seinen Stand; ein Lauf nimmt den jüngsten vorhandenen.
+          key: stryker-inkrementell-${{ github.run_id }}
+          restore-keys: stryker-inkrementell-
+      - name: Mutation Testing der geänderten Positivlisten-Dateien
+        env:
+          BASIS_SHA: ${{ github.event.pull_request.base.sha }}
+        run: ./brain mutation --inkrementell --geaendert "$BASIS_SHA"
+      - name: Überlebende Mutanten in die Job-Zusammenfassung
+        if: always()
+        run: |
+          if [ -f .brain/mutation/zusammenfassung.md ]; then
+            cat .brain/mutation/zusammenfassung.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Bericht als Artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-pr-${{ github.run_id }}
+          path: .brain/mutation/bericht.html
+          if-no-files-found: ignore
+          retention-days: 14
