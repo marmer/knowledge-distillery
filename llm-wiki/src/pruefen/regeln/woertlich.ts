@@ -10,8 +10,8 @@ import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import type { Befund, Regel } from "../regel.ts";
 import { ladeStellen, textDerStelle } from "../../auszug/stellen.ts";
-import { istInhaltsseite } from "../../wiki/seiten.ts";
-import { belegeAufFassungen } from "../../wiki/belege.ts";
+import { type Seite, istInhaltsseite } from "../../wiki/seiten.ts";
+import { type Beleg, belegeAufFassungen } from "../../wiki/belege.ts";
 
 /** Zahlen und Daten: 14, 3,5, 1.200, 12.03.2026, 2026 */
 const ZAHL = /\d+(?:[.,:/]\d+)*/g;
@@ -29,37 +29,59 @@ export const woertlich: Regel = {
   async pruefe({ wurzel, seiten }) {
     const befunde: Befund[] = [];
     for (const seite of seiten.filter(istInhaltsseite)) {
-      const belege = new Map(belegeAufFassungen(wurzel, seite.frontmatter?.sources).map((b) => [b.id, b]));
-      for (const aussage of aussagen(seite.baum)) {
-        const stellen: string[] = [];
-        for (const label of aussage.labels) {
-          const beleg = belege.get(label);
-          if (!beleg?.stelle) continue; // meldet fussnoten bzw. stellen
-          try {
-            const text = textDerStelle(await ladeStellen(wurzel, beleg.resource), beleg.stelle);
-            if (text !== null) stellen.push(klartext(text));
-          } catch {
-            // meldet stellen
-          }
-        }
-        if (stellen.length === 0) continue;
-        for (const wert of werte(aussage.text)) {
-          if (stellen.some((s) => enthaelt(s, wert))) continue;
-          const ids = aussage.labels.join(", ");
-          befunde.push({
-            regel: "woertlich",
-            datei: seite.datei,
-            meldung: `Beleg ${ids}: „${wert.text}“ steht nicht wörtlich in der belegten Stelle (${aussage.labels
-              .map((l) => belege.get(l)?.stelle)
-              .filter(Boolean)
-              .join(", ")})`,
-          });
-        }
-      }
+      befunde.push(...(await pruefeSeite(wurzel, seite)));
     }
     return befunde;
   },
 };
+
+async function pruefeSeite(wurzel: string, seite: Seite): Promise<Befund[]> {
+  const belege = new Map<string, Beleg>(belegeAufFassungen(wurzel, seite.frontmatter?.sources).map((b) => [b.id, b]));
+  const befunde: Befund[] = [];
+  for (const aussage of aussagen(seite.baum)) {
+    const stellen = await stellenDerAussage(wurzel, aussage, belege);
+    if (stellen.length === 0) continue;
+    for (const wert of werte(aussage.text)) {
+      if (stellen.some((s) => enthaelt(s, wert))) continue;
+      befunde.push(befundZuWert(seite, aussage, belege, wert));
+    }
+  }
+  return befunde;
+}
+
+/** Klartext der belegten Stellen einer Aussage; Stellen, die sich nicht lesen lassen, meldet die Regel stellen. */
+async function stellenDerAussage(wurzel: string, aussage: Aussage, belege: Map<string, Beleg>): Promise<string[]> {
+  const stellen: string[] = [];
+  for (const label of aussage.labels) {
+    const beleg = belege.get(label);
+    if (!beleg?.stelle) continue; // meldet fussnoten bzw. stellen
+    const text = await klartextDerBelegstelle(wurzel, beleg.resource, beleg.stelle);
+    if (text !== null) stellen.push(text);
+  }
+  return stellen;
+}
+
+async function klartextDerBelegstelle(wurzel: string, resource: string, stelle: string): Promise<string | null> {
+  try {
+    const text = textDerStelle(await ladeStellen(wurzel, resource), stelle);
+    return text === null ? null : klartext(text);
+  } catch {
+    return null; // meldet stellen
+  }
+}
+
+function befundZuWert(seite: Seite, aussage: Aussage, belege: Map<string, Beleg>, wert: Wert): Befund {
+  const ids = aussage.labels.join(", ");
+  const stellen = aussage.labels
+    .map((l) => belege.get(l)?.stelle)
+    .filter(Boolean)
+    .join(", ");
+  return {
+    regel: "woertlich",
+    datei: seite.datei,
+    meldung: `Beleg ${ids}: „${wert.text}“ steht nicht wörtlich in der belegten Stelle (${stellen})`,
+  };
+}
 
 /** Belegte Aussagen einer Seite in Lesereihenfolge (ohne Fußnotendefinitionen). */
 function aussagen(baum: Root): Aussage[] {
