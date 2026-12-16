@@ -81,46 +81,62 @@ type Modus = {
 
 const OPTIONEN = ["--extern", "--nur-zuordnen", "--offen", "--bekannte", "--kennung"];
 
+/** Wert und Position von `--kennung`; undefined ohne die Option. Fehlt der Wert oder ist er ungültig, bricht der Aufruf ab. */
+function kennungAus(alle: string[]): { stelle: number; wert: string } | undefined {
+  const stelle = alle.indexOf("--kennung");
+  if (stelle < 0) return undefined;
+  const wert = alle[stelle + 1];
+  if (wert === undefined || wert.startsWith("--") || kennungAusText(wert) === "") {
+    throw new Abbruch("--kennung braucht eine Kennung aus Buchstaben oder Ziffern (z. B. --kennung workshop-termine).");
+  }
+  return { stelle, wert };
+}
+
 function parseOptionen(alle: string[]): Modus {
   const unbekannt = alle.filter((a) => a.startsWith("--") && !OPTIONEN.includes(a));
   if (unbekannt.length > 0) throw new Abbruch(`Unbekannte Argumente: ${unbekannt.join(" ")}`);
-  const stelle = alle.indexOf("--kennung");
-  const kennung = stelle < 0 ? undefined : alle[stelle + 1];
-  if (stelle >= 0 && (kennung === undefined || kennung.startsWith("--") || kennungAusText(kennung) === "")) {
-    throw new Abbruch("--kennung braucht eine Kennung aus Buchstaben oder Ziffern (z. B. --kennung workshop-termine).");
-  }
-  const argumente = stelle < 0 ? alle : alle.filter((_, i) => i !== stelle && i !== stelle + 1);
+  const kennung = kennungAus(alle);
+  const argumente = kennung ? alle.filter((_, i) => i !== kennung.stelle && i !== kennung.stelle + 1) : alle;
   const modus: Modus = {
     extern: argumente.includes("--extern"),
     auswahl: argumente.filter((a) => !a.startsWith("--")),
-    ...(kennung === undefined ? {} : { kennung }),
+    ...(kennung === undefined ? {} : { kennung: kennung.wert }),
     nurZuordnen: argumente.includes("--nur-zuordnen"),
     offen: argumente.includes("--offen"),
     bekannte: argumente.includes("--bekannte"),
   };
-  if (!modus.extern) {
-    if (modus.auswahl.length > 0)
-      throw new Abbruch(`Eine Auswahl (${modus.auswahl.join(", ")}) gilt nur zusammen mit --extern.`);
-    for (const [option, gesetzt] of [
-      ["--nur-zuordnen", modus.nurZuordnen],
-      ["--bekannte", modus.bekannte],
-    ] as const) {
-      if (gesetzt) throw new Abbruch(`${option} gilt nur zusammen mit --extern.`);
-    }
+  pruefeOhneExtern(modus);
+  pruefeKennung(modus);
+  pruefeKombination(modus);
+  return modus;
+}
+
+/** Ohne --extern gelten nur die Optionen für raw/; Auswahl und die beiden externen Schalter brechen ab. */
+function pruefeOhneExtern(modus: Modus): void {
+  if (modus.extern) return;
+  if (modus.auswahl.length > 0)
+    throw new Abbruch(`Eine Auswahl (${modus.auswahl.join(", ")}) gilt nur zusammen mit --extern.`);
+  if (modus.nurZuordnen) throw new Abbruch("--nur-zuordnen gilt nur zusammen mit --extern.");
+  if (modus.bekannte) throw new Abbruch("--bekannte gilt nur zusammen mit --extern.");
+}
+
+/** --kennung benennt genau eine neue Quelle aus einer Auswahl mit --extern; andere Schalter vertragen sich nicht damit. */
+function pruefeKennung(modus: Modus): void {
+  if (modus.kennung === undefined) return;
+  if (!modus.extern || modus.auswahl.length === 0) {
+    throw new Abbruch("--kennung gilt nur zusammen mit --extern und einer Auswahl.");
   }
-  if (modus.kennung !== undefined) {
-    if (!modus.extern || modus.auswahl.length === 0) {
-      throw new Abbruch("--kennung gilt nur zusammen mit --extern und einer Auswahl.");
-    }
-    if (modus.offen || modus.nurZuordnen || modus.bekannte) {
-      throw new Abbruch("--kennung ist nicht kombinierbar mit --offen, --nur-zuordnen oder --bekannte.");
-    }
+  if (modus.offen || modus.nurZuordnen || modus.bekannte) {
+    throw new Abbruch("--kennung ist nicht kombinierbar mit --offen, --nur-zuordnen oder --bekannte.");
   }
+}
+
+/** Die Schalter für Offenes, Zuordnen und bekannte Quellen schließen sich aus bzw. schränken einander ein. */
+function pruefeKombination(modus: Modus): void {
   if (modus.offen && modus.nurZuordnen) throw new Abbruch("--offen und --nur-zuordnen schließen sich aus.");
   if (modus.bekannte && (modus.offen || modus.nurZuordnen || modus.auswahl.length > 0)) {
     throw new Abbruch("--bekannte ist nicht kombinierbar mit --offen, --nur-zuordnen oder einer Auswahl.");
   }
-  return modus;
 }
 
 /** Zustand eines Laufs. `abweichend`: lose Kopien mit nicht erfasstem Stand, deren Original gefunden wurde. */
@@ -151,33 +167,41 @@ export function fassungen(wurzel: string, argumente: string[]): number {
  * Zu prüfende Dateien. Externe zuerst: Eine Zuordnung entfernt die lose Kopie in raw/, bevor raw/ gelesen wird.
  * raw/ nur ohne Auswahl, --nur-zuordnen und --bekannte: Sie sollen nichts anderes anlegen.
  */
-function* kandidaten({ wurzel, register, modus, abweichend }: Lauf): Generator<Kandidat> {
-  if (modus.extern) {
-    const bekanntePfade = new Set(register.quellen.map((q) => q.pfad));
-    const gewaehlt = waehleAus(externeDateien(wurzel), modus.auswahl, register);
-    if (modus.kennung !== undefined && gewaehlt.length !== 1) {
-      throw new Abbruch(`--kennung gilt für genau eine Datei, die Auswahl trifft ${gewaehlt.length}.`, 2);
-    }
-    for (const datei of gewaehlt) {
-      if (!modus.bekannte || bekanntePfade.has(datei.pfad)) yield kandidatAusExtern(datei);
-    }
-  }
+function* kandidaten(lauf: Lauf): Generator<Kandidat> {
+  const { modus } = lauf;
+  if (modus.extern) yield* externeKandidaten(lauf);
   if (modus.nurZuordnen || modus.bekannte || modus.auswahl.length > 0) return;
-  const lose = quellenInRaw(wurzel);
+  const lose = quellenInRaw(lauf.wurzel);
+  yield* loseKandidaten(lauf, lose);
+  yield* erfassteLoseKandidaten(lauf, lose);
+}
+
+/** Die ausgewählten externen Dateien; mit --bekannte nur die, deren Ort schon eine Quelle ist. */
+function* externeKandidaten({ wurzel, register, modus }: Lauf): Generator<Kandidat> {
+  const bekanntePfade = new Set(register.quellen.map((q) => q.pfad));
+  const gewaehlt = waehleAus(externeDateien(wurzel), modus.auswahl, register);
+  if (modus.kennung !== undefined && gewaehlt.length !== 1) {
+    throw new Abbruch(`--kennung gilt für genau eine Datei, die Auswahl trifft ${gewaehlt.length}.`, 2);
+  }
+  for (const datei of gewaehlt) {
+    if (!modus.bekannte || bekanntePfade.has(datei.pfad)) yield kandidatAusExtern(datei);
+  }
+}
+
+/** Lose Dateien in raw/; die im Lauf schon als abweichende Kopie gemeldeten fallen weg. */
+function* loseKandidaten({ wurzel, abweichend }: Lauf, lose: string[]): Generator<Kandidat> {
   for (const pfad of lose) {
     if (!abweichend.has(pfad)) yield kandidatAusRaw(wurzel, pfad);
   }
-  // Erfasste lose Dateien sind aus raw/ entfallen; ihre neueste Fassung steht für sie ein (Status unverändert).
+}
+
+/** Erfasste lose Dateien sind aus raw/ entfallen; ihre neueste Fassung steht für sie ein (Status unverändert). */
+function* erfassteLoseKandidaten({ wurzel, register }: Lauf, lose: string[]): Generator<Kandidat> {
   for (const quelle of register.quellen) {
     const fassung = letzteFassung(quelle);
-    if (
-      fassung &&
-      !istExtern(quelle.pfad) &&
-      !lose.includes(quelle.pfad) &&
-      existsSync(absolut(wurzel, fassung.datei))
-    ) {
-      yield { ...kandidatAusRaw(wurzel, quelle.pfad), quelldatei: absolut(wurzel, fassung.datei) };
-    }
+    if (!fassung || istExtern(quelle.pfad) || lose.includes(quelle.pfad)) continue;
+    const quelldatei = absolut(wurzel, fassung.datei);
+    if (existsSync(quelldatei)) yield { ...kandidatAusRaw(wurzel, quelle.pfad), quelldatei };
   }
 }
 

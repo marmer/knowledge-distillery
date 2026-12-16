@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gibtEs, lies, neuesRepo, schreibe, brainCliJson } from "./hilfen.ts";
+import { brainCli, gibtEs, lies, neuesRepo, schreibe, brainCliJson } from "./hilfen.ts";
 
 type Eintrag = { quelle: string; pfad: string; status: string; fassung: string; vorige?: string };
 
@@ -82,4 +82,15 @@ test("Kopie einer schon erfassten Quelle unter neuem Namen → Status doppelt, k
     ["protokoll"],
   );
   assert.equal(gibtEs(repo, "raw/fassungen/protokoll-kopie"), false);
+});
+
+test("fassungen sollte bei einer unbekannten Option abbrechen, ohne etwas anzulegen", () => {
+  const repo = neuesRepo({ "raw/notiz.md": "Text\n" });
+
+  const r = brainCli(repo, "fassungen", "--unbekannt");
+
+  assert.notEqual(r.code, 0);
+  assert.match(r.stderr, /Unbekannte Argumente: --unbekannt/);
+  assert.equal(gibtEs(repo, "raw/quellenregister.json"), false);
+  assert.equal(gibtEs(repo, "raw/fassungen"), false);
 });

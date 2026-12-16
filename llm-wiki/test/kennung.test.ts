@@ -111,6 +111,36 @@ test("--kennung ohne --extern, ohne Auswahl, mit mehreren Dateien oder ohne Wert
   assert.equal(gibtEs(repo, "raw/fassungen"), false);
 });
 
+test("fassungen sollte --kennung mit --offen abbrechen, ohne etwas anzulegen", () => {
+  const repo = repoMitAblage(ABLAGE);
+
+  const r = brainCli(repo, "fassungen", "--extern", "ablage/Agenda.md", "--kennung", "termine", "--offen");
+
+  assert.notEqual(r.code, 0);
+  assert.match(r.stderr, /--kennung ist nicht kombinierbar mit --offen, --nur-zuordnen oder --bekannte/);
+  assert.equal(gibtEs(repo, "raw/quellenregister.json"), false);
+});
+
+test("fassungen sollte --kennung mit --nur-zuordnen abbrechen, ohne etwas anzulegen", () => {
+  const repo = repoMitAblage(ABLAGE);
+
+  const r = brainCli(repo, "fassungen", "--extern", "ablage/Agenda.md", "--kennung", "termine", "--nur-zuordnen");
+
+  assert.notEqual(r.code, 0);
+  assert.match(r.stderr, /--kennung ist nicht kombinierbar mit --offen, --nur-zuordnen oder --bekannte/);
+  assert.equal(gibtEs(repo, "raw/quellenregister.json"), false);
+});
+
+test("fassungen sollte --kennung mit --bekannte abbrechen, ohne etwas anzulegen", () => {
+  const repo = repoMitAblage(ABLAGE);
+
+  const r = brainCli(repo, "fassungen", "--extern", "ablage/Agenda.md", "--kennung", "termine", "--bekannte");
+
+  assert.notEqual(r.code, 0);
+  assert.match(r.stderr, /--kennung ist nicht kombinierbar mit --offen, --nur-zuordnen oder --bekannte/);
+  assert.equal(gibtEs(repo, "raw/quellenregister.json"), false);
+});
+
 test("pruefen: Kennung, die wie Dateiname oder Pfad aussieht, wird gemeldet", () => {
   const repo = repoMitAblage(ABLAGE);
   brainCliJson(repo, "fassungen", "--extern", "ablage/Agenda.md", "--kennung", "Agenda.docx");
