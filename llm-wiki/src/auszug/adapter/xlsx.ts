@@ -144,7 +144,12 @@ function datum(serie: number): string {
 
 /** GFM-Tabelle; `|` maskiert, Zeilenumbrüche in Zellen als `<br>`. */
 function gfm(zeilen: string[][]): string {
-  const zelle = (w: string) => w.trim().replace(/\|/g, "\\|").replace(/\r?\n/g, "<br>");
+  // Ein Backslash vor | würde das | sonst nicht maskieren: er wird verdoppelt, dann das | mit \| maskiert.
+  const zelle = (w: string) =>
+    w
+      .trim()
+      .replace(/(\\*)\|/g, (_, rest: string) => `${rest}${rest}\\|`)
+      .replace(/\r?\n/g, "<br>");
   const zeile = (z: string[]) => `| ${z.map(zelle).join(" | ")} |`;
   const [kopf, ...rest] = zeilen;
   return [zeile(kopf), zeile(kopf.map(() => "---")), ...rest.map(zeile)].join("\n");

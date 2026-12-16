@@ -1,20 +1,8 @@
 name: Knowledge Distillery
-query-filters:
-  # Prüfdatum der Filter: 2026-12-14 (Begründung je Eintrag).
-  # bad-tag-filter prüft Regex-Filter, die HTML bereinigen sollen. Hier sind es Markdown-/Kommentar-Parser
-  # (Auszug, CommonMark-Blockerkennung) und Tests, keine Sicherheitsgrenze; die Funde sind Fehlalarme.
-  - exclude:
-      id: js/bad-tag-filter
-  - exclude:
-      id: py/bad-tag-filter
-  # incomplete-sanitization meldet nur das Maskieren von `|` in GFM-Tabellenzellen (llm-wiki/src/auszug/adapter/xlsx.ts):
-  # Ausgabe ist Markdown für den Agenten, kein Sicherheitsfilter. Bei Gelegenheit im Code beheben, dann Filter streichen.
-  - exclude:
-      id: js/incomplete-sanitization
-# Ausnahmen (Grundsatz, Spec #20): jede mit Begründung und Prüfdatum. Zuletzt geprüft am 2026-12-14; nächste Prüfung
-# bei Gelegenheit der Sonar-Altlasten (#30) oder spätestens 2027-06-14.
-# Der Attrappen-Server in diesem Test gibt die Anfrage-URL zurück (js/reflected-xss). Das ist Testcode ohne
-# Angriffsfläche. Ausgenommen ist nur diese eine Datei: übrige Tests, die Python-Tests und -Skripte unter tests/
-# und die Engine bleiben gescannt.
+# Keine Filter für bad-tag-filter und incomplete-sanitization mehr (Ticket #30): die Funde werden behoben oder
+# im Code-Scanning einzeln geschlossen, jeweils mit Begründung (siehe PR-Beschreibung).
+# Ausnahme (Spec #20): der Attrappen-Server in diesem Test gibt die Anfrage-URL zurück (js/reflected-xss). Das ist
+# Testcode ohne Angriffsfläche. Ausgenommen ist nur diese eine Datei; übrige Tests, die Python-Tests und -Skripte
+# unter tests/ und die Engine bleiben gescannt. Zuletzt geprüft am 2026-12-16, nächste Prüfung spätestens 2027-06-14.
 paths-ignore:
   - llm-wiki/test/brain-proxy.test.ts

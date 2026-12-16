@@ -338,6 +338,25 @@ test("xlsx: Datum lesbar, | und Zeilenumbruch in Zellen sprengen die Tabelle nic
   assert.match(text, /\[Stelle: Blatt Leer\]\s*$/);
 });
 
+test("xlsx: ein Backslash vor | in einer Zelle bleibt wörtlich, das | wird trotzdem maskiert", () => {
+  const repo = neuesRepo({
+    "raw/plan.xlsx": xlsx([
+      {
+        name: "Plan",
+        zeilen: [
+          ["Pfad", "Wert"],
+          ["a\\|b", "c"],
+        ],
+      },
+    ]),
+  });
+
+  const r = brainCli(repo, "auszug", fassungVon(repo));
+
+  assert.equal(r.code, 0, r.stderr);
+  assert.ok(lies(repo, r.stdout.trim()).includes(String.raw`a\\\|b`));
+});
+
 test("auszug einer PlantUML-Datei (puml) → Abschnitte wie bei Markdown", () => {
   const repo = neuesRepo({ "raw/diagramm.puml": "@startuml\nBenutzer -> System: Anmeldung\n@enduml\n" });
   const fassung = fassungVon(repo);
