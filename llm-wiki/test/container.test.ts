@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { chmodSync, copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { BRAIN_CLI, neuesRepo, brainCli, brainCliJson } from "./hilfen.ts";
+import { BRAIN_CLI, lies, neuesRepo, brainCli, brainCliJson } from "./hilfen.ts";
 
 test("erzeugte Dateien gehören der aufrufenden Person, nicht root", (t) => {
   const aufrufer = process.env.BRAIN_AUFRUFER_UID;
@@ -86,4 +87,86 @@ test("Startskript reicht BRAIN_WURZEL an den Container weiter, damit Tests isoli
     readFileSync(join(repo, "env.txt"), "utf8").split("\n").includes(`BRAIN_WURZEL=${repo}`),
     "BRAIN_WURZEL fehlt im Container; ohne sie nimmt das Werkzeug das --workdir-Repo statt der Testwurzel",
   );
+});
+
+// Werkzeug-Image (Ticket #67): ./brain test und ./brain typecheck bauen und starten die Stufe `test`, die
+// TypeScript trägt. Alle anderen Befehle nehmen das Laufzeit-Image (letzte Stufe, ohne TypeScript). Beide
+// Tags tragen den Namen der Stufe, damit nie das falsche Image wiederverwendet wird.
+function dockerAttrappe(repo: string): void {
+  writeFileSync(
+    join(repo, "docker-attrappe"),
+    '#!/bin/sh\nd="$(dirname "$0")"\ncase "$1" in\n' +
+      "  version) echo 29.0.0 ;;\n" +
+      "  image) exit 1 ;;\n" +
+      '  build) printf \'%s\\n\' "$@" > "$d/build.txt" ;;\n' +
+      '  run) printf \'%s\\n\' "$@" > "$d/run.txt" ;;\n' +
+      "esac\nexit 0\n",
+  );
+  chmodSync(join(repo, "docker-attrappe"), 0o755);
+}
+
+function brainMitAttrappe(repo: string, argumente: string[]) {
+  copyFileSync(BRAIN_CLI, join(repo, "brain"));
+  const env = { ...process.env, BRAIN_IM_CONTAINER: "", BRAIN_DOCKER: join(repo, "docker-attrappe") };
+  return spawnSync(join(repo, "brain"), argumente, { cwd: repo, env, encoding: "utf8" });
+}
+
+function werkzeugStand(repo: string): string {
+  const hash = createHash("sha256");
+  for (const datei of ["Dockerfile", "package.json", "package-lock.json"]) {
+    hash.update(readFileSync(join(repo, "llm-wiki", datei)));
+  }
+  return hash.digest("hex").slice(0, 12);
+}
+
+function werkzeugRepo(): string {
+  const repo = neuesRepo({
+    "llm-wiki/Dockerfile": "FROM scratch\n",
+    "llm-wiki/package.json": "{}\n",
+    "llm-wiki/package-lock.json": "{}\n",
+  });
+  dockerAttrappe(repo);
+  return repo;
+}
+
+function argumentNach(zeilen: string[], schalter: string): string | undefined {
+  const index = zeilen.indexOf(schalter);
+  return index === -1 ? undefined : zeilen[index + 1];
+}
+
+test("./brain sollte bei test die Stufe test (mit TypeScript) unter eigenem Tag bauen und starten", () => {
+  const repo = werkzeugRepo();
+
+  const r = brainMitAttrappe(repo, ["test"]);
+
+  assert.equal(r.status, 0, r.stderr);
+  const build = lies(repo, "build.txt").split("\n");
+  const tag = `llm-wiki-werkzeug-test:${werkzeugStand(repo)}`;
+  assert.equal(argumentNach(build, "--target"), "test");
+  assert.equal(argumentNach(build, "--tag"), tag);
+  assert.ok(lies(repo, "run.txt").split("\n").includes(tag), "der Lauf nimmt das Test-Image");
+});
+
+test("./brain sollte bei typecheck ebenfalls die Stufe test nutzen, weil tsc dort liegt", () => {
+  const repo = werkzeugRepo();
+
+  const r = brainMitAttrappe(repo, ["typecheck"]);
+
+  assert.equal(r.status, 0, r.stderr);
+  const build = lies(repo, "build.txt").split("\n");
+  assert.equal(argumentNach(build, "--target"), "test");
+  assert.equal(argumentNach(build, "--tag"), `llm-wiki-werkzeug-test:${werkzeugStand(repo)}`);
+});
+
+test("./brain sollte bei anderen Befehlen (z. B. fassungen) das Laufzeit-Image (Stufe werkzeug) nehmen, nie das Test-Image", () => {
+  const repo = werkzeugRepo();
+
+  const r = brainMitAttrappe(repo, ["fassungen"]);
+
+  assert.equal(r.status, 0, r.stderr);
+  const build = lies(repo, "build.txt").split("\n");
+  const tag = `llm-wiki-werkzeug:${werkzeugStand(repo)}`;
+  assert.equal(argumentNach(build, "--target"), "werkzeug");
+  assert.equal(argumentNach(build, "--tag"), tag);
+  assert.ok(lies(repo, "run.txt").split("\n").includes(tag));
 });
