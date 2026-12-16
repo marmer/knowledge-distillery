@@ -34,26 +34,9 @@ type StellenUnterschied = {
 export async function vergleich(wurzel: string, argumente: string[]): Promise<number> {
   const { quelle, alt, neu } = waehle(wurzel, argumente);
   const [alte, neue] = await Promise.all([ladeStellen(wurzel, alt.datei), ladeStellen(wurzel, neu.datei)]);
-  const { paare, entfernt, hinzugefuegt } = paareStellen(alte, neue);
+  const { paare, entfernt } = paareStellen(alte, neue);
 
-  const stellen: StellenUnterschied[] = [];
-  let unveraendert = 0;
-  for (const n of neue) {
-    const a = paare.get(n);
-    if (a) {
-      const d = zeilenUnterschied(a, n);
-      const gleich = d.entfernt.length === 0 && d.hinzugefuegt.length === 0;
-      // Nur die Reihenfolge der Zeilen geändert (z. B. eine neu sortierte Tabelle): kein inhaltlicher Unterschied.
-      const umsortiert = !gleich && sortiert(zeilen(a)) === sortiert(zeilen(n));
-      const vorher: { vorher?: string } = marke(a) !== marke(n) ? { vorher: marke(a) } : {};
-      if (gleich && !vorher.vorher) unveraendert++;
-      else if (umsortiert)
-        stellen.push({ stelle: marke(n), status: "umsortiert", ...vorher, entfernt: [], hinzugefuegt: [] });
-      else stellen.push({ stelle: marke(n), status: gleich ? "verschoben" : "geändert", ...vorher, ...d });
-    } else if (hinzugefuegt.includes(n)) {
-      stellen.push({ stelle: marke(n), status: "hinzugefügt", entfernt: [], hinzugefuegt: zeilen(n) });
-    }
-  }
+  const { stellen, unveraendert } = stellenUnterschiede(neue, paare);
   for (const a of entfernt)
     stellen.push({ stelle: marke(a), status: "entfernt", entfernt: zeilen(a), hinzugefuegt: [] });
 
@@ -68,6 +51,41 @@ export async function vergleich(wurzel: string, argumente: string[]): Promise<nu
   return 0;
 }
 
+/**
+ * Unterschiede der neuen Stellen zu ihren Paaren in der alten Fassung, dazu die neu hinzugekommenen Stellen.
+ * Eine unveränderte Stelle erscheint nicht, sie zählt nur.
+ */
+function stellenUnterschiede(
+  neue: Stelle[],
+  paare: Map<Stelle, Stelle>,
+): { stellen: StellenUnterschied[]; unveraendert: number } {
+  const stellen: StellenUnterschied[] = [];
+  let unveraendert = 0;
+  for (const n of neue) {
+    const a = paare.get(n);
+    if (!a) {
+      stellen.push({ stelle: marke(n), status: "hinzugefügt", entfernt: [], hinzugefuegt: zeilen(n) });
+      continue;
+    }
+    const unterschied = unterschiedZuPaar(a, n);
+    if (unterschied) stellen.push(unterschied);
+    else unveraendert++;
+  }
+  return { stellen, unveraendert };
+}
+
+/** Unterschied einer neuen Stelle zu ihrem Paar; null, wenn Inhalt und Marke gleich sind. */
+function unterschiedZuPaar(a: Stelle, n: Stelle): StellenUnterschied | null {
+  const d = zeilenUnterschied(a, n);
+  const gleich = d.entfernt.length === 0 && d.hinzugefuegt.length === 0;
+  const vorher: { vorher?: string } = marke(a) !== marke(n) ? { vorher: marke(a) } : {};
+  if (gleich && !vorher.vorher) return null;
+  // Nur die Reihenfolge der Zeilen geändert (z. B. eine neu sortierte Tabelle): kein inhaltlicher Unterschied.
+  if (!gleich && sortiert(zeilen(a)) === sortiert(zeilen(n)))
+    return { stelle: marke(n), status: "umsortiert", ...vorher, entfernt: [], hinzugefuegt: [] };
+  return { stelle: marke(n), status: gleich ? "verschoben" : "geändert", ...vorher, ...d };
+}
+
 type BelegStatus = {
   id: string;
   resource: string;
@@ -75,6 +93,8 @@ type BelegStatus = {
   status: (typeof BELEG_STATUS)[number];
   neueStelle?: string;
 };
+
+type BelegErgebnis = Pick<BelegStatus, "status" | "neueStelle">;
 
 /**
  * Alle Seiten mit Belegen auf eine ältere Fassung der Quelle. Je Beleg: Trägt die neue Fassung dieselbe
@@ -101,30 +121,34 @@ async function betroffeneSeiten(wurzel: string, quelle: Quelle, neu: Fassung, ne
   return ergebnis;
 }
 
-async function belegStatus(
-  wurzel: string,
-  resource: string,
-  angabe: string,
-  neue: Stelle[],
-): Promise<{ status: BelegStatus["status"]; neueStelle?: string }> {
+async function belegStatus(wurzel: string, resource: string, angabe: string, neue: Stelle[]): Promise<BelegErgebnis> {
   const alte = await ladeStellen(wurzel, resource);
   const gesucht = parseStellenangabe(angabe);
   const gemeint = ersteStelle(alte, angabe);
   // `Blatt X` (oder alt `Blatt <n>`) auf ein großes Blatt meint alle seine Zeilenbereiche, nicht nur den ersten.
   const blatt = gemeint && !blattDesBereichs(gesucht.kennung) ? blattDesBereichs(gemeint.kennung) : null;
-  if (blatt) {
-    const neuesBlatt = stellenDesBlatts(neue, blatt);
-    if (!neuesBlatt.length) return { status: "entfernt" };
-    const gleich = blattInhalt(stellenDesBlatts(alte, blatt)) === blattInhalt(neuesBlatt);
-    if (blatt === angabe) return { status: gleich ? "unverändert" : "geändert" };
-    return { status: gleich ? "verschoben" : "geändert", neueStelle: blatt };
-  }
+  if (blatt) return blattStatus(alte, neue, angabe, blatt);
   const ziel = gemeint && [...paareStellen(alte, neue).paare].find(([, a]) => a === gemeint)?.[0];
   if (!ziel) return { status: "entfernt" };
   const neueStelle = gesucht.titel !== undefined ? marke(ziel) : ziel.kennung;
-  const gleich = inhalt(alte, gemeint) === inhalt(neue, ziel);
-  if (!gleich) return neueStelle === angabe ? { status: "geändert" } : { status: "geändert", neueStelle };
-  return neueStelle === angabe ? { status: "unverändert" } : { status: "verschoben", neueStelle };
+  return belegErgebnis(inhalt(alte, gemeint) === inhalt(neue, ziel), neueStelle, angabe);
+}
+
+/** Status eines Belegs auf ein großes Blatt: entfernt, sobald kein Zeilenbereich mehr da ist, sonst nach dem Inhalt aller Bereiche. */
+function blattStatus(alte: Stelle[], neue: Stelle[], angabe: string, blatt: string): BelegErgebnis {
+  const neuesBlatt = stellenDesBlatts(neue, blatt);
+  if (!neuesBlatt.length) return { status: "entfernt" };
+  const gleich = blattInhalt(stellenDesBlatts(alte, blatt)) === blattInhalt(neuesBlatt);
+  return belegErgebnis(gleich, blatt, angabe);
+}
+
+/**
+ * Status eines Belegs aus dem Inhaltsvergleich und der neuen Stelle. `neueStelle` steht nur, wenn sie anders heißt
+ * als die Angabe im Beleg.
+ */
+function belegErgebnis(gleich: boolean, neueStelle: string, angabe: string): BelegErgebnis {
+  if (neueStelle === angabe) return { status: gleich ? "unverändert" : "geändert" };
+  return { status: gleich ? "verschoben" : "geändert", neueStelle };
 }
 
 /**
