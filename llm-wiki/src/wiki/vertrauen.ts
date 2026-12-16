@@ -29,11 +29,11 @@ export function vertrauensstufe(frontmatter: Record<string, unknown> | null | un
 }
 
 /** Seitentypen, die nicht in die Zählung der Stufen eingehen. */
-const NICHT_GEZAEHLT: readonly string[] = [SEITENTYP.pruefkorb, SEITENTYP.retro];
+const NICHT_GEZAEHLT = new Set<string>([SEITENTYP.pruefkorb, SEITENTYP.retro]);
 
 /** Seiten, die in die Zählung der Stufen eingehen: Inhaltsseiten ohne Prüfkorb und Retro. */
 export function zaehltFuerStufen(seite: Seite): boolean {
-  return istInhaltsseite(seite) && !NICHT_GEZAEHLT.includes(seitentyp(seite));
+  return istInhaltsseite(seite) && !NICHT_GEZAEHLT.has(seitentyp(seite));
 }
 
 export function stufenZaehlung(seiten: Seite[]) {
