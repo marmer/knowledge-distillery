@@ -152,6 +152,34 @@ test("Prüfen ohne Schreiben: nurPruefen ändert nichts, auch bei Übernahme", (
   assert.equal(existsSync(join(xdg, "brain-engine", "registry.json")), false);
 });
 
+test("registriere sollte bei einer kaputten alten Registry abbrechen, ohne die Nutzer-Registry anzulegen", () => {
+  const xdg = temp("xdg-");
+  setze("XDG_CONFIG_HOME", xdg);
+  setze("BRAIN_REGISTRY", undefined);
+  setze("BRAIN_REGISTRY_STANDARD", undefined);
+  const alt = join(temp("alt-"), "registry.json");
+  writeFileSync(alt, "{ kaputt");
+  const neu = brain("neu");
+
+  assert.throws(() => registriere(neu, undefined, false, alt), /kein gültiges JSON/);
+
+  assert.equal(existsSync(join(xdg, "brain-engine", "registry.json")), false);
+  assert.equal(readFileSync(alt, "utf8"), "{ kaputt");
+});
+
+test("registriere sollte bei einem anderen Port als dem schon vergebenen abbrechen und die Registry unverändert lassen", () => {
+  const registry = join(temp("reg-port-"), "registry.json");
+  setze("BRAIN_REGISTRY", registry);
+  const alt = join(temp("alt-"), "registry.json");
+  const wurzel = brain("port");
+  registriere(wurzel, undefined, false, alt, 40000);
+  const vorher = readFileSync(registry, "utf8");
+
+  assert.throws(() => registriere(wurzel, undefined, false, alt, 40001), /hat schon den Brain-Port 40000/);
+
+  assert.equal(readFileSync(registry, "utf8"), vorher);
+});
+
 test("fehlende Registry ist leer; altPfad zeigt in den Engine-Klon", () => {
   setze("BRAIN_REGISTRY", join(temp("leer-"), "nicht-da.json"));
   assert.deepEqual(ladeRegistryOderLeer().brains, []);
