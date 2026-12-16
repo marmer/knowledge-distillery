@@ -204,3 +204,45 @@ test("marken-umbenennen: falsche Aufrufe → Abbruch, nichts geändert", () => {
   }
   assert.equal(lies(repo, "content/a.md"), vorher);
 });
+
+test("ein altes log.md mit Überschriften zwischen den Einträgen übernimmt nur die Listenpunkte", () => {
+  const alt = `---
+title: Log
+description: Chronologisches Protokoll
+---
+
+## 2026-02-01
+
+### Nebenbei
+
+- Einziger Eintrag.
+`;
+  const repo = neuesRepo({ "content/log.md": alt });
+
+  brainCli(repo, "aufbereiten");
+
+  assert.deepEqual(readdirSync(join(repo, "protokoll")), ["2026-02-01T000000Z-alt-001.md"]);
+  assert.equal(lies(repo, "protokoll/2026-02-01T000000Z-alt-001.md"), "Einziger Eintrag.\n");
+});
+
+test("ein altes log.md übernimmt einen Eintrag nicht neu, wenn seine Datei schon existiert", () => {
+  const alt = `---
+title: Log
+description: Chronologisches Protokoll
+---
+
+## 2026-02-01
+
+- Alt.
+`;
+  const repo = neuesRepo({
+    "content/log.md": alt,
+    "protokoll/2026-02-01T000000Z-alt-001.md": "Vorhanden.\n",
+  });
+
+  brainCli(repo, "aufbereiten");
+
+  assert.equal(lies(repo, "protokoll/2026-02-01T000000Z-alt-001.md"), "Vorhanden.\n");
+  assert.equal(readdirSync(join(repo, "protokoll")).length, 1);
+  assert.match(lies(repo, "content/log.md"), /^- Vorhanden\.$/m);
+});
