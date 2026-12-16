@@ -1,6 +1,7 @@
 # SonarCloud-Analyse mit Quality Gate (Ticket #436, ADR 0010). Läuft als Job sonar aus ci.yml (workflow_call,
 # damit ci-ok ihn abdeckt) und nur dort: kein eigener pull_request-/push-Trigger, sonst liefe alles doppelt.
-# Das Gate prüft nur neuen Code ("Sonar way"); Bestandscode blockiert nicht. Wöchentlich läuft die Analyse zusätzlich
+# Das Quality Gate prüft neuen Code ("Sonar way"); der Schritt "Sonar-Bestand prüfen" (Ticket #30) prüft zusätzlich
+# den Gesamtbestand hart auf main (tests/sonar_bestand.py). Wöchentlich läuft die Analyse zusätzlich
 # allein auf main (schedule), damit neue Sonar-Regeln auch ohne Code-Änderung auffallen. Bei schedule, push auf main
 # und workflow_dispatch MUSS SONAR_TOKEN vorhanden sein (sonst scheitert der Job); übersprungen wird nur bei PRs
 # aus Forks und von Dependabot (ADR 0010, Entscheidung 7).
@@ -76,3 +77,18 @@ jobs:
         timeout-minutes: 10
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      # Bestands-Gate (Ticket #30): prüft nach dem Quality Gate den Gesamtbestand per API. Auf main und bei
+      # Wochen-/manuellen Läufen hart (0 Bugs, 0 Schwachstellen, 0 BLOCKER/CRITICAL, alle Hotspots geprüft).
+      # Auf PRs nur gegen den Stand von main (nicht-verschlechternd), damit behebende PRs nicht an Funden
+      # blockieren, die erst mit ihrem Merge verschwinden. Fehler des Schritts sind rot (ci-ok scheitert).
+      - name: Sonar-Bestand prüfen (Gesamtbestand)
+        if: env.HAT_TOKEN == 'true'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          PR_NUMMER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            python3 tests/sonar_bestand.py --pr "$PR_NUMMER"
+          else
+            python3 tests/sonar_bestand.py --branch "$GITHUB_REF_NAME"
+          fi
