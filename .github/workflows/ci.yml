@@ -86,9 +86,11 @@ jobs:
         run: ./brain test --host
 
   images:
+    # Vorübergehend abgeschaltet (Ticket #95): die Runner können sich bei Docker Hub nicht anmelden.
+    # Rückbau laut #95: if: needs.changes.outputs.voll == 'true' wiederherstellen.
     name: images (${{ matrix.image }})
     needs: [changes]
-    if: needs.changes.outputs.voll == 'true'
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -128,8 +130,10 @@ jobs:
     name: image-scan
     # Trivy und Syft in eigener Datei (image-scan.yml), hier eingehängt, damit ci-ok sie abdeckt.
     # Bei Doku-only-Pull Requests übersprungen (Ticket #29): der eigenständige Wochenlauf bleibt voll.
+    # Vorübergehend abgeschaltet (Ticket #95): die Runner können sich bei Docker Hub nicht anmelden.
+    # Rückbau laut #95: if: needs.changes.outputs.voll == 'true' wiederherstellen.
     needs: [changes]
-    if: needs.changes.outputs.voll == 'true'
+    if: false
     uses: ./.github/workflows/image-scan.yml
     permissions:
       contents: read
