@@ -1,7 +1,10 @@
 FROM node:26.14.0-slim
 
 # Werkzeuge für Klon und Plugin-Installation
+# passwd/login.defs gezielt auf den Fix-Stand heben (CVE-2026-150246). Der Befehl muss sich ändern, damit
+# die Schicht neu gebaut wird; eine gecachte Schicht hielte den alten Stand fest.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --only-upgrade --no-install-recommends passwd login.defs \
     && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
@@ -12,7 +15,11 @@ RUN git clone --depth 1 --branch "${QUARTZ_VERSION}" https://github.com/jackyzha
     && rm -rf .git content \
     && mkdir content \
     && npm ci \
-    && npx quartz plugin install
+    && npx quartz plugin install \
+    && npm uninstall --no-save typescript
+# Der TypeScript-Compiler (native tsc, gebaut mit Go-Laufzeit) wird zur Laufzeit nicht gebraucht: Quartz
+# baut über tsx und esbuild, quartz/ importiert typescript nicht. Ohne ihn entfällt der Go-Fund im Image
+# (CVE-2026-97044 ff.), bis Quartz selbst eine gefixte Version liefert.
 
 # Lesbare Eigenschaften: note-properties zeigt Objekte im Frontmatter (generated,
 # Einträge von verified) als JSON. Der Patch ersetzt das durch "by · at" mit der
