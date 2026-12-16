@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { waehleAus, type ExterneDatei } from "../src/quellen/extern.ts";
 import { BRAIN_CLI, lies, neuesRepo, schreibe, brainCli, brainCliJson } from "./hilfen.ts";
 
 type Eintrag = { quelle: string; pfad: string; status: string; fassung: string; vorige?: string; original?: string };
@@ -184,4 +185,21 @@ test("--extern: ungültiger Eintrag → Abbruch mit Zeilennummer", () => {
 
   assert.notEqual(r.code, 0);
   assert.match(r.stderr, /Zeile 1/);
+});
+
+test("waehleAus sollte einen Ordner mit abschließenden Schrägstrichen in der Auswahl treffen, nur seine Dateien", () => {
+  const dateien: ExterneDatei[] = [
+    { pfad: "extern:ablage/abc", name: "x", original: "/o/ablage/unter/x.md", ort: "ablage/unter/x.md" },
+    { pfad: "extern:andere", name: "y", original: "/o/andere.md", ort: "andere.md" },
+  ];
+
+  for (const auswahl of ["ablage", "ablage/", "ablage///"]) {
+    const treffer = waehleAus(dateien, [auswahl], { quellen: [] });
+
+    assert.deepEqual(
+      treffer.map((d) => d.ort),
+      ["ablage/unter/x.md"],
+      auswahl,
+    );
+  }
 });

@@ -104,7 +104,7 @@ export function waehleAus(dateien: ExterneDatei[], auswahl: string[], register: 
   if (auswahl.length === 0) return dateien;
   const orte = auswahl.map((a) => registerOrt(a, register));
   const trifft = (d: ExterneDatei, a: string, ort: string | undefined) =>
-    ort !== undefined ? d.pfad === ort : d.ort === a || d.ort.startsWith(`${a.replace(/\/+$/, "")}/`);
+    ort !== undefined ? d.pfad === ort : d.ort === a || d.ort.startsWith(`${ohneEndSchraegstriche(a)}/`);
   const ohneTreffer = auswahl.filter((a, i) => !dateien.some((d) => trifft(d, a, orte[i])));
   if (ohneTreffer.length > 0) {
     throw new Abbruch(
@@ -116,6 +116,13 @@ export function waehleAus(dateien: ExterneDatei[], auswahl: string[], register: 
 }
 
 /** Register-Ort zu quelle:<id> bzw. extern:…; undefined für eine Auswahl nach Ort im Ordner. */
+/** Schrägstriche am Ende abschneiden (wie /\/+$/), ohne Regex: die Regex wäre bei langen Folgen quadratisch. */
+function ohneEndSchraegstriche(text: string): string {
+  let ende = text.length;
+  while (ende > 0 && text[ende - 1] === "/") ende--;
+  return text.slice(0, ende);
+}
+
 function registerOrt(auswahl: string, register: Register): string | undefined {
   if (istExtern(auswahl)) return auswahl;
   if (!auswahl.startsWith(QUELLE)) return undefined;

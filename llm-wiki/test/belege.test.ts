@@ -172,3 +172,53 @@ test("Fußnote ohne Definition und ohne sources[].id → ein Befund fussnoten", 
   );
   assert.match(liste[0].meldung, /ws-fehlt/);
 });
+
+for (const [fall, richtig, falsch] of [
+  ["deutsche Anführungszeichen", "„Wissen vor Werkzeug“", "„Wissen statt Werkzeug“"],
+  ["englische Anführungszeichen", "“Wissen vor Werkzeug”", "“Wissen statt Werkzeug”"],
+  ["französische Anführungszeichen", "»Wissen vor Werkzeug«", "»Wissen statt Werkzeug«"],
+  ["gerade Anführungszeichen", '"Wissen vor Werkzeug"', '"Wissen statt Werkzeug"'],
+  ["gemischte Anführungszeichen „”", "„Wissen vor Werkzeug”", "„Wissen statt Werkzeug”"],
+]) {
+  test(`Zitat in ${fall} wird wörtlich geprüft: richtig keine Befunde, falsch ein Befund woertlich`, () => {
+    const belege = [{ id: "ws-1", stelle: "Abschnitt 1.2" }];
+    const kopf = "[^ws-1]: Workshop, Abschnitt 1.2\n";
+
+    assert.deepEqual(pruefe(belege, `Leitsatz: ${richtig}.[^ws-1]\n\n${kopf}`), []);
+    const liste = pruefe(belege, `Leitsatz: ${falsch}.[^ws-1]\n\n${kopf}`);
+    assert.deepEqual(
+      liste.map((b) => b.regel),
+      ["woertlich"],
+      JSON.stringify(liste),
+    );
+  });
+}
+
+test("Zitat ohne schließendes Anführungszeichen zählt nicht als Zitat, seine Zahlen werden geprüft", () => {
+  const liste = pruefe(
+    [{ id: "ws-1", stelle: "Abschnitt 1.2" }],
+    "Leitsatz: „Wissen vor Werkzeug, 17 Dinge.[^ws-1]\n\n[^ws-1]: Workshop, Abschnitt 1.2\n",
+  );
+
+  assert.deepEqual(
+    liste.map((b) => b.regel),
+    ["woertlich"],
+    JSON.stringify(liste),
+  );
+  assert.match(liste[0].meldung, /17/);
+});
+
+test("mehrere Zitate in einer Aussage werden einzeln geprüft, auch nach einem offenen Anführungszeichen", () => {
+  const liste = pruefe(
+    [{ id: "ws-1", stelle: "Abschnitt 1.2" }],
+    "„Offen „Wissen vor Werkzeug“ und „Wissen statt Werkzeug“.[^ws-1]\n\n[^ws-1]: Workshop, Abschnitt 1.2\n",
+  );
+
+  // Das erste „ umfasst das innere „ (wie bisher): zwei Zitate, beide nicht in der Stelle.
+  assert.deepEqual(
+    liste.map((b) => b.regel),
+    ["woertlich", "woertlich"],
+    JSON.stringify(liste),
+  );
+  assert.match(liste[1].meldung, /Wissen statt Werkzeug/);
+});

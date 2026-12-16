@@ -103,3 +103,21 @@ Absatz mit 42.
   assert.ok(text.includes("<svg"), text);
   assert.ok(text.includes("Absatz mit 42."), text);
 });
+
+test("Miro-SVG: ein `<` im Text schluckt bis zum nächsten `>`, Tags fallen weg (Grenzfälle für die Tag-Entfernung)", () => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg"><g>
+<textArea id="d" data-miro-id="d" x="4" y="4" width="50" height="20">&lt;p&gt;a &lt; b &lt; c &gt; d&lt;/p&gt;</textArea>
+<textArea id="e" data-miro-id="e" x="5" y="5" width="50" height="20">&lt;p&gt;x &lt; y&lt;/p&gt;</textArea>
+</g></svg>
+`;
+  const repo = neuesRepo({ "raw/wand.md": svg });
+  const [e] = brainCliJson<{ fassung: string }[]>(repo, "fassungen");
+  const r = brainCli(repo, "auszug", e.fassung);
+
+  assert.equal(r.code, 0, r.stderr);
+  const text = lies(repo, r.stdout.trim());
+  // „a < b < c > d“: der Bereich von dem ersten < bis zum > fällt weg, danach bleibt „d“.
+  assert.ok(text.includes("[Textfeld] a d\n"), text);
+  // „x < y</p>“: das < reicht bis zum > von </p>, es bleibt „x“.
+  assert.ok(text.includes("[Textfeld] x\n"), text);
+});

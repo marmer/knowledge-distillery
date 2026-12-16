@@ -219,10 +219,19 @@ export function ladeRegistryOderLeer(datei: string = registryPfad()): Registry {
   return existsSync(datei) ? ladeRegistry(datei) : { brains: [] };
 }
 
+/** Striche am Anfang und Ende abschneiden (wie /^-+|-+$/g), ohne Regex: das Endmuster wäre bei langen Strich-Folgen quadratisch. */
+function ohneRandStriche(text: string): string {
+  let anfang = 0;
+  let ende = text.length;
+  while (anfang < ende && text[anfang] === "-") anfang++;
+  while (ende > anfang && text[ende - 1] === "-") ende--;
+  return text.slice(anfang, ende);
+}
+
 /** Registry-Name aus einem Text (Titel der Oberfläche oder Ordnername): Umlaute aufgelöst, Kleinbuchstaben,
  * alles andere zu „-“. Leer, wenn nichts Brauchbares übrig bleibt. */
 export function namenAus(text: string): string {
-  return text
+  const roh = text
     .replaceAll("ä", "ae")
     .replaceAll("ö", "oe")
     .replaceAll("ü", "ue")
@@ -233,8 +242,8 @@ export function namenAus(text: string): string {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replace(/[^a-z0-9]+/g, "-");
+  return ohneRandStriche(roh);
 }
 
 /** Name für ein Brain: ausdrücklich gewählt, sonst aus oberflaeche.titel der Konfiguration, sonst aus dem Ordnernamen. */
