@@ -357,6 +357,28 @@ test("xlsx: ein Backslash vor | in einer Zelle bleibt wörtlich, das | wird trot
   assert.ok(lies(repo, r.stdout.trim()).includes(String.raw`a\\\|b`));
 });
 
+test("xlsx: mehrere Backslashes vor | werden alle verdoppelt; ein Backslash ohne | am Zellenende bleibt unverändert", () => {
+  const repo = neuesRepo({
+    "raw/plan.xlsx": xlsx([
+      {
+        name: "Plan",
+        zeilen: [
+          ["Pfad", "Wert"],
+          ["a\\\\|b", "x"],
+          ["C:\\", "y"],
+        ],
+      },
+    ]),
+  });
+
+  const r = brainCli(repo, "auszug", fassungVon(repo));
+
+  assert.equal(r.code, 0, r.stderr);
+  const text = lies(repo, r.stdout.trim());
+  assert.ok(text.includes(`a${"\\".repeat(5)}|b`), "zwei Backslashes → vier, dann \\| (fünf insgesamt)");
+  assert.ok(text.includes("| C:\\ | y |"), "Backslash ohne | bleibt wörtlich");
+});
+
 test("auszug einer PlantUML-Datei (puml) → Abschnitte wie bei Markdown", () => {
   const repo = neuesRepo({ "raw/diagramm.puml": "@startuml\nBenutzer -> System: Anmeldung\n@enduml\n" });
   const fassung = fassungVon(repo);
@@ -409,6 +431,29 @@ test("auszug einer leeren Vorlage (nur Überschriften) → Pfad, Hinweis und Exi
   assert.equal(r.code, 4);
   assert.match(r.stdout.trim(), /^\.brain\/auszuege\/vorlage\/[0-9a-f]{12}\.md$/);
   assert.match(r.stderr, /enthält keinen Text außer Überschriften/);
+});
+
+test("Markdown-Vorlage nur mit Kommentaren und Überschriften → Exit-Code 4", () => {
+  const repo = neuesRepo({
+    "raw/formular.md":
+      "<!-- Vorlage, bitte ausfüllen -->\n\n# Protokoll\n\n## Teilnehmende\n\n<!-- hier eintragen -->\n",
+  });
+
+  const r = brainCli(repo, "auszug", fassungVon(repo));
+
+  assert.equal(r.code, 4, r.stdout);
+  assert.match(r.stderr, /enthält keinen Text außer Überschriften/);
+});
+
+test("Markdown mit Text nach einem Kopfkommentar → kein Leer-Befund", () => {
+  const repo = neuesRepo({
+    "raw/notiz.md": "<!-- Stand: 2026 -->\n\n# Notiz\n\nDer Plan steht.\n<!-- Ende -->\n",
+  });
+
+  const r = brainCli(repo, "auszug", fassungVon(repo));
+
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(lies(repo, r.stdout.trim()), /Der Plan steht\./);
 });
 
 test("auszug für unbekannte Fassung → klare Meldung", () => {

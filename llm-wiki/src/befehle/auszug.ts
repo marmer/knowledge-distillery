@@ -83,13 +83,18 @@ function istKopfkommentar(zeile: string): boolean {
   return t.length >= "<!---->".length && t.startsWith("<!--") && t.endsWith("-->");
 }
 
+/** Leere Zeile, Stellenmarke `[Stelle: …]` oder Überschrift (1 bis 6 `#` und ein Leerzeichen). */
+function istLeerOderMarkeOderUeberschrift(zeile: string): boolean {
+  const t = zeile.trim();
+  return t === "" || (t.startsWith("[Stelle: ") && t.endsWith("]")) || /^#{1,6}\s/.test(t);
+}
+
 /** Gibt es Text außer Kopfkommentar, Stellenmarken und Überschriften? */
 function hatText(auszug: string): boolean {
   return auszug
     .split("\n")
     .some(
-      (zeile) =>
-        !(istKopfkommentar(zeile) || /^\s*(\[Stelle: .*\]|#{1,6}\s.*)?\s*$/.test(zeile)) && /[\p{L}\p{N}]/u.test(zeile),
+      (zeile) => !(istKopfkommentar(zeile) || istLeerOderMarkeOderUeberschrift(zeile)) && /[\p{L}\p{N}]/u.test(zeile),
     );
 }
 
