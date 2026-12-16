@@ -142,7 +142,8 @@ def test_ungueltiger_worker_gibt_klare_meldung_vor_jeder_venv_arbeit(tmp_path: P
     for wert in ("abc", "0", "-2", "2x", "1.5", "25x", "44;ls", "4;ls", "007"):
         r = _lauf(repo, tmp_path, BRAIN_TEST_WORKER=wert)
         assert r.returncode != 0, wert
-        assert "BRAIN_TEST_WORKER" in r.stderr and wert in r.stderr, r.stderr
+        assert "BRAIN_TEST_WORKER" in r.stderr, r.stderr
+        assert wert in r.stderr, r.stderr
         assert "Traceback" not in r.stderr
         assert not (repo / ".brain").exists(), "venv-Arbeit vor der Pruefung"
 
