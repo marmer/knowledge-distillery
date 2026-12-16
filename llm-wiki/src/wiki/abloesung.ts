@@ -2,6 +2,7 @@
 // Einzige Stelle der Regel; pruefen und hinweise nutzen sie.
 import { istInhaltsseite, type Seite } from "./seiten.ts";
 import { zielDatei } from "./verweise.ts";
+import { wertText } from "./wert.ts";
 
 export const STATUSWERTE = ["draft", "stable", "deprecated"] as const;
 
@@ -9,7 +10,7 @@ export const STATUSWERTE = ["draft", "stable", "deprecated"] as const;
 export function textfeld(seite: Seite, feld: string): string | null {
   const wert = seite.frontmatter?.[feld];
   if (wert === undefined || wert === null) return null;
-  const text = String(wert).trim();
+  const text = wertText(wert).trim();
   return text === "" ? null : text;
 }
 

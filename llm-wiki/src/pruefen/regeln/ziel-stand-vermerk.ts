@@ -5,6 +5,7 @@ import type { Befund, Regel } from "../regel.ts";
 import type { Seite } from "../../wiki/seiten.ts";
 import { felder } from "../../felder.ts";
 import { quellenseiten, zielSeite, zielStand } from "../../wiki/ziel-stand.ts";
+import { wertText } from "../../wiki/wert.ts";
 
 const REGEL = "ziel-stand-vermerk";
 
@@ -26,7 +27,7 @@ function fehlerImVermerk(quelle: Seite, aktuell: number | undefined): string | u
   const roh = quelle.frontmatter?.[felder.zielStand];
   if (roh === undefined) return undefined;
   const vermerk = zielStand(quelle);
-  if (vermerk === undefined) return `${felder.zielStand} (${String(roh)}) ist keine ganze Zahl ab 1.`;
+  if (vermerk === undefined) return `${felder.zielStand} (${wertText(roh, "null")}) ist keine ganze Zahl ab 1.`;
   if (aktuell !== undefined && vermerk > aktuell) {
     return `${felder.zielStand} (${vermerk}) ist größer als der Stand der Ziel-Seite (${aktuell}). Beim Ingest und Nach-Ingest den Stand der Ziel-Seite übernehmen.`;
   }

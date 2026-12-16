@@ -7,6 +7,7 @@ import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { parse } from "yaml";
 import { CONTENT, absolut } from "../wurzel.ts";
+import { wertText } from "./wert.ts";
 
 /** Von OKF reservierte Dateinamen; sie sind keine Inhaltsseiten (Concepts). */
 export const RESERVIERT = new Set(["index.md", "log.md"]);
@@ -41,7 +42,7 @@ export const SEITENTYP = {
 
 /** Frontmatter `type` der Seite, "" ohne Angabe. */
 export function seitentyp(seite: Seite): string {
-  return String(seite.frontmatter?.type ?? "");
+  return wertText(seite.frontmatter?.type);
 }
 
 /** Inhaltsseiten eines Typs. */

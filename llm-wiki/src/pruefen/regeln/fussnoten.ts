@@ -3,6 +3,7 @@
 import { visit } from "unist-util-visit";
 import type { Befund, Regel } from "../regel.ts";
 import { istInhaltsseite } from "../../wiki/seiten.ts";
+import { wertText } from "../../wiki/wert.ts";
 
 const ROHE_FUSSNOTE = /\[\^([^\]\s]+)\]/g;
 
@@ -13,7 +14,7 @@ export const fussnoten: Regel = {
     for (const seite of seiten.filter(istInhaltsseite)) {
       const sources = seite.frontmatter?.sources;
       if (!Array.isArray(sources)) continue; // meldet die Regel frontmatter
-      const ids = new Set(sources.map((q) => String((q as { id?: unknown } | null)?.id ?? "")));
+      const ids = new Set(sources.map((q) => wertText((q as { id?: unknown } | null)?.id)));
       const labels = new Set<string>();
       visit(seite.baum, (knoten) => {
         if (knoten.type === "footnoteReference" || knoten.type === "footnoteDefinition") {

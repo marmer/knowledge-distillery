@@ -2,6 +2,7 @@
 // Einzige Stelle der Regel; Kennzahlen, Hinweise und die Oberfläche nutzen sie.
 import { SEITENTYP, istInhaltsseite, seitentyp, type Seite } from "./seiten.ts";
 import { zeitwert } from "./zeit.ts";
+import { wertText } from "./wert.ts";
 
 export type Vertrauensstufe = "ungeprueft" | "maschinell" | "menschlich";
 
@@ -24,7 +25,7 @@ export function vertrauensstufe(frontmatter: Record<string, unknown> | null | un
     return !Number.isNaN(at) && (Number.isNaN(erzeugt) || at >= erzeugt);
   });
   if (aktuell.length === 0) return "ungeprueft";
-  return aktuell.some((e) => String(e?.by ?? "").startsWith("human:")) ? "menschlich" : "maschinell";
+  return aktuell.find((e) => wertText(e?.by).startsWith("human:")) !== undefined ? "menschlich" : "maschinell";
 }
 
 /** Seiten, die in die Zählung der Stufen eingehen: Inhaltsseiten ohne Prüfkorb und Retro. */
