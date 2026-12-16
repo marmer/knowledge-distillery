@@ -82,24 +82,7 @@ export function istAltesLog(wurzel: string): boolean {
  */
 export function uebernehmeAltesLog(wurzel: string): string[] {
   if (!istAltesLog(wurzel)) return [];
-  const eintragsliste: { tag: string; zeilen: string[] }[] = [];
-  let tag = UNDATIERT;
-  for (const zeile of readFileSync(absolut(wurzel, LOG), "utf8").split("\n")) {
-    const kopf = /^## (?:(\d{4}-\d\d-\d\d)|Ohne Datum)\s*$/.exec(zeile);
-    if (kopf) {
-      tag = kopf[1] ?? UNDATIERT;
-      continue;
-    }
-    if (/^#{1,6} /.test(zeile)) continue;
-    if (zeile.trim() === "" || zeile === "---" || /^(title|description):/.test(zeile)) continue;
-    const punkt = /^[-*] (.*)$/.exec(zeile);
-    const letzter = eintragsliste.at(-1);
-    if (punkt) {
-      eintragsliste.push({ tag, zeilen: [punkt[1]] });
-    } else if (letzter && letzter.tag === tag) {
-      letzter.zeilen.push(zeile.replace(/^ {1,2}/, ""));
-    }
-  }
+  const eintragsliste = altesLogEintraege(readFileSync(absolut(wurzel, LOG), "utf8"));
   const neu: string[] = [];
   const nr = new Map<string, number>();
   for (const e of eintragsliste) nr.set(e.tag, (nr.get(e.tag) ?? 0) + 1);
@@ -113,4 +96,31 @@ export function uebernehmeAltesLog(wurzel: string): string[] {
     neu.push(datei);
   }
   return neu;
+}
+
+/** Listenelemente eines alten log.md mit ihrem Tag; Fortsetzungszeilen gehören zum davor stehenden Element. */
+function altesLogEintraege(text: string): { tag: string; zeilen: string[] }[] {
+  const eintragsliste: { tag: string; zeilen: string[] }[] = [];
+  let tag = UNDATIERT;
+  for (const zeile of text.split("\n")) {
+    const kopf = /^## (?:(\d{4}-\d\d-\d\d)|Ohne Datum)\s*$/.exec(zeile);
+    if (kopf) {
+      tag = kopf[1] ?? UNDATIERT;
+      continue;
+    }
+    if (istRauschen(zeile)) continue;
+    const punkt = /^[-*] (.*)$/.exec(zeile);
+    const letzter = eintragsliste.at(-1);
+    if (punkt) {
+      eintragsliste.push({ tag, zeilen: [punkt[1]] });
+    } else if (letzter && letzter.tag === tag) {
+      letzter.zeilen.push(zeile.replace(/^ {1,2}/, ""));
+    }
+  }
+  return eintragsliste;
+}
+
+/** Überschriften, Leerzeilen und der Kopf (Frontmatter) eines alten log.md zählen nicht als Eintrag. */
+function istRauschen(zeile: string): boolean {
+  return /^#{1,6} /.test(zeile) || zeile.trim() === "" || zeile === "---" || /^(title|description):/.test(zeile);
 }
