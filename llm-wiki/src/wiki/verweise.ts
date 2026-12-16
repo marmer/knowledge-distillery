@@ -34,9 +34,21 @@ export function verweiseDerSeite(wurzel: string, seite: Seite): Verweis[] {
   return verweise;
 }
 
+/**
+ * Fragment und Abfrage abschneiden (wie /[#?].*$/): ab dem ersten # oder ?, das hinter dem letzten Zeilenende-Zeichen
+ * steht. Ohne Regex, damit die Suche bei vielen # nicht quadratisch wird.
+ */
+function ohneFragmentUndAbfrage(url: string): string {
+  const letzterUmbruch = Math.max(...["\n", "\r", "\u2028", "\u2029"].map((z) => url.lastIndexOf(z)));
+  for (let i = letzterUmbruch + 1; i < url.length; i++) {
+    if (url[i] === "#" || url[i] === "?") return url.slice(0, i);
+  }
+  return url;
+}
+
 /** Ziel relativ zu content/ oder null, wenn es content/ verlässt. */
 function aufloesen(url: string, ordner: string): string | null {
-  let pfad = url.replace(/[#?].*$/, "");
+  let pfad = ohneFragmentUndAbfrage(url);
   try {
     pfad = decodeURI(pfad);
   } catch {

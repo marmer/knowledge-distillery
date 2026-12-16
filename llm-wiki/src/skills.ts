@@ -59,9 +59,10 @@ export function skillAnleitung(name: string, ordner: string = KATALOG): string {
 
 function beschreibung(name: string, ordner: string): string {
   const quelle = readFileSync(join(ordner, name, ANLEITUNG), "utf8");
-  const treffer = /^description:[ \t]*(.*)$/m.exec(quelle);
-  if (!treffer?.[1]) throw new Error(`Skill ${name}: Feld description fehlt in ${ANLEITUNG}`);
-  return treffer[1];
+  const treffer = /^description:(.*)$/m.exec(quelle);
+  const wert = treffer?.[1]?.replace(/^[ \t]+/, "");
+  if (!wert) throw new Error(`Skill ${name}: Feld description fehlt in ${ANLEITUNG}`);
+  return wert;
 }
 
 /** Soll-Inhalt des Stubs: nur Name, Beschreibung und der Verweis auf den Befehl. */

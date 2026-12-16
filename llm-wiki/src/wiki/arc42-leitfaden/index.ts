@@ -39,7 +39,7 @@ export function vorgabenDerZiel(ziel: Seite | undefined): Map<number, Vorgabe> {
       imAbschnitt = toString(knoten).trim().toLowerCase() === ZIEL_ABSCHNITT.toLowerCase();
       aktuell = undefined;
     } else if (imAbschnitt && knoten.type === "heading" && knoten.depth === 3) {
-      const treffer = /^kapitel\s+(\d+)\s*(?:\((erg[äa]nzen|[üu]berschreiben)\))?\s*$/i.exec(toString(knoten).trim());
+      const treffer = /^kapitel\s+(\d+)(?:\s*\((erg[äa]nzen|[üu]berschreiben)\))?\s*$/i.exec(toString(knoten).trim());
       aktuell = undefined;
       if (treffer) {
         const zusatz = treffer[2]?.toLowerCase() ?? "";

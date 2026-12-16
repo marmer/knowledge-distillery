@@ -68,7 +68,8 @@ function markdownDateien(ordner: string, praefix: string): string[] {
 function felderUmbenennen(text: string): string {
   const treffer = /^---\r?\n[\s\S]*?\r?\n---(?=\r?\n|$)/.exec(text);
   if (!treffer) return text;
-  const neu = treffer[0].replace(/^(\s*(?:-\s+)?)x-wiki-/gm, "$1x-brain-");
+  // Leerraum nur innerhalb einer Zeile (wie \s ohne Zeilenumbruch): über Zeilen hinweg würde die Suche quadratisch.
+  const neu = treffer[0].replace(/^([^\S\r\n]*(?:-[^\S\r\n]+)?)x-wiki-/gm, "$1x-brain-");
   return neu + text.slice(treffer[0].length);
 }
 

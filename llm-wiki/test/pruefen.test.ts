@@ -271,3 +271,18 @@ Keine offenen Vorschläge.
   assert.deepEqual(liste, []);
   assert.equal(code, 0);
 });
+
+test("verweise sollte Fragment und Abfrage abschneiden, auch bei mehreren # und ?", () => {
+  const repo = gueltigesWiki();
+  schreibe(repo, {
+    "content/quellen/beispiel.md": seite({
+      koerper: "Gut: [a](/index.md#abschnitt?x=1#y), [b](/index.md?#).\nDefekt: [x](/fehlt.md#a?b).\n",
+    }),
+  });
+
+  const { befunde: liste } = befunde(repo);
+
+  assert.equal(liste.length, 1, JSON.stringify(liste));
+  assert.equal(liste[0].regel, "verweise");
+  assert.match(liste[0].meldung, /\/fehlt\.md/);
+});

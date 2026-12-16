@@ -115,3 +115,16 @@ test("neue Marke ohne aufbereiten → pruefen meldet veralteten Prüfkorb; stabi
     [["pruefkorb-aktuell", "content/pruefkorb.md"]],
   );
 });
+
+test("Prüfkorb sollte den Titel einer Marke mit Leerraum im Kopf und vor Satzzeichen glätten", () => {
+  const repo = neuesRepo({
+    "content/komponenten/altsystem.md": seite(
+      "Altsystem",
+      "> [!widerspruch]   \t W-1    Anzahl   der Nachbarsysteme ,  nennt drei\n> Workshop A nennt drei.\n",
+    ),
+  });
+
+  brainCli(repo, "aufbereiten");
+
+  assert.match(lies(repo, "content/pruefkorb.md"), /^\* \*\*W-1 – Anzahl der Nachbarsysteme, nennt drei\*\*$/m);
+});

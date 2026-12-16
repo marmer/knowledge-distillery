@@ -18,7 +18,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { katalog, skillAnleitung } from "../src/skills.ts";
+import { katalog, skillAnleitung, stubInhalt } from "../src/skills.ts";
 import { fixtureBrain } from "./fixture-brain.ts";
 import { lies, brainCli } from "./hilfen.ts";
 
@@ -319,3 +319,22 @@ function linkIst(pfad: string, ziel: string): boolean {
     return false;
   }
 }
+
+test("stubInhalt sollte die Beschreibung mit ihrem Leerraum am Ende übernehmen, aber den Leerraum am Anfang abschneiden", () => {
+  const ordner = mkdtempSync(join(tmpdir(), "skill-beschreibung-"));
+  mkdirSync(join(ordner, "beispiel"));
+  writeFileSync(
+    join(ordner, "beispiel", "SKILL.md"),
+    "---\nname: beispiel\ndescription:   Beschreibung mit Leerraum  \n---\n",
+  );
+
+  assert.match(stubInhalt("beispiel", ordner), /^description: Beschreibung mit Leerraum {2}$/m);
+});
+
+test("stubInhalt sollte bei leerer Beschreibung abbrechen, auch wenn nur Leerraum dasteht", () => {
+  const ordner = mkdtempSync(join(tmpdir(), "skill-leer-"));
+  mkdirSync(join(ordner, "leer"));
+  writeFileSync(join(ordner, "leer", "SKILL.md"), "---\nname: leer\ndescription:    \n---\n");
+
+  assert.throws(() => stubInhalt("leer", ordner), /description fehlt/);
+});

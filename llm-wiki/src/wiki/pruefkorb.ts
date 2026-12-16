@@ -25,7 +25,8 @@ export const PRUEFZEICHEN = { widerspruch: "W", unbelegt: "U" } as const;
 
 export type Marke = { art: Art; seite: Seite; kennung: string | null; titel: string; text: string };
 
-const KOPFZEILE = /^\[!(widerspruch|unbelegt)\][+-]?[ \t]*(.*)$/i;
+// Der Leerraum vor dem Titel steht nicht im Muster; einzeilig() schneidet ihn ohnehin ab.
+const KOPFZEILE = /^\[!(widerspruch|unbelegt)\][+-]?(.*)$/i;
 /** Die feste Kennung hinter dem Callout-Typ: W-<nr> (widerspruch), U-<nr> (unbelegt). */
 const KENNUNG = /^([WU])-(\d+)(?![\w-])[ \t:]*/;
 /** Quartz zeigt nur den Titel; er beginnt deshalb mit der Art. Im Prüfkorb steht die Art schon als Überschrift. */
@@ -184,6 +185,6 @@ function einzeilig(text: string): string {
   return text
     .replace(/\[\^[^\]\s]+\]/g, "")
     .replace(/\s+/g, " ")
-    .replace(/\s+([.,;:])/g, "$1")
+    .replace(/ ([.,;:])/g, "$1")
     .trim();
 }
