@@ -6,6 +6,8 @@
 
 # Wiki-Werkzeuge: Abhängigkeiten liegen nur im Container
 llm-wiki/node_modules/
+# Mutation Testing (Stryker, ADR 0011): Sandbox-Kopien während eines Laufs
+.stryker-tmp/
 
 # Python-Cache
 __pycache__/

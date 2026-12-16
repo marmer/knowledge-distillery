@@ -5,6 +5,7 @@
 #   test                      mit TypeScript (tsc) für ./brain test und ./brain typecheck
 #   laufzeit-abhaengigkeiten  wie abhaengigkeiten, ohne typescript (Zwischenstufe, nie ausgeliefert)
 #   werkzeug                  Laufzeit-Image von ./brain: letzte Stufe, ohne TypeScript (ci.yml, image-scan, publish)
+# procps (ps) braucht Stryker, um Prozessbäume zu beenden (Mutation Testing, ADR 0011); ohne ps erkennt es Timeouts nicht.
 # Der TypeScript-Compiler (native tsc, Go-Laufzeit) gehört nicht ins ausgelieferte Image; ./brain wählt die
 # Stufe je Befehl (test und typecheck: test, sonst werkzeug). Der Quellcode wird nicht kopiert, sondern beim
 # Aufruf eingehängt (siehe ./brain).
@@ -14,7 +15,7 @@ FROM node:26.14.0-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da07
 # die Schicht neu gebaut wird; eine gecachte Schicht hielte den alten Stand fest.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --only-upgrade --no-install-recommends passwd login.defs \
-    && apt-get install -y --no-install-recommends git ca-certificates \
+    && apt-get install -y --no-install-recommends git ca-certificates procps \
     && rm -rf /var/lib/apt/lists/*
 
 # ruff (Lint und Format der Python-Tests, ./brain stil): exakt gepinnt, in eigener Schicht
