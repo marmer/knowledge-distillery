@@ -1,0 +1,150 @@
+// ./brain mutation (ADR 0011, Ticket #45): Auswahl der zu mutierenden Dateien und der Lauf mit ersetzter Umgebung.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Abbruch } from "../src/abbruch.ts";
+import { auswahlAus, ausfuehren, mutation, startStryker, type Umgebung } from "../src/befehle/mutation.ts";
+import type { Zuordnung } from "../src/mutation/zuordnung.ts";
+
+const z: Zuordnung = {
+  bereiche: ["src/wiki/zeit.ts", "src/wiki/verfall.ts"],
+  zuordnung: {
+    "src/wiki/zeit.ts": ["test/zeitstempel.test.ts"],
+    "src/wiki/verfall.ts": ["test/verfallsdatum.test.ts"],
+  },
+  ausgeschlossen: {},
+};
+const nurDatei = (pfad: string): string => readFileSync(pfad, "utf8");
+const keinLesen = (): string => {
+  throw new Error("nicht erwartet");
+};
+const keinStart = (): number => {
+  throw new Error("Stryker darf nicht starten");
+};
+
+function liste(zeilen: string[]): string {
+  const pfad = join(mkdtempSync(join(tmpdir(), "mutation-befehl-")), "geaendert.txt");
+  writeFileSync(pfad, zeilen.join("\n"));
+  return pfad;
+}
+
+function ausgabe(): string {
+  return mkdtempSync(join(tmpdir(), "mutation-ausgabe-"));
+}
+
+test("--wochen: alle aufgenommenen Quellen, mit Wochenlauf-Markierung", () => {
+  assert.deepEqual(auswahlAus(["--wochen"], z, keinLesen), {
+    quellen: ["src/wiki/zeit.ts", "src/wiki/verfall.ts"],
+    wochen: true,
+    inkrementell: false,
+  });
+});
+
+test("--inkrementell wird als Schalter erkannt, auch zusammen mit Dateien", () => {
+  assert.deepEqual(auswahlAus(["src/wiki/zeit.ts", "--inkrementell"], z, keinLesen), {
+    quellen: ["src/wiki/zeit.ts"],
+    wochen: false,
+    inkrementell: true,
+  });
+});
+
+test("Dateien aus der Positivliste werden genommen", () => {
+  assert.deepEqual(auswahlAus(["src/wiki/verfall.ts"], z, keinLesen).quellen, ["src/wiki/verfall.ts"]);
+});
+
+test("Datei außerhalb der Positivliste bricht ab", () => {
+  assert.throws(
+    () => auswahlAus(["src/wiki/anders.ts"], z, keinLesen),
+    (e: unknown) => e instanceof Abbruch && /Positivliste/.test(e.message),
+  );
+});
+
+test("Ohne Auswahl und mit --wochen plus Dateien bricht der Aufruf ab", () => {
+  assert.throws(() => auswahlAus([], z, keinLesen), Abbruch);
+  assert.throws(() => auswahlAus(["--wochen", "src/wiki/zeit.ts"], z, keinLesen), Abbruch);
+});
+
+test("--aus: nur llm-wiki/-Zeilen der Positivliste zählen, andere Zeilen nicht", () => {
+  const pfad = liste([
+    "README.md",
+    "llm-wiki/src/wiki/zeit.ts",
+    "llm-wiki/src/pruefen/x.ts",
+    "llm-wiki/src/wiki/verfall.ts",
+  ]);
+  assert.deepEqual(auswahlAus(["--aus", pfad], z, nurDatei).quellen, ["src/wiki/zeit.ts", "src/wiki/verfall.ts"]);
+});
+
+test("--aus ohne lesbare Liste oder ohne Pfad bricht ab", () => {
+  assert.throws(() => auswahlAus(["--aus", "/gibt/es/nicht.txt"], z, nurDatei), Abbruch);
+  assert.throws(() => auswahlAus(["--aus"], z, nurDatei), Abbruch);
+});
+
+test("ausfuehren ohne geänderte Quellen: keine Stryker-Läufe, Exit 0", () => {
+  const umgebung: Umgebung = { ausgabe: ausgabe(), starten: keinStart, lesen: nurDatei };
+  assert.equal(ausfuehren({ quellen: [], wochen: false, inkrementell: false }, z, umgebung), 0);
+});
+
+test("ausfuehren: schlägt Stryker fehl, endet der Befehl mit dessen Exit-Code und schreibt keine Zusammenfassung", () => {
+  const dir = ausgabe();
+  const umgebung: Umgebung = { ausgabe: dir, starten: () => 3, lesen: nurDatei };
+  assert.equal(ausfuehren({ quellen: ["src/wiki/zeit.ts"], wochen: false, inkrementell: false }, z, umgebung), 3);
+  assert.equal(existsSync(join(dir, "zusammenfassung.md")), false);
+});
+
+test("ausfuehren: nach einem Lauf steht die Zusammenfassung aus dem Bericht im Ausgabe-Ordner", () => {
+  const dir = ausgabe();
+  const bericht = { files: { "llm-wiki/src/wiki/zeit.ts": { mutants: [] } } };
+  const umgebung: Umgebung = {
+    ausgabe: dir,
+    starten: () => {
+      writeFileSync(join(dir, "mutation.json"), JSON.stringify(bericht));
+      return 0;
+    },
+    lesen: nurDatei,
+  };
+  assert.equal(ausfuehren({ quellen: ["src/wiki/zeit.ts"], wochen: true, inkrementell: false }, z, umgebung), 0);
+  assert.match(readFileSync(join(dir, "zusammenfassung.md"), "utf8"), /Tote Einträge/);
+});
+
+test("mutation: Argumente, Positivliste und Lauf greifen ineinander", () => {
+  const dir = ausgabe();
+  let gestartet: string[] = [];
+  const umgebung: Umgebung = {
+    ausgabe: dir,
+    starten: (auswahl) => {
+      gestartet = auswahl.quellen;
+      writeFileSync(join(dir, "mutation.json"), JSON.stringify({ files: {} }));
+      return 0;
+    },
+    lesen: nurDatei,
+  };
+  assert.equal(mutation("/unbenutzt", ["src/wiki/zeit.ts"], umgebung), 0);
+  assert.deepEqual(gestartet, ["src/wiki/zeit.ts"]);
+  assert.throws(() => mutation("/unbenutzt", ["src/nicht/da.ts"], umgebung), Abbruch);
+});
+
+test("startStryker: Aufruf mit Auswahl, --incremental und Umgebung für den Command-Runner", () => {
+  const aufrufe: { args: string[]; env: NodeJS.ProcessEnv | undefined }[] = [];
+  const fake = ((_befehl: string, args: readonly string[], optionen?: { env?: NodeJS.ProcessEnv }) => {
+    aufrufe.push({ args: [...args], env: optionen?.env });
+    return { status: 4 };
+  }) as unknown as typeof import("node:child_process").spawnSync;
+  assert.equal(startStryker({ quellen: ["src/wiki/zeit.ts"], wochen: false, inkrementell: true }, fake), 4);
+  const [aufruf] = aufrufe;
+  assert.ok(aufruf.args.includes("--incremental"));
+  assert.equal(aufruf.args[aufruf.args.indexOf("--mutate") + 1], "llm-wiki/src/wiki/zeit.ts");
+  assert.equal(aufruf.env?.BRAIN_MUTATION_QUELLEN, "src/wiki/zeit.ts");
+});
+
+test("startStryker im Wochenlauf: ohne --mutate, Config der Positivliste greift", () => {
+  let args: string[] = [];
+  const fake = ((_befehl: string, a: readonly string[]) => {
+    args = [...a];
+    return { status: null };
+  }) as unknown as typeof import("node:child_process").spawnSync;
+  assert.equal(startStryker({ quellen: ["src/wiki/zeit.ts"], wochen: true, inkrementell: false }, fake), 1);
+  assert.equal(args.includes("--mutate"), false);
+  assert.ok(args.includes("llm-wiki/stryker.config.mjs"));
+});

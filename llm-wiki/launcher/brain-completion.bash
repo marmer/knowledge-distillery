@@ -1,11 +1,11 @@
-# brain-completion-version: 3
+# brain-completion-version: 4
 # Bash-Completion für ./brain (Glossar: Completion). Statische Befehlsliste, feste Optionen je Befehl;
 # startet nie einen Container. Die Host-Hälfte von ./brain installiert diese Datei nach
 # ${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions/brain.
 # Die Befehlsliste muss den Schlüsseln der Befehlstabelle (llm-wiki/src/befehlstabelle.ts) plus „test“ entsprechen
 # (Test llm-wiki/test/completion.test.ts); Optionen müssen im usage-Text von ./brain stehen.
 
-_brain_befehle="anlegen einrichten arc42-pruefragen fassungen auszug transkription liste port portal pruefen hinweise aufbereiten kennzahlen marken-kennung marken-umbenennen migrieren repo-einrichten protokoll schema skill stubs suche vergleich typecheck stil ui test"
+_brain_befehle="anlegen einrichten arc42-pruefragen fassungen auszug transkription liste port portal pruefen hinweise aufbereiten kennzahlen marken-kennung marken-umbenennen migrieren repo-einrichten protokoll schema skill stubs suche vergleich typecheck stil mutation ui test"
 
 # Feste Optionen je Befehl.
 _brain_optionen() {
@@ -19,6 +19,7 @@ _brain_optionen() {
     ui) echo "--env" ;;
     suche) echo "--max" ;;
     stil) echo "--korrigieren" ;;
+    mutation) echo "--wochen --aus --inkrementell" ;;
     test) echo "--host" ;;
   esac
 }

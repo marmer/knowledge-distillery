@@ -1,0 +1,48 @@
+# Wochenlauf des Mutation Testing (Ticket #45, ADR 0011): voller Lauf über die ganze Positivliste, nur meldend.
+# Eigener Workflow, nicht Teil von ci-ok. Meldet überlebende Mutanten und tote Einträge der Zuordnung (0 Mutanten).
+# Größenordnung 45 bis 90 Minuten (Pilot und Messung im Ticket #45). Ein roter Lauf ist sichtbar unter Actions
+# und per Mail an den Eigentümer des Repos (Standard-Benachrichtigung).
+name: Mutation Testing (Wochenlauf)
+
+on:
+  workflow_dispatch: # manueller Lauf (gh workflow run)
+  schedule:
+    - cron: "17 3 * * 0" # sonntags 03:17 UTC
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  BRAIN_KEINE_COMPLETION: "1"
+
+jobs:
+  wochenlauf:
+    name: wochenlauf
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          lfs: true # Fixtures (docx, xlsx, pdf) liegen in Git LFS
+      - uses: ./.github/actions/werkzeug-image
+      - name: Mutation Testing über die ganze Positivliste (meldend)
+        run: ./brain mutation --wochen
+      - name: Überlebende Mutanten und tote Einträge in die Job-Zusammenfassung
+        if: always()
+        run: |
+          if [ -f .brain/mutation/zusammenfassung.md ]; then
+            cat .brain/mutation/zusammenfassung.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Bericht als Artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-wochenlauf-${{ github.run_id }}
+          path: .brain/mutation/
+          if-no-files-found: ignore
+          retention-days: 30

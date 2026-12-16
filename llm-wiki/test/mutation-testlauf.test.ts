@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { testdateienFuer } from "../src/mutation/testlauf.ts";
+import { kommando, laufeMutante, testdateienFuer } from "../src/mutation/testlauf.ts";
 import type { Zuordnung } from "../src/mutation/zuordnung.ts";
 
 const z: Zuordnung = {
@@ -53,4 +53,65 @@ test("Trockenlauf mit Auswahl: nur die Tests der ausgewählten Quellen (Stryker 
   const original = ordner({ "src/a.ts": "a", "src/b.ts": "b" });
   const kopie = ordner({ "src/a.ts": "a", "src/b.ts": "b" });
   assert.deepEqual(testdateienFuer(z, kopie, original, ["src/b.ts"]), ["test/b.test.ts", "test/gemeinsam.test.ts"]);
+});
+
+test("laufeMutante: grüne Tests → 0, rote Tests → Exit ≠ 0 (nur die Tests der Mutante laufen)", () => {
+  const original = ordner({
+    "test-stryker-mapping.json": JSON.stringify({
+      bereiche: [],
+      zuordnung: { "src/a.ts": ["test/gut.test.ts"] },
+      ausgeschlossen: {},
+    }),
+    "src/a.ts": "a",
+    "test/gut.test.ts": 'import { test } from "node:test";\ntest("gut", () => {});\n',
+  });
+  const kopie = ordner({
+    "src/a.ts": "a",
+    "test/gut.test.ts": 'import { test } from "node:test";\ntest("gut", () => {});\n',
+  });
+  // Innerhalb von node --test setzt Node NODE_TEST_CONTEXT: ein verschachtelter Lauf meldet dann keine Fehler.
+  const kontext = process.env.NODE_TEST_CONTEXT;
+  delete process.env.NODE_TEST_CONTEXT;
+  try {
+    assert.equal(laufeMutante(kopie, original, undefined, "pipe"), 0);
+    writeFileSync(
+      join(kopie, "test/gut.test.ts"),
+      'import { test } from "node:test";\ntest("rot", () => { throw new Error("x"); });\n',
+    );
+    assert.notEqual(laufeMutante(kopie, original, undefined, "pipe"), 0);
+  } finally {
+    if (kontext !== undefined) process.env.NODE_TEST_CONTEXT = kontext;
+  }
+});
+
+test("kommando: ohne Original Exit 2; mit Original läuft die Auswahl im Arbeitsordner llm-wiki/", () => {
+  const meldung = console.error;
+  console.error = () => {};
+  try {
+    assert.equal(kommando({}, "/gibt/es/nicht"), 2);
+  } finally {
+    console.error = meldung;
+  }
+  const original = ordner({
+    "test-stryker-mapping.json": JSON.stringify({
+      bereiche: [],
+      zuordnung: { "src/a.ts": ["test/gut.test.ts"] },
+      ausgeschlossen: {},
+    }),
+    "src/a.ts": "a",
+    "test/gut.test.ts": 'import { test } from "node:test";\ntest("gut", () => {});\n',
+  });
+  const arbeitsordner = mkdtempSync(join(tmpdir(), "mutation-sandbox-"));
+  const sandbox = join(arbeitsordner, "llm-wiki");
+  mkdirSync(join(sandbox, "src"), { recursive: true });
+  mkdirSync(join(sandbox, "test"), { recursive: true });
+  writeFileSync(join(sandbox, "src/a.ts"), "a");
+  writeFileSync(join(sandbox, "test/gut.test.ts"), 'import { test } from "node:test";\ntest("gut", () => {});\n');
+  const kontext = process.env.NODE_TEST_CONTEXT;
+  delete process.env.NODE_TEST_CONTEXT;
+  try {
+    assert.equal(kommando({ BRAIN_MUTATION_ORIGINAL: original, BRAIN_MUTATION_QUELLEN: "src/a.ts" }, arbeitsordner), 0);
+  } finally {
+    if (kontext !== undefined) process.env.NODE_TEST_CONTEXT = kontext;
+  }
 });
