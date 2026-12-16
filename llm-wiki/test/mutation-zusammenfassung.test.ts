@@ -75,3 +75,11 @@ test("Ignorierte Mutanten (ausgeschlossene Mutatoren) zählen nicht: nur Ignored
   assert.match(md, /Mutanten: 0, überlebt: 0\./);
   assert.match(md, /- llm-wiki\/src\/wiki\/tot\.ts/);
 });
+
+test("Ein Backslash in der Ersetzung wird maskiert, damit die Zelle nicht aufbricht", () => {
+  const b: Bericht = {
+    files: { "llm-wiki/src/wiki/zeit.ts": { mutants: [mutant("8", "Survived", 1, "StringLiteral", "a\\|b")] } },
+  };
+  const md = zusammenfassung(b, zuordnung, { wochen: false });
+  assert.ok(md.includes("`a\\\\\\|b`"), md);
+});

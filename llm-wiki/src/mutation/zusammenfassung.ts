@@ -28,7 +28,8 @@ function wirksam(mutants: Mutant[]): Mutant[] {
 
 /** Tabellenzelle: Zeilenumbrüche und Trennzeichen entschärfen, damit jede Mutante eine Zeile bleibt. */
 function zelle(text: string): string {
-  return text.replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
+  // Ein Durchlauf: Zeilenumbrüche werden Leerzeichen, Backslash und Trennzeichen werden maskiert.
+  return text.replace(/[\r\n]+/g, " ").replace(/[\\|]/g, (zeichen) => `\\${zeichen}`);
 }
 
 /** Markdown: Überblick, Tabelle der Überlebenden und (nur im Wochenlauf) die toten Einträge. */
