@@ -42,33 +42,45 @@ function schluessel(titel: string): string {
     .join("");
 }
 
+type Teil = { eintraege: Eintrag[]; laenge: number };
+
 /** Zerlegt sortierte Einträge in Teile mit höchstens `grenze` Einträgen; Teile beginnen an Präfixgrenzen. */
-function teile(eintraege: Eintrag[], grenze: number, laenge = 1): { eintraege: Eintrag[]; laenge: number }[] {
-  const gruppen: Eintrag[][] = [];
-  for (const e of eintraege) {
-    const letzte = gruppen[gruppen.length - 1];
-    if (letzte && letzte[0].schluessel.slice(0, laenge) === e.schluessel.slice(0, laenge)) letzte.push(e);
-    else gruppen.push([e]);
-  }
-  const ergebnis: { eintraege: Eintrag[]; laenge: number }[] = [];
+function teile(eintraege: Eintrag[], grenze: number, laenge = 1): Teil[] {
+  const ergebnis: Teil[] = [];
   let aktuell: Eintrag[] = [];
   const abschliessen = () => {
     if (aktuell.length) ergebnis.push({ eintraege: aktuell, laenge });
     aktuell = [];
   };
-  for (const gruppe of gruppen) {
+  for (const gruppe of gruppiere(eintraege, laenge)) {
     if (gruppe.length > grenze) {
       abschliessen();
-      if (laenge < MAX_PRAEFIX) ergebnis.push(...teile(gruppe, grenze, laenge + 1));
-      else
-        for (let i = 0; i < gruppe.length; i += grenze)
-          ergebnis.push({ eintraege: gruppe.slice(i, i + grenze), laenge });
+      ergebnis.push(...zerlegeGrosseGruppe(gruppe, grenze, laenge));
     } else {
       if (aktuell.length + gruppe.length > grenze) abschliessen();
       aktuell.push(...gruppe);
     }
   }
   abschliessen();
+  return ergebnis;
+}
+
+/** Aufeinanderfolgende Einträge mit gleichem Präfix der Länge `laenge`. */
+function gruppiere(eintraege: Eintrag[], laenge: number): Eintrag[][] {
+  const gruppen: Eintrag[][] = [];
+  for (const e of eintraege) {
+    const letzte = gruppen[gruppen.length - 1];
+    if (letzte && letzte[0].schluessel.slice(0, laenge) === e.schluessel.slice(0, laenge)) letzte.push(e);
+    else gruppen.push([e]);
+  }
+  return gruppen;
+}
+
+/** Eine Präfixgruppe über `grenze` wird nach dem nächsten Buchstaben geteilt; ab MAX_PRAEFIX nach Anzahl. */
+function zerlegeGrosseGruppe(gruppe: Eintrag[], grenze: number, laenge: number): Teil[] {
+  if (laenge < MAX_PRAEFIX) return teile(gruppe, grenze, laenge + 1);
+  const ergebnis: Teil[] = [];
+  for (let i = 0; i < gruppe.length; i += grenze) ergebnis.push({ eintraege: gruppe.slice(i, i + grenze), laenge });
   return ergebnis;
 }
 
