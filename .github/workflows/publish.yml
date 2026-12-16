@@ -32,6 +32,9 @@ env:
 
 jobs:
   publish:
+    # Vorübergehend abgeschaltet (Ticket #95): die Runner können sich bei Docker Hub nicht anmelden.
+    # Rückbau laut #95: die Zeile if: false entfernen.
+    if: false
     name: publish (${{ matrix.image }})
     runs-on: ubuntu-24.04
     timeout-minutes: 90
