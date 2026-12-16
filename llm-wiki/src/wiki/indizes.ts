@@ -37,7 +37,7 @@ type Eintrag = { titel: string; zeile: string; schluessel: string };
 
 /** Sortierschlüssel: ohne Akzente, klein; alles außer a-z wird „0“ (Ziffern und Sonderzeichen vor den Buchstaben). */
 function schluessel(titel: string): string {
-  return [...titel.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/ß/g, "ss")]
+  return [...titel.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replaceAll("ß", "ss")]
     .map((c) => (/[a-z]/.test(c) ? c : "0"))
     .join("");
 }
@@ -69,8 +69,8 @@ function teile(eintraege: Eintrag[], grenze: number, laenge = 1): Teil[] {
 function gruppiere(eintraege: Eintrag[], laenge: number): Eintrag[][] {
   const gruppen: Eintrag[][] = [];
   for (const e of eintraege) {
-    const letzte = gruppen[gruppen.length - 1];
-    if (letzte && letzte[0].schluessel.slice(0, laenge) === e.schluessel.slice(0, laenge)) letzte.push(e);
+    const letzte = gruppen.at(-1);
+    if (letzte?.[0].schluessel.slice(0, laenge) === e.schluessel.slice(0, laenge)) letzte.push(e);
     else gruppen.push([e]);
   }
   return gruppen;
@@ -149,7 +149,7 @@ export function erwarteteIndizes(wurzel: string): Map<string, string> {
       const namen = new Set<string>();
       const verweise = teile(eigene, grenze).map((teil) => {
         const von = teil.eintraege[0].schluessel.slice(0, teil.laenge);
-        const bis = teil.eintraege[teil.eintraege.length - 1].schluessel.slice(0, teil.laenge);
+        const bis = teil.eintraege.at(-1)!.schluessel.slice(0, teil.laenge);
         const bereich = von === bis ? kurz(von) : `${kurz(von)}-${kurz(bis)}`;
         const basis = `index-${bereich}`;
         let name = basis;
@@ -157,10 +157,10 @@ export function erwarteteIndizes(wurzel: string): Map<string, string> {
         namen.add(name);
         const unterOrdner = ordner === "" ? name : `${ordner}/${name}`;
         const ersterTitel = teil.eintraege[0].titel;
-        const letzterTitel = teil.eintraege[teil.eintraege.length - 1].titel;
+        const letzterTitel = teil.eintraege.at(-1)!.titel;
         const bezeichnung =
           von === bis ? anzeige(von, ersterTitel) : `${anzeige(von, ersterTitel)}–${anzeige(bis, letzterTitel)}`;
-        const beschreibung = `${teil.eintraege.length} Einträge, ${teil.eintraege[0].titel} bis ${teil.eintraege[teil.eintraege.length - 1].titel}`;
+        const beschreibung = `${teil.eintraege.length} Einträge, ${teil.eintraege[0].titel} bis ${teil.eintraege.at(-1)!.titel}`;
         const unterKopf = {
           title: `${koepfe.get(ordner)!.title}: ${bezeichnung}`,
           description: beschreibung,
@@ -226,7 +226,7 @@ function text(wert: unknown): string | undefined {
 
 /** Listeneintrag im OKF-Format: `* [Titel](url) - Beschreibung` */
 function eintrag(titel: string, url: string, beschreibung?: string): string {
-  const linktext = titel.replace(/([[\]\\])/g, "\\$1");
+  const linktext = titel.replace(/([[\]\\])/g, String.raw`\$1`);
   const zusatz = beschreibung ? ` - ${beschreibung.replace(/\s+/g, " ")}` : "";
   return `* [${linktext}](${encodeURI(url)})${zusatz}`;
 }

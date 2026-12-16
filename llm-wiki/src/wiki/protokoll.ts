@@ -63,7 +63,7 @@ export function erwartetesLog(wurzel: string): string | null {
       schliesse();
       tag = e.tag;
     }
-    block.push(`- ${e.text.split("\n").join("\n  ")}`);
+    block.push(`- ${e.text.replaceAll("\n", "\n  ")}`);
   }
   schliesse();
   return `${teile.join("\n\n")}\n`;
@@ -113,7 +113,7 @@ function altesLogEintraege(text: string): { tag: string; zeilen: string[] }[] {
     const letzter = eintragsliste.at(-1);
     if (punkt) {
       eintragsliste.push({ tag, zeilen: [punkt[1]] });
-    } else if (letzter && letzter.tag === tag) {
+    } else if (letzter?.tag === tag) {
       letzter.zeilen.push(zeile.replace(/^ {1,2}/, ""));
     }
   }
