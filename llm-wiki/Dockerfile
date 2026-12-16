@@ -6,7 +6,10 @@
 # Der Quellcode wird nicht kopiert, sondern beim Aufruf eingehängt (siehe ./brain).
 FROM node:26.14.0-slim
 
+# passwd/login.defs gezielt auf den Fix-Stand heben (CVE-2026-150246). Der Befehl muss sich ändern, damit
+# die Schicht neu gebaut wird; eine gecachte Schicht hielte den alten Stand fest.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --only-upgrade --no-install-recommends passwd login.defs \
     && apt-get install -y --no-install-recommends git ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
