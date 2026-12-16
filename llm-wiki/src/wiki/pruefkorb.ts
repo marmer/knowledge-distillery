@@ -167,10 +167,14 @@ function eintrag(gruppe: Marke[]): string {
   if (erste.kennung === null) {
     // Bisherige Form für Marken ohne Kennung: eine Zeile je Marke.
     const inhalt = [erste.titel && `**${erste.titel}**`, erste.text].filter(Boolean).join(": ");
-    return `* ${seitenVerweis(erste)}${inhalt ? ` - ${inhalt}` : ""}`;
+    const zusatz = inhalt ? ` - ${inhalt}` : "";
+    return `* ${seitenVerweis(erste)}${zusatz}`;
   }
   const titel = erste.titel ? ` – ${erste.titel}` : "";
-  const seiten = gruppe.map((m) => `  * ${seitenVerweis(m)}${m.text ? ` - ${m.text}` : ""}`);
+  const seiten = gruppe.map((m) => {
+    const zusatz = m.text ? ` - ${m.text}` : "";
+    return `  * ${seitenVerweis(m)}${zusatz}`;
+  });
   return `* **${erste.kennung}${titel}**\n${seiten.join("\n")}`;
 }
 

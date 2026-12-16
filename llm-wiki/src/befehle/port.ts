@@ -8,8 +8,9 @@ export function port(_wurzel: string, argumente: string[]): number {
   if (!name || !wert || rest.length > 0) throw new Abbruch("Aufruf: ./brain port <name> <port>");
   const neu = portArgument(wert);
   const { datei, bisher } = setzePort(name, neu);
+  const vorher = bisher !== undefined ? ` (vorher ${bisher})` : "";
   console.log(
-    `Registry ${datei}: Brain „${name}“ hat jetzt den Brain-Port ${neu}${bisher !== undefined ? ` (vorher ${bisher})` : ""}. ` +
+    `Registry ${datei}: Brain „${name}“ hat jetzt den Brain-Port ${neu}${vorher}. ` +
       "Lesezeichen auf den alten Port und das Portal (Container) müssen nachgezogen werden: Portal neu starten.",
   );
   return 0;

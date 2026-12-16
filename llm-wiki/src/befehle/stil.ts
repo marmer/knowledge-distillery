@@ -164,7 +164,8 @@ function biomeBloecke(ausgabe: string): BiomeBlock[] {
 function biomeZeile({ kopf: [, pfad, zeile, spalte, regel], rest }: BiomeBlock, wurzel: string): string {
   const rel = relative(wurzel, resolve(UNTERBAU, pfad!));
   const fundstelle = zeile ?? (regel === "format" ? ersteAenderungInDiff(rest) : undefined);
-  const ort = fundstelle ? `${rel}:${fundstelle}${spalte ? `:${spalte}` : ""}` : rel;
+  const spaltenteil = spalte ? `:${spalte}` : "";
+  const ort = fundstelle ? `${rel}:${fundstelle}${spaltenteil}` : rel;
   return `${ort} ${regel}: ${biomeNachricht(regel!, rest)}`.trimEnd();
 }
 

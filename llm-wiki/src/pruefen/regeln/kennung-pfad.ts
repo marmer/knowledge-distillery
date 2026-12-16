@@ -40,8 +40,10 @@ function verdacht(id: string): string | undefined {
   if (teile.length > 1 && ENDUNGEN.has(ende)) return `endet auf „${ende}“ wie eine Dateiendung`;
   const anfang = teile[0] ?? "";
   const laufwerk = anfang.length === 1 && PFADANFAENGE.has(teile[1] ?? "");
-  if (PFADANFAENGE.has(anfang) || laufwerk)
-    return `beginnt wie ein Pfad („${laufwerk ? `${anfang}-${teile[1]}` : anfang}-…“)`;
+  if (PFADANFAENGE.has(anfang) || laufwerk) {
+    const kern = laufwerk ? `${anfang}-${teile[1]}` : anfang;
+    return `beginnt wie ein Pfad („${kern}-…“)`;
+  }
   return undefined;
 }
 

@@ -58,10 +58,11 @@ function verweisBefund(
   ersetzt: Map<string, string | null>,
 ): Hinweis {
   const nach = ersetzt.get(verweis.datei);
+  const nachfolge = nach ? `; Nachfolgerin: ${nach.replace(/^content/, "")}` : " ohne Nachfolgerin";
   return {
     regel: "verweis-auf-abgeloeste",
     datei: seite.datei,
-    meldung: `Verweis ${verweis.url} zeigt auf eine ersetzte Seite${nach ? `; Nachfolgerin: ${nach.replace(/^content/, "")}` : " ohne Nachfolgerin"}. Verweis umstellen.`,
+    meldung: `Verweis ${verweis.url} zeigt auf eine ersetzte Seite${nachfolge}. Verweis umstellen.`,
   };
 }
 
