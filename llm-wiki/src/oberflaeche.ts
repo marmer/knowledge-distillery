@@ -23,7 +23,7 @@ export const standardOberflaeche = (titel: string): Oberflaeche => ({
 });
 
 /** Ersetzt ein Hochkomma im Shell-Text: Quotierung schließen, Hochkomma literal setzen, wieder öffnen. */
-const SHELL_HOCHKOMMA = "'\\''";
+const SHELL_HOCHKOMMA = String.raw`'\''`;
 
 export const shellText = (text: string) => `'${text.replaceAll("'", SHELL_HOCHKOMMA)}'`;
 
