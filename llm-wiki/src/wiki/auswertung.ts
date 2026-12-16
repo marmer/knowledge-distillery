@@ -39,7 +39,7 @@ export async function werteAus(wurzel: string, argumente: string[], auswertungen
   const wiki: Wiki = { wurzel, seiten: ladeSeiten(wurzel) };
   const auswahl = geaendert ? geaenderteDateien(wurzel) : new Set(seiten.map((a) => a.replace(/^\.\//, "")));
   const alle = !geaendert && auswahl.size === 0;
-  const funde = (await Promise.all(auswertungen.map((a) => a(wiki))))
+  const funde = (await Promise.all(auswertungen.map(async (a) => a(wiki))))
     .flat()
     .filter((f) => alle || auswahl.has(f.datei));
   console.log(JSON.stringify(funde, null, 2));
