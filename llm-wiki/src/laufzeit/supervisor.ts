@@ -145,7 +145,9 @@ export function erzeugeLaufzeit(opt: LaufzeitOptionen): Laufzeit {
       : {}),
   });
   const melde = (e: LaufzeitEreignis) => {
-    for (const h of [...hoerer]) h(e);
+    // Kopie: ein Hörer, der sich während der Meldung an- oder abmeldet, wirkt erst ab dem nächsten Ereignis.
+    const aktuelle = [...hoerer];
+    for (const h of aktuelle) h(e);
   };
   const schreibeLog = (s: Brainstand, zeile: string) => {
     s.log.push(zeile);

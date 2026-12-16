@@ -106,10 +106,15 @@ function bewerte(felder: Record<Feld, string>, begriffe: string[]): { punkte: nu
   return { punkte, felder: FELDER.filter((f) => trefferFelder.has(f)) };
 }
 
+/** Text eines Frontmatter-Feldes; Mappings und Listen zählen nicht, sonst fände die Suche „[object Object]“. */
+function feldText(wert: unknown): string {
+  return typeof wert === "string" || typeof wert === "number" || typeof wert === "boolean" ? String(wert) : "";
+}
+
 /** Treffer der Seite, wenn alle Begriffe auf ihr vorkommen; sonst `undefined`. */
 function trefferFuer(seite: Seite, begriffe: string[]): Treffer | undefined {
-  const titel = String(seite.frontmatter?.title ?? "");
-  const beschreibung = String(seite.frontmatter?.description ?? "");
+  const titel = feldText(seite.frontmatter?.title);
+  const beschreibung = feldText(seite.frontmatter?.description);
   const text = rumpf(seite);
   const felder = {
     titel: falte(titel).gefaltet,

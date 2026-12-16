@@ -42,6 +42,18 @@ const repo = () =>
       "---\ntype: index\ntitle: Index\ndescription: x\n---\n\n* [Rechnungsmodul](/komponenten/titel.md)\n",
   });
 
+test("suche sollte ein Titel-Feld, das kein Text ist, nicht als Objekttext treffen lassen", () => {
+  const mit = neuesRepo({
+    "content/komponenten/mapping.md":
+      "---\ntype: komponente\ntitle:\n  schluessel: wert\ndescription: Etwas.\nsources: []\ngenerated:\n  by: test/0\n  at: 2026-01-01T00:00:00Z\n---\n\nNichts Besonderes.\n",
+    "content/index.md": "---\ntype: index\ntitle: Index\ndescription: x\n---\n\n* [Mapping](/komponenten/mapping.md)\n",
+  });
+
+  const e = brainCliJson<Ergebnis>(mit, "suche", "object");
+
+  assert.equal(e.anzahl, 0);
+});
+
 test("suche sollte Treffer nach Titel vor Beschreibung vor Text reihen, mit Pfad, Titel, Feldern und Textstelle", () => {
   const e = brainCliJson<Ergebnis>(repo(), "suche", "Rechnungsmodul");
 

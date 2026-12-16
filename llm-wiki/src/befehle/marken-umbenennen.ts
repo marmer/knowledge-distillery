@@ -19,7 +19,7 @@ export function markenUmbenennen(wurzel: string, argumente: string[]): number {
   }
   const art = (Object.keys(ARTEN) as Art[]).find((a) => PRUEFZEICHEN[a] === kennung[0]) as Art;
   const neu = naechsteKennung(wurzel, art);
-  const alt = new RegExp(`(?<![\\w-])${kennung}(?![\\w-])`, "g");
+  const alt = new RegExp(String.raw`(?<![\w-])${kennung}(?![\w-])`, "g");
   const pfad = absolut(wurzel, datei);
   writeFileSync(pfad, readFileSync(pfad, "utf8").replace(alt, neu));
   console.log(JSON.stringify({ alt: kennung, neu, seite: datei }));
