@@ -43,10 +43,11 @@ def test_quartz_version_is_single_pinned_arg() -> None:
 
 def test_node_base_image_is_pinned_to_exact_version() -> None:
     # Quartz verlangt Node >= 22.22; ein beweglicher Tag wie 22-slim ist nicht reproduzierbar.
+    # Zusätzlich per Digest gepinnt (OpenSSF PinnedDependenciesID): der Tag allein wandert.
     froms = re.findall(r"^FROM\s+(\S+)\s*$", _dockerfile(), re.MULTILINE)
     assert len(froms) == 1
-    match = re.fullmatch(r"node:(\d+)\.(\d+)\.(\d+)(-[a-z0-9]+)?", froms[0])
-    assert match, f"Basisimage nicht auf konkrete Version gepinnt: {froms[0]}"
+    match = re.fullmatch(r"node:(\d+)\.(\d+)\.(\d+)(-[a-z0-9]+)?@sha256:[0-9a-f]{64}", froms[0])
+    assert match, f"Basisimage nicht auf konkrete Version und Digest gepinnt: {froms[0]}"
     assert tuple(int(part) for part in match.groups()[:3]) >= (22, 22, 0)
 
 
