@@ -267,8 +267,9 @@ def test_netzfehler_wird_zu_sonarfehler(monkeypatch):
         raise urllib.error.URLError("keine Verbindung")
 
     monkeypatch.setattr(sb, "urlopen", kaputt)
+    api = sb.SonarApi("https://sonarcloud.io", "t")
     with pytest.raises(sb.SonarFehler):
-        sb.SonarApi("https://sonarcloud.io", "t").get("api/ce/task", {})
+        api.get("api/ce/task", {})
 
 
 def test_kein_token_ist_rot(monkeypatch, tmp_path):

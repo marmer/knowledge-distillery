@@ -54,14 +54,17 @@ def test_node_base_image_is_pinned_to_exact_version() -> None:
 def test_readme_explains_restart_after_config_change() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "docker compose -f brain-ui/compose.yaml up --force-recreate" in readme
-    assert "quartz.config.yaml" in readme and "Inode" in readme
+    assert "quartz.config.yaml" in readme
+    assert "Inode" in readme
 
 
 def test_dockerfile_builds_quartz_inside_image_without_host_files() -> None:
     text = _dockerfile()
     assert not re.search(r"^\s*(COPY|ADD)\b", text, re.MULTILINE)
     assert "quartz.lock.json" not in text
-    assert "git clone" in text and "npm ci" in text and "plugin install" in text
+    assert "git clone" in text
+    assert "npm ci" in text
+    assert "plugin install" in text
 
 
 def test_compose_has_own_neutral_project_name() -> None:
@@ -526,7 +529,8 @@ def _property_text(body: str, key: str) -> str:
 
 
 def _assert_no_json(text: str) -> None:
-    assert '{"by"' not in text and "&quot;by&quot;" not in text, text
+    assert '{"by"' not in text, text
+    assert "&quot;by&quot;" not in text, text
 
 
 @pytest.fixture(scope="module")
@@ -646,9 +650,8 @@ def test_ui_links_through_staged_indexes(staged_index_ui) -> None:
     seen = 0
     for part in parts:
         link = re.search(rf'<a href="[./]*komponenten/{re.escape(part)}/"[^>]*>', area)
-        assert link is not None and "broken" not in link.group(0), (
-            f"Link auf {part} nicht aufgeloest"
-        )
+        assert link is not None, f"Link auf {part} nicht aufgeloest"
+        assert "broken" not in link.group(0), f"Link auf {part} nicht aufgeloest"
         status, body = _get(base + f"/komponenten/{part}/")
         assert status == 200, part
         assert " broken" not in body, f"defekte Links in {part}"
