@@ -138,3 +138,47 @@ test("Container-Plan: Registry-Ordner schreibbar, BRAIN_REGISTRY gesetzt, Änder
   assert.equal(mit.umgebung.BRAIN_REGISTRY, "/home/x/.config/brain-engine/registry.json");
   assert.notEqual(mit.kennung, ohne.kennung);
 });
+
+test("die Startseite zeigt den Schalter-Stand je Brain mit Registry-Eintrag, nicht für die Beispiel-Instanz", () => {
+  const registry = registryMit([brain("alpha", 39002, { autostart: true })]);
+  const behandle = handlerMit(registry);
+
+  const antwort = behandle({ methode: "GET", pfad: "/", kopf: { host: `localhost:${PORT}` } });
+
+  assert.equal(antwort.status, 200);
+  const html = "text" in antwort ? antwort.text : "";
+  assert.match(html, /<input type="checkbox" class="autostart" data-name="alpha" checked>/);
+  assert.doesNotMatch(html, /class="autostart" data-name="leitstand-sued"/);
+});
+
+test("der Autostart-Schalter mit fehlerhaft kodiertem Brain-Namen gibt 400 und schreibt nichts", () => {
+  const registry = registryMit([brain("alpha", 39002)]);
+  const behandle = handlerMit(registry);
+  const vorher = readFileSync(registry, "utf8");
+
+  const antwort = behandle(post("/api/brains/%E0%A4%A/autostart/an"));
+
+  assert.equal(antwort.status, 400);
+  assert.equal("text" in antwort ? antwort.text : "", "Ungültiger Brain-Name.");
+  assert.equal(readFileSync(registry, "utf8"), vorher);
+});
+
+test("ist die Registry nicht beschreibbar, gibt der Schalter 500 mit dem Grund und ändert den Stand nicht", () => {
+  const { laufzeit } = laufzeitMit(["alpha"]);
+  const behandle = erzeugeHandler({
+    karten: [{ name: "alpha", titel: "Alpha", port: 39002 }],
+    laufzeit,
+    schutz: erzeugeZugriffsschutz(PORT, "geheim"),
+    autostart: {
+      gesetzt: () => false,
+      setze() {
+        throw new Error("schreibgeschuetzt");
+      },
+    },
+  });
+
+  const antwort = behandle(post("/api/brains/alpha/autostart/an"));
+
+  assert.equal(antwort.status, 500);
+  assert.equal("text" in antwort ? antwort.text : "", "Registry nicht beschreibbar: schreibgeschuetzt");
+});
