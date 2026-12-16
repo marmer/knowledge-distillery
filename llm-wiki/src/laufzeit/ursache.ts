@@ -18,8 +18,12 @@ export function ursacheAusLog(zeilen: string[]): string | undefined {
     const datei = treffer[1] as string;
     const rest = (treffer[3] as string).trim();
     const fm = FRONT_MATTER.exec(rest);
-    if (fm) return `Front-Matter ungültig in Datei ${datei}${fm[2] ? `: ${fm[2]}` : ""}`;
-    return `Verarbeitung fehlgeschlagen in Datei ${datei}${rest ? `: ${rest}` : ""}`;
+    if (fm) {
+      const grund = fm[2] ? `: ${fm[2]}` : "";
+      return `Front-Matter ungültig in Datei ${datei}${grund}`;
+    }
+    const zusatz = rest ? `: ${rest}` : "";
+    return `Verarbeitung fehlgeschlagen in Datei ${datei}${zusatz}`;
   }
   for (let i = sauber.length - 1; i >= 0; i--) if (FEHLER.test(sauber[i] as string)) return sauber[i];
   return undefined;

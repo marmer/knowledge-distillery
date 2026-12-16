@@ -38,11 +38,12 @@ export async function bildlastigOffen(wurzel: string, fassung: Fassung): Promise
   }
   const offen = nummern.filter((n) => !schon.has(String(n)));
   if (!offen.length) return null;
+  const liste = offen.map((n) => `${art} ${n}`).join(", ");
   return {
     art,
     nummern: offen,
     meldung:
-      `Bildlastig ohne Transkription: ${offen.map((n) => `${art} ${n}`).join(", ")}. ` +
+      `Bildlastig ohne Transkription: ${liste}. ` +
       `Ansehen, den Text abschreiben und mit ./brain transkription ${fassung.datei} <datei> ablegen ` +
       `(Marke [Stelle: ${art} <Nummer>] je ${art}); sonst fehlt der Inhalt im Wiki.`,
   };

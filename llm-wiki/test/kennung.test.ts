@@ -224,3 +224,12 @@ test("kennungAusText sollte Striche am Rand entfernen und Folgen von Sonderzeich
   assert.equal(kennungAusText("a---b"), "a-b");
   assert.equal(kennungAusText("!!!"), "");
 });
+
+test("pruefen: Kennung mit Laufwerksbuchstaben vor dem Pfadanfang nennt den Kern in der Meldung", () => {
+  const repo = neuesRepo(registerMit([{ id: "c-users-altlast", pfad: "extern:ablage/aaaaaaaaaaaa" }]));
+
+  const befunde = pruefen(repo).filter((b) => b.regel === "kennung-pfad");
+
+  assert.equal(befunde.length, 1);
+  assert.match(befunde[0].meldung, /beginnt wie ein Pfad \(„c-users-…“\)/);
+});

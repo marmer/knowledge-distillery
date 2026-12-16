@@ -149,7 +149,8 @@ export function erwarteteIndizes(wurzel: string): Map<string, string> {
       const verweise = teile(eigene, grenze).map((teil) => {
         const von = teil.eintraege[0].schluessel.slice(0, teil.laenge);
         const bis = teil.eintraege[teil.eintraege.length - 1].schluessel.slice(0, teil.laenge);
-        const basis = `index-${von === bis ? kurz(von) : `${kurz(von)}-${kurz(bis)}`}`;
+        const bereich = von === bis ? kurz(von) : `${kurz(von)}-${kurz(bis)}`;
+        const basis = `index-${bereich}`;
         let name = basis;
         for (let n = 2; namen.has(name); n++) name = `${basis}-${n}`;
         namen.add(name);
@@ -225,5 +226,6 @@ function text(wert: unknown): string | undefined {
 /** Listeneintrag im OKF-Format: `* [Titel](url) - Beschreibung` */
 function eintrag(titel: string, url: string, beschreibung?: string): string {
   const linktext = titel.replace(/([[\]\\])/g, "\\$1");
-  return `* [${linktext}](${encodeURI(url)})${beschreibung ? ` - ${beschreibung.replace(/\s+/g, " ")}` : ""}`;
+  const zusatz = beschreibung ? ` - ${beschreibung.replace(/\s+/g, " ")}` : "";
+  return `* [${linktext}](${encodeURI(url)})${zusatz}`;
 }

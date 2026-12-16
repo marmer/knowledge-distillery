@@ -79,7 +79,8 @@ export function gliedere(text: string, nummerAusText: boolean): string {
         z.length = unterEbene + 1;
         for (let e = 0; e < unterEbene; e++) z[e] ??= 0;
         z[unterEbene] = (z[unterEbene] ?? 0) + 1;
-        teile.push(`${stellenmarke("Abschnitt", `${nummer} / ${z.join(".")}`, u.titel)}\n\n${abschnitt}\n`);
+        const kennung = `${nummer} / ${z.join(".")}`;
+        teile.push(`${stellenmarke("Abschnitt", kennung, u.titel)}\n\n${abschnitt}\n`);
         return;
       }
       teile.push(`${stellenmarke("Abschnitt", eigeneNummer[1], eigeneNummer[2])}\n\n${abschnitt}\n`);

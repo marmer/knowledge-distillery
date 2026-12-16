@@ -79,5 +79,6 @@ export function adapterFuer(endung: string): Adapter | undefined {
 
 /** Formatiert eine Stellenmarke einheitlich für alle Adapter. */
 export function stellenmarke(art: string, nummer: string, titel?: string): string {
-  return `[Stelle: ${formatiereStellenangabe({ kennung: `${art} ${nummer}`, titel })}]`;
+  const kennung = `${art} ${nummer}`;
+  return `[Stelle: ${formatiereStellenangabe({ kennung, titel })}]`;
 }

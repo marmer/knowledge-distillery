@@ -471,3 +471,11 @@ test("ursache sollte bei einem Zeilenende-Zeichen mitten im Fehlertext keine Ver
 
   assert.equal(ursache, undefined);
 });
+
+test("ursache sollte bei einer Verarbeitungsmeldung mit und ohne Grund die Datei nennen", () => {
+  assert.equal(
+    ursacheAusLog(["Failed to process markdown `x.md`: Kaputt irgendwas"]),
+    "Verarbeitung fehlgeschlagen in Datei x.md: Kaputt irgendwas",
+  );
+  assert.equal(ursacheAusLog(["Failed to process html `y.html`:"]), "Verarbeitung fehlgeschlagen in Datei y.html");
+});
