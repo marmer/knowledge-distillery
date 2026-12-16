@@ -2,9 +2,9 @@
 // in Fach- und Quellenseiten tragen eine Fußnote. Ausgenommen sind Überschriften, Hinweiskästen
 // (Callouts, auch Marken), reine Linklisten, Fußnotendefinitionen, Code, Text vor der ersten
 // Überschrift ab Tiefe 2 (Einleitung), ein Abschnitt „Überblick“ sowie die Abschnitte „Einschätzung“ und „Fassungen“.
-import type { Nodes, Paragraph, PhrasingContent, Root, RootContent, TableRow } from "mdast";
+import type { Heading, ListItem, Nodes, Paragraph, PhrasingContent, Root, RootContent, Table, TableRow } from "mdast";
 import { toString } from "mdast-util-to-string";
-import { SEITENTYP, istInhaltsseite, seitentyp, type Seite } from "./seiten.ts";
+import { SEITENTYP, type Seite, istInhaltsseite, seitentyp } from "./seiten.ts";
 
 /** Seitentypen, für die die Belegregel nicht gilt (Schema: Antwort-, Ziel-, Prüfkorb- und Retro-Seiten). */
 const OHNE_BELEGPFLICHT = new Set<string>([SEITENTYP.ziel, SEITENTYP.antwort, SEITENTYP.pruefkorb, SEITENTYP.retro]);
@@ -75,70 +75,101 @@ function zeileDe(knoten: Nodes): number {
   return knoten.position?.start.line ?? 0;
 }
 
+type Liste = Extract<RootContent, { type: "list" }>;
+
+/** Nimmt eine Belegeinheit entgegen (Art, Knoten für die Zeile, Text, belegt?). */
+type Sammler = (art: Belegeinheit["art"], knoten: Nodes, text: string, belegt: boolean) => void;
+
 /** Die Belegeinheiten einer Seite; leer für Seitentypen ohne Belegpflicht. */
 export function belegeinheiten(seite: Seite): Belegeinheit[] {
   if (!gilBelegpflicht(seite)) return [];
   const einheiten: Belegeinheit[] = [];
-  const baum: Root = seite.baum;
-
-  const neu = (art: Belegeinheit["art"], knoten: Nodes, text: string, belegt: boolean) =>
+  const neu: Sammler = (art, knoten, text, belegt) =>
     einheiten.push({ art, zeile: zeileDe(knoten), text: kurz(text), belegt });
-
-  const liste = (knoten: Extract<RootContent, { type: "list" }>) => {
-    const nurVerweise = knoten.children.every(
-      (item) =>
-        item.children.every((k) => k.type === "list" || (k.type === "paragraph" && istVerweis(k.children))) &&
-        item.children.some((k) => k.type === "paragraph"),
-    );
-    if (nurVerweise) return;
-    for (const item of knoten.children) {
-      const markiert = item.children.some(istMarke);
-      const eigene = item.children.filter((k) => k.type !== "list" && !istMarke(k));
-      const text = eigene.map((k) => toString(k)).join(" ");
-      const ueber =
-        eigene.length > 0 &&
-        eigene.every((k) => k.type === "paragraph") &&
-        item.children.some((k) => k.type === "list") &&
-        ueberleitung(eigene[eigene.length - 1] as Paragraph);
-      if (text.trim() && !ueber) neu("Listenelement", item, text, markiert || eigene.some(hatFussnote));
-      for (const kind of item.children) if (kind.type === "list") liste(kind);
-      for (const kind of item.children) if (kind.type === "blockquote" && !istMarke(kind)) besuche(kind.children);
-    }
-  };
-
-  const zeilenText = (zeile: TableRow) => zeile.children.map((z) => toString(z)).join(" | ");
-
-  const besuche = (knoten: RootContent[]) => {
-    knoten.forEach((k, i) => {
-      if (k.type === "paragraph") {
-        const markiert = knoten[i + 1] !== undefined && istMarke(knoten[i + 1]);
-        if (!istVerweis(k.children) && !ueberleitung(k)) neu("Absatz", k, toString(k), markiert || hatFussnote(k));
-      } else if (k.type === "list") liste(k);
-      else if (k.type === "table") {
-        for (const zeile of k.children.slice(1)) {
-          if (zeilenText(zeile).replace(/[\s|]/g, "") !== "")
-            neu("Tabellenzeile", zeile, zeilenText(zeile), hatFussnote(zeile));
-        }
-      } else if (k.type === "blockquote" && !istMarke(k)) besuche(k.children);
-    });
-  };
-
-  const belegpflichtig: RootContent[] = []; // Blöcke außerhalb der ausgenommenen Abschnitte
-  let ausgenommenAb = 0; // Tiefe der Überschrift, unter der alles ausgenommen ist (0 = nein)
-  let einleitung = true; // vor der ersten Überschrift ab Tiefe 2
-  for (const k of baum.children) {
-    if (k.type === "heading") {
-      if (ausgenommenAb > 0 && k.depth <= ausgenommenAb) ausgenommenAb = 0;
-      if (k.depth >= 2) einleitung = false;
-      if (ausgenommenAb === 0 && AUSGENOMMENE_ABSCHNITTE.has(toString(k).trim().toLowerCase())) ausgenommenAb = k.depth;
-      continue;
-    }
-    if (einleitung || ausgenommenAb > 0) continue;
-    belegpflichtig.push(k);
-  }
-  besuche(belegpflichtig);
+  besuche(belegpflichtigeBloecke(seite.baum), neu);
   return einheiten;
 }
+
+/** Zustand beim Durchlauf der Überschriften: unter welcher Tiefe alles ausgenommen ist (0 = nein), und ob noch die Einleitung läuft. */
+type Abschnitt = { ausgenommenAb: number; einleitung: boolean };
+
+/** Blöcke außerhalb der Einleitung und der ausgenommenen Abschnitte, in Dokumentreihenfolge. */
+function belegpflichtigeBloecke(baum: Root): RootContent[] {
+  const belegpflichtig: RootContent[] = [];
+  let abschnitt: Abschnitt = { ausgenommenAb: 0, einleitung: true };
+  for (const k of baum.children) {
+    if (k.type === "heading") abschnitt = naechsterAbschnitt(abschnitt, k);
+    else if (!abschnitt.einleitung && abschnitt.ausgenommenAb === 0) belegpflichtig.push(k);
+  }
+  return belegpflichtig;
+}
+
+function naechsterAbschnitt(abschnitt: Abschnitt, ueberschrift: Heading): Abschnitt {
+  const offen =
+    abschnitt.ausgenommenAb > 0 && ueberschrift.depth <= abschnitt.ausgenommenAb ? 0 : abschnitt.ausgenommenAb;
+  const ausgenommen = AUSGENOMMENE_ABSCHNITTE.has(toString(ueberschrift).trim().toLowerCase());
+  return {
+    ausgenommenAb: offen === 0 && ausgenommen ? ueberschrift.depth : offen,
+    einleitung: abschnitt.einleitung && ueberschrift.depth < 2,
+  };
+}
+
+function besuche(knoten: RootContent[], neu: Sammler): void {
+  knoten.forEach((k, i) => {
+    if (k.type === "paragraph") {
+      const markiert = knoten[i + 1] !== undefined && istMarke(knoten[i + 1]);
+      if (!istVerweis(k.children) && !ueberleitung(k)) neu("Absatz", k, toString(k), markiert || hatFussnote(k));
+    } else if (k.type === "list") listeBesuchen(k, neu);
+    else if (k.type === "table") tabelleBesuchen(k, neu);
+    else if (k.type === "blockquote" && !istMarke(k)) besuche(k.children, neu);
+  });
+}
+
+function listeBesuchen(knoten: Liste, neu: Sammler): void {
+  if (nurVerweise(knoten)) return;
+  for (const item of knoten.children) {
+    listenElement(item, neu);
+    for (const kind of item.children) if (kind.type === "list") listeBesuchen(kind, neu);
+    for (const kind of item.children) if (kind.type === "blockquote" && !istMarke(kind)) besuche(kind.children, neu);
+  }
+}
+
+/** Eine Liste aus lauter Verweisen (Linklisten) ist keine Belegeinheit. */
+function nurVerweise(knoten: Liste): boolean {
+  return knoten.children.every(
+    (item) =>
+      item.children.every((k) => k.type === "list" || (k.type === "paragraph" && istVerweis(k.children))) &&
+      item.children.some((k) => k.type === "paragraph"),
+  );
+}
+
+function listenElement(item: ListItem, neu: Sammler): void {
+  const markiert = item.children.some(istMarke);
+  const eigene = item.children.filter((k) => k.type !== "list" && !istMarke(k));
+  const text = eigene.map((k) => toString(k)).join(" ");
+  if (text.trim() && !ueberleitungsElement(item, eigene)) {
+    neu("Listenelement", item, text, markiert || eigene.some(hatFussnote));
+  }
+}
+
+/** Ein Listenelement, das nur einleitet (Text endet mit Doppelpunkt, darunter eine Unterliste), ist keine Aussage. */
+function ueberleitungsElement(item: ListItem, eigene: ListItem["children"]): boolean {
+  return (
+    eigene.length > 0 &&
+    eigene.every((k) => k.type === "paragraph") &&
+    item.children.some((k) => k.type === "list") &&
+    ueberleitung(eigene[eigene.length - 1] as Paragraph)
+  );
+}
+
+function tabelleBesuchen(knoten: Table, neu: Sammler): void {
+  for (const zeile of knoten.children.slice(1)) {
+    if (zeilenText(zeile).replace(/[\s|]/g, "") !== "")
+      neu("Tabellenzeile", zeile, zeilenText(zeile), hatFussnote(zeile));
+  }
+}
+
+const zeilenText = (zeile: TableRow) => zeile.children.map((z) => toString(z)).join(" | ");
 
 export function abdeckung(einheiten: Belegeinheit[]): Abdeckung {
   return { einheiten: einheiten.length, belegt: einheiten.filter((e) => e.belegt).length };

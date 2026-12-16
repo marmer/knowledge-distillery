@@ -226,3 +226,39 @@ test("--geaendert ohne Git-Repo oder zusammen mit Seiten → Abbruch", () => {
   assert.notEqual(zusammen.code, 0);
   assert.match(zusammen.stderr, /--geaendert/);
 });
+
+test("beleg-fehlt sollte einen Listenpunkt mit Doppelpunkt ohne Unterliste als Aussage melden", () => {
+  const liste = beleghinweise({
+    "content/komponenten/a.md": seite(["## Aufgabe", "", "- Siehe die Lage:", ""].join("\n")),
+  });
+
+  const meinen = liste.filter((h) => h.datei === "content/komponenten/a.md");
+  assert.equal(meinen.length, 1, JSON.stringify(meinen));
+  assert.match(meinen[0].meldung, /\(Listenelement\)/);
+  assert.match(meinen[0].meldung, /Siehe die Lage:/);
+});
+
+test("beleg-fehlt sollte verschachtelte Unterpunkte einzeln und Absätze im Zitat eines Listenpunkts melden", () => {
+  const liste = beleghinweise({
+    "content/komponenten/a.md": seite(
+      [
+        "## Aufgabe",
+        "",
+        "- Oberpunkt mit Beleg[^q-1]",
+        "  - Unterpunkt ohne Beleg",
+        "  - Unterpunkt mit Beleg[^q-1]",
+        "- Oberpunkt mit Zitat:",
+        "  > Zitat im Kasten ohne Beleg",
+        "",
+        "[^q-1]: Quelle",
+        "",
+      ].join("\n"),
+    ),
+  });
+
+  const meinen = liste.filter((h) => h.datei === "content/komponenten/a.md");
+  assert.equal(meinen.length, 3, JSON.stringify(meinen));
+  assert.equal(meinen.filter((h) => /\(Listenelement\)/.test(h.meldung)).length, 2);
+  assert.ok(meinen.some((h) => /Unterpunkt ohne Beleg/.test(h.meldung)));
+  assert.ok(meinen.some((h) => /\(Absatz\).*Zitat im Kasten/.test(h.meldung)));
+});
