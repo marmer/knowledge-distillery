@@ -203,8 +203,23 @@ def test_veraltete_analyse_ist_rot():
     assert "veraltet" in fehler[0]
 
 
-def test_veraltete_analyse_ist_auch_auf_pr_rot():
-    assert _lauf(FakeApi(neueste_analyse="ANDERE"), bezug=PR) != []
+def test_pr_prueft_die_neueste_analyse_nicht_ueber_die_api():
+    # project_analyses/search ignoriert den Parameter pullRequest und liefert die Analysen von main.
+    # Auf PRs bindet deshalb die fertige Task dieses Laufs; der Vergleich mit der neuesten Analyse entfällt.
+    api = FakeApi(neueste_analyse="ANDERE")
+    assert _lauf(api, bezug=PR) == []
+    assert not [p for pfad, p in api.aufrufe if pfad == "api/project_analyses/search"]
+
+
+def test_pr_ohne_analyse_id_der_task_ist_rot():
+    class OhneAnalyse(FakeApi):
+        def get(self, pfad, params):
+            antwort = super().get(pfad, params)
+            if pfad == "api/ce/task":
+                del antwort["task"]["analysisId"]
+            return antwort
+
+    assert _lauf(OhneAnalyse(), bezug=PR) != []
 
 
 # --- Hilfsfunktionen: Projekt, Report, HTTP-Abbildung ---------------------------------------------

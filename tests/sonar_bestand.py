@@ -6,7 +6,8 @@ per SonarCloud-Web-API und läuft als Schritt in .github/workflows/sonar.yml nac
 ci-ok rot wird, wenn er scheitert. Geprüft wird:
 
 - Zuerst, dass die Analyse DIESES Laufs fertig ist: die Task-ID aus .scannerwork/report-task.txt muss auf
-  SUCCESS stehen, und die Analyse dieser Task muss die neueste ihres Zweigs bzw. PRs sein. Veraltete
+  SUCCESS stehen, und auf Zweigen muss ihre Analyse die neueste des Zweigs sein (auf PRs entfällt dieser
+  Vergleich, weil die API den PR-Parameter dort ignoriert; die fertige Task des Laufs bindet den PR). Veraltete
   Stände werden nie geprüft. Fehlt die Analyse, ist sie fehlgeschlagen oder ist die API nicht erreichbar,
   ist das Ergebnis rot.
 - Auf main (und bei jedem anderen Zweig-Lauf): 0 offene Bugs, 0 offene Schwachstellen, 0 offene Funde mit
@@ -191,7 +192,10 @@ def pruefe_lauf(
         analyse_id = task.get("analysisId")
         if not isinstance(analyse_id, str) or not analyse_id:
             raise SonarFehler("Analyse-Task ohne analysisId")
-        neueste_analyse_pruefen(api, projekt, bezug, analyse_id)
+        if "pullRequest" not in bezug:
+            # Auf PRs entfällt der Vergleich: project_analyses/search ignoriert pullRequest und liefert
+            # die Analysen von main. Gebunden wird der PR durch die fertige Task dieses Laufs.
+            neueste_analyse_pruefen(api, projekt, bezug, analyse_id)
         werte = bestand_zaehlen(api, projekt, bezug)
         if "pullRequest" in bezug:
             basis = bestand_zaehlen(api, projekt, {"branch": MAIN})
