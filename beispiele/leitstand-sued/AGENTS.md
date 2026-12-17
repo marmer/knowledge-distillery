@@ -8,6 +8,8 @@ Dieses Repo ist ein **Brain**: nur Fachinhalte, eine kleine Konfiguration (`brai
 - **Externe Quellen** werden nur lokal in `.local/externe-quellen.txt` mit neutralem Namen eingetragen und nur gelesen. Ihre Pfade und Dateinamen gehören nie in Seiten, Log oder Commit-Nachrichten.
 - **Zwischenstände** (Auszüge, Entwürfe, Transkriptionen, Zwischenlisten) liegen nur in ignorierten Ordnern des Repos (`.brain/auszuege/`, `.brain/entwurf/`) oder in temporären Verzeichnissen des Systems (`mktemp -d`, `$TMPDIR`). `./brain` sieht nur das Repo, Befehle mit Zwischenständen nutzen daher `.brain/`. Jeder Auftrag an einen Sub-Agenten nennt den Ablageort; fertige Ergebnisse gehören auf Wiki-Seiten oder ins Protokoll.
 - **Technische Änderungen** (Werkzeuge, Skills, Schema, neue Quellformate) gehören nicht in dieses Brain, sondern in den Klon der Knowledge Distillery: dort eigener Branch, Ticket, `./brain test` grün, Pull Request nach den Regeln der Engine.
+- **Engine nachziehen:** Sobald eine Änderung an der Engine auf deren `origin/main` liegt (auch eine aus diesem Brain angestoßene), den Klon aus `.brain/engine.yaml` sofort per Fast-Forward auf `origin/main` bringen und mit `./brain pruefen` gegenprüfen. Fertig ist die Änderung erst, wenn dieses Brain mit ihr läuft.
+- **Brain-übergreifende Änderungen:** Gilt eine Änderung in diesem Brain für jedes Brain (Arbeitsweise, Umgang mit Engine und Werkzeugen, Konfiguration, Skill-Stubs), gehört sie auch in die Vorlage der Engine (`llm-wiki/vorlage/`) und in jedes Brain aus `./brain liste`. Fachinhalte, Ziel und Projektspezifisches bleiben in ihrem Brain. Im Zweifel vor dem Übertragen fragen und dabei Wortlaut und Ziel-Brains nennen.
 
 ## Wiki-Arbeit
 
