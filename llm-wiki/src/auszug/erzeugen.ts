@@ -40,14 +40,16 @@ export async function erzeugeAuszug(
   ) {
     const ablage = transkriptionsDatei(datei);
     const transkription = existsSync(absolut(wurzel, ablage)) ? readFileSync(absolut(wurzel, ablage), "utf8") : null;
-    const inhalt = await adapter.auszug(readFileSync(absolut(wurzel, datei)), {
+    const rohdaten = readFileSync(absolut(wurzel, datei));
+    const text = await adapter.auszug(rohdaten, {
       datei,
       transkriptionsDatei: ablage,
       transkription,
       excelZeilen: excelZeilenWert ?? excelZeilen(ladeSeiten(wurzel)),
     });
+    const zusatz = (await adapter.kopfzeilen?.(rohdaten)) ?? [];
     mkdirSync(absolut(wurzel, `${AUSZUEGE}/${quelle}`), { recursive: true });
-    writeFileSync(absolut(wurzel, ziel), `${kopf}\n\n${inhalt}`);
+    writeFileSync(absolut(wurzel, ziel), `${[kopf, ...zusatz].join("\n")}\n\n${text}`);
   }
   return ziel;
 }
