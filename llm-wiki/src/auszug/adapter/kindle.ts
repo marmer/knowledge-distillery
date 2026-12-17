@@ -42,14 +42,12 @@ async function wandleUm(inhalt: Buffer, format: string): Promise<Buffer> {
     const eingabe = join(ordner, "buch.bin");
     const ziel = join(ordner, "buch.epub");
     await writeFile(eingabe, inhalt);
-    try {
-      await ausfuehren(PYTHON, ["-I", SKRIPT, eingabe, ziel], {
-        timeout: FRIST_MS,
-        env: { PATH: process.env.PATH, TMPDIR: ordner, LOGURU_AUTOINIT: "False" },
-      });
-    } catch (fehler) {
-      throw umwandlungsFehler(fehler as NodeJS.ErrnoException & { code?: number | string; stderr?: string }, format);
-    }
+    await ausfuehren(PYTHON, ["-I", SKRIPT, eingabe, ziel], {
+      timeout: FRIST_MS,
+      env: { PATH: process.env.PATH, TMPDIR: ordner, LOGURU_AUTOINIT: "False" },
+    }).catch((fehler) => {
+      throw umwandlungsFehler(fehler, format);
+    });
     return await readFile(ziel);
   } finally {
     await rm(ordner, { recursive: true, force: true });
@@ -58,14 +56,12 @@ async function wandleUm(inhalt: Buffer, format: string): Promise<Buffer> {
 
 /** Fehler des EPUB-Adapters auf der umgewandelten Datei benennen das Format der Fassung. */
 async function alsFormat<T>(format: string, lauf: () => Promise<T>): Promise<T> {
-  try {
-    return await lauf();
-  } catch (fehler) {
+  return lauf().catch((fehler) => {
     if (fehler instanceof Abbruch) {
       throw new Abbruch(fehler.message.replace(/^EPUB-Datei/, `${format}-Datei`), fehler.code);
     }
     throw fehler;
-  }
+  });
 }
 
 function kindle(name: string, endungen: string[]): Adapter {

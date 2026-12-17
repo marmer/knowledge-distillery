@@ -20,7 +20,7 @@ CONTAINER = (
 
 # MOBI-6-Text kennzeichnet Sprungmarken als `<a id="filepos1" />`; HTML-Parser lesen das als offenes Element,
 # das den ganzen Rest umschließt. Als leeres Paar bleibt die Marke ein Anker für das Inhaltsverzeichnis.
-LEERE_ANKER = re.compile(rb"<a\b([^>]*?)\s*/>")
+LEERE_ANKER = re.compile(rb"<a\b([^>]*)/>")
 
 
 def schreibe_epub(ordner: str, ziel: str) -> None:
@@ -41,7 +41,7 @@ def schreibe_epub(ordner: str, ziel: str) -> None:
 
 def main(eingabe: str, ziel: str) -> int:
     try:
-        wurzel, ergebnis = mobi.extract(eingabe)
+        _, ergebnis = mobi.extract(eingabe)
     except Exception as fehler:  # KindleUnpack meldet Fehler als beliebige Ausnahmen
         text = str(fehler) or type(fehler).__name__
         if "encrypted" in text.lower():
