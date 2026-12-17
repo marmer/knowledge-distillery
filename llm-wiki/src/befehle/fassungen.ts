@@ -148,7 +148,7 @@ export function fassungen(wurzel: string, argumente: string[]): number {
   const register = ladeRegister(wurzel);
   if (modus.offen) {
     const offen = modus.extern
-      ? nichtErfasst(waehleAus(externeDateien(wurzel), modus.auswahl, register), register)
+      ? nichtErfasst(waehleAus(externeDateien(wurzel, register), modus.auswahl, register), register)
       : loseNichtErfasst(wurzel, register);
     console.log(JSON.stringify(offen, null, 2));
     return 0;
@@ -180,7 +180,7 @@ function* kandidaten(lauf: Lauf): Generator<Kandidat> {
 /** Die ausgewählten externen Dateien; mit --bekannte nur die, deren Ort schon eine Quelle ist. */
 function* externeKandidaten({ wurzel, register, modus }: Lauf): Generator<Kandidat> {
   const bekanntePfade = new Set(register.quellen.map((q) => q.pfad));
-  const gewaehlt = waehleAus(externeDateien(wurzel), modus.auswahl, register);
+  const gewaehlt = waehleAus(externeDateien(wurzel, register), modus.auswahl, register);
   if (modus.kennung !== undefined && gewaehlt.length !== 1) {
     throw new Abbruch(`--kennung gilt für genau eine Datei, die Auswahl trifft ${gewaehlt.length}.`, 2);
   }

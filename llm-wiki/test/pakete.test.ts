@@ -169,3 +169,42 @@ test("Fehler: Variante verweist auf unbekannten, späteren oder selbst varianten
   }
   schreibe(neuesRepo(), {});
 });
+
+test("schon erfasste Datei wird später Variante: --bekannte erkennt Änderungen weiter, --offen listet sie nicht", () => {
+  const p = dateien(["b.pdf", "b.epub"]);
+  const repo = paketRepo([`b ${p["b.pdf"]}`]);
+  brainCliJson(repo, "fassungen", "--extern");
+  writeFileSync(join(repo, ".local/externe-quellen.txt"), `b ${p["b.pdf"]}\nb-epub variante-von:b ${p["b.epub"]}\n`);
+  writeFileSync(p["b.pdf"], "Geänderter Inhalt\n");
+
+  const bekannte = brainCliJson<Eintrag[]>(repo, "fassungen", "--extern", "--bekannte");
+  assert.deepEqual(
+    bekannte.map((e) => [e.status, e.pfad]),
+    [["geändert", "extern:b"]],
+  );
+  assert.deepEqual(
+    brainCliJson<Offen[]>(repo, "fassungen", "--extern", "--offen").map((o) => o.ort),
+    ["b-epub"],
+  );
+});
+
+test("schon erfasste Hauptdatei wird abgelöst: --bekannte erkennt Änderungen, --offen listet sie nicht", () => {
+  const p = dateien(["b.pdf", "b.epub"]);
+  const repo = paketRepo([`b ${p["b.pdf"]}`]);
+  brainCliJson(repo, "fassungen", "--extern");
+  writeFileSync(join(repo, ".local/externe-quellen.txt"), `b ${p["b.pdf"]}\nb-epub variante-von:b ${p["b.epub"]}\n`);
+  brainCliJson(repo, "fassungen", "--extern");
+  writeFileSync(p["b.pdf"], "Noch ein Stand\n");
+
+  assert.deepEqual(
+    brainCliJson<Eintrag[]>(repo, "fassungen", "--extern", "--bekannte").map((e) => [e.status, e.pfad]),
+    [
+      ["geändert", "extern:b"],
+      ["unverändert", "extern:b-epub"],
+    ],
+  );
+  assert.deepEqual(
+    brainCliJson<Offen[]>(repo, "fassungen", "--extern", "--offen").map((o) => o.ort),
+    [],
+  );
+});
