@@ -198,6 +198,23 @@ def test_wochenlauf_teilt_in_shards_und_fasst_zusammen():
     assert "always()" in jobs["zusammenfassen"]["if"]
 
 
+def test_wochenlauf_nimmt_per_hand_eine_dateiliste_und_plant_je_datei():
+    # Ticket #121: gezielter Lauf für geänderte Dateien. Die Eingabe läuft nur über env, nie über ${{ }} im Skript.
+    workflow = _lade(WOCHENLAUF)
+    eingabe = workflow[True]["workflow_dispatch"]["inputs"]["dateien"]
+    planen = workflow["jobs"]["planen"]
+
+    assert eingabe["type"] == "string"
+    assert eingabe["required"] is False
+    assert eingabe["default"] == ""
+    plan = next(s for s in planen["steps"] if s.get("id") == "plan")
+    assert plan["env"]["DATEIEN"] == "${{ inputs.dateien }}"
+    assert "--plan-dateien" in plan["run"]
+    for job in workflow["jobs"].values():
+        for schritt in job["steps"]:
+            assert "inputs." not in schritt.get("run", ""), schritt.get("name")
+
+
 def test_wochenlauf_ist_nicht_Teil_von_ci_ok():
     needs = _lade(CI)["jobs"]["ci-ok"].get("needs", [])
 
