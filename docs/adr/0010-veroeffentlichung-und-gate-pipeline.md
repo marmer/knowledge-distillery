@@ -101,3 +101,11 @@ Dieser Abschnitt ergänzt die Veröffentlichung der gebauten Images; er steht be
 ## Nachtrag (Ticket #45): Mutation Testing
 
 Mutation Testing (Stryker) läuft als eigener, nur meldender Workflow und ist nicht Teil von `ci-ok`; der einzige Required Check bleibt `ci-ok`. Entscheidung, Positivliste und Zwangs-Test stehen in ADR 0011.
+
+### Vorübergehender Stand (Ticket #95)
+
+- Bis zu den Spec-Tickets sind die Image-Builds (Job `images` in `ci.yml`) und die Veröffentlichung (`publish.yml`) mit `if: false` abgeschaltet; die Abschaltung steht im Workflow und ist über `tests/test_ci_verdrahtung.py` festgehalten.
+- Der Image-Scan (`image-scan`) bleibt aktiv; `ci-ok` wertet nur die beiden abgeschalteten Image-Jobs als `skipped`, alle anderen Abbrüche bleiben rot.
+- Ticket #31 ist wieder geöffnet: Die Akzeptanzkriterien der Veröffentlichung (GHCR, cosign, Attestationen) sind im Workflow angelegt, aber nicht ausgeführt, bis #95 abgeschlossen ist.
+- Die GHCR-Badges in der README zeigen bis zum Wiedereinschalten auf Pakete, die nicht neu veröffentlicht werden.
+- Wiedereinschalten: `if: false` in `ci.yml` (Job `images`) und `publish.yml` (Job `publish`) entfernen, Tests in `tests/test_ci_verdrahtung.py` anpassen, dann Ticket #95 schließen.

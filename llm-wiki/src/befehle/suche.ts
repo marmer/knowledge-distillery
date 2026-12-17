@@ -3,6 +3,7 @@
 // Alle Begriffe müssen auf der Seite vorkommen; Gewichtung Titel vor Beschreibung vor Text; deterministisch.
 import { Abbruch } from "../abbruch.ts";
 import { istInhaltsseite, ladeSeiten, type Seite } from "../wiki/seiten.ts";
+import { wertText } from "../wiki/wert.ts";
 
 const GEWICHT = { titel: 100, beschreibung: 20, text: 1 } as const;
 type Feld = keyof typeof GEWICHT;
@@ -106,15 +107,10 @@ function bewerte(felder: Record<Feld, string>, begriffe: string[]): { punkte: nu
   return { punkte, felder: FELDER.filter((f) => trefferFelder.has(f)) };
 }
 
-/** Text eines Frontmatter-Feldes; Mappings und Listen zählen nicht, sonst fände die Suche „[object Object]“. */
-function feldText(wert: unknown): string {
-  return typeof wert === "string" || typeof wert === "number" || typeof wert === "boolean" ? String(wert) : "";
-}
-
 /** Treffer der Seite, wenn alle Begriffe auf ihr vorkommen; sonst `undefined`. */
 function trefferFuer(seite: Seite, begriffe: string[]): Treffer | undefined {
-  const titel = feldText(seite.frontmatter?.title);
-  const beschreibung = feldText(seite.frontmatter?.description);
+  const titel = wertText(seite.frontmatter?.title);
+  const beschreibung = wertText(seite.frontmatter?.description);
   const text = rumpf(seite);
   const felder = {
     titel: falte(titel).gefaltet,
