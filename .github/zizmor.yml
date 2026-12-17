@@ -7,3 +7,4 @@ rules:
       - sonar.yml
       - mutation.yml # ruft die lokale Action werkzeug-image mit './...' auf (wie ci.yml)
       - mutation-wochenlauf.yml # ebenso (wie ci.yml)
+      - publish.yml # ruft die lokale Action docker-hub-weg mit './...' auf (Ticket #95, wie ci.yml); Prüfdatum 2027-06-14

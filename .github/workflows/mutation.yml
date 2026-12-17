@@ -38,6 +38,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0 # die Basis-SHA des Pull Requests muss im Klon auflösbar sein
           lfs: true # Fixtures (docx, xlsx, pdf) liegen in Git LFS
+      - name: Docker-Hub-Weg wählen und Buildx einrichten
+        uses: ./.github/actions/docker-hub-weg
       - uses: ./.github/actions/werkzeug-image
       - name: Zwischenstand des letzten Laufs (Stryker-Inkrementell-Datei)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
