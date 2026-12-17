@@ -3,9 +3,9 @@ name: brain-ingest
 description: Arbeitet eine oder mehrere Quellen (über das Register externer Quellen) ins Wiki ein (Quellenseite und Fachseiten mit Belegen, Prüfung, Aufbereitung, Commit). Verwenden, wenn die Kuratierenden einen Ingest starten oder neue Dateien in eingetragenen Ordnern liegen; als Nach-Ingest, wenn eine schon ingestierte Quelle nach einer Zieländerung neu gelesen werden soll.
 ---
 
-# Ingest (v43)
+# Ingest (v44)
 
-Version: `brain-ingest/v43` (Kopf gekürzt, Änderungshistorie v34 bis v43 in `docs/skill-historie/brain-ingest.md` der Engine, nicht Teil der Anleitung). Trage die Version als `x-brain-skill` in jede Seite ein, die du schreibst. Eine neue Version dieses Skills gilt erst ab der nächsten Quelle.
+Version: `brain-ingest/v44` (Kopf gekürzt, Änderungshistorie v34 bis v44 in `docs/skill-historie/brain-ingest.md` der Engine, nicht Teil der Anleitung). Trage die Version als `x-brain-skill` in jede Seite ein, die du schreibst. Eine neue Version dieses Skills gilt erst ab der nächsten Quelle.
 
 Aufbau: **Ablauf** (Quellen, Register, Extraktion bis Commit), **Delegation als Default** (Orchestrierung, Aufträge), **Prüfschleifen** (Belegprüfung, Schreiber/Prüfer), **Nach-Ingest** (Neulesen nach Zieländerung), **Ergebnis melden**.
 
@@ -72,7 +72,7 @@ Für offene Prüfbefunde werden keine neuen OKF-Tags eingeführt; `status: draft
      2. Neues Wissen aus `hinzugefügt`-Stellen wie bei einer neuen Quelle ergänzen (auch auf neuen oder bisher nicht betroffenen Seiten; diese gelten dann ebenfalls als bearbeitet).
      3. Neues `generated` (by, at) und `x-brain-skill`; alle `verified`-Einträge entfernen (sie gelten nicht mehr, `./brain pruefen` meldet sonst `verified-veraltet`).
      4. Ist `stellen` leer (nur Format geändert), nur die Quellenseite um die neue Fassung ergänzen.
-5. Die Quellenseite `content/quellen/<quelle>.md` nach dem Schema schreiben (bei `geändert`: aktualisieren, die neue Fassung in `## Fassungen` ergänzen und nach Schritt 4b umstellen). `x-brain-ziel-stand` auf den Stand der Ziel-Seite aus Schritt 3 setzen; bei `geändert` (nur geänderte Stellen gelesen) den bisherigen Wert lassen.
+5. Die Quellenseite `content/quellen/<quelle>.md` nach dem Schema schreiben (bei `geändert`: aktualisieren, die neue Fassung in `## Fassungen` ergänzen und nach Schritt 4b umstellen). Wertest du einen Teil der Quelle (Kapitel, Abschnitt, Anhang) nicht aus, nenne ihn mit Stelle und Grund im Abschnitt `## Auslassungen` der Quellenseite und im Log; was die Ziel-Seite auszulassen erlaubt, steht dort. `x-brain-ziel-stand` auf den Stand der Ziel-Seite aus Schritt 3 setzen; bei `geändert` (nur geänderte Stellen gelesen) den bisherigen Wert lassen.
    - Jede Aussage aus der Quelle bekommt einen Beleg: Fußnote `[^id]` und ein `sources`-Eintrag mit `resource` = Fassung und `x-brain-stelle` = Stelle aus der Stellenmarke `[Stelle: …]` des Auszugs.
    - `stale_after` (Verfallsdatum, Schema „Seitenformat“) setzt du nur, wenn die Quelle oder die Ziel-Seite einen Gültigkeitszeitraum oder ein Prüfdatum für die Aussage nennt (dann dieses Datum, RFC 3339 oder nur Datum). Nennt keine von beiden eines, lässt du das Feld weg: ein Verfallsdatum wird nie erfunden oder geschätzt.
    - `generated.by` ist `<agent>/<modell>`, `generated.at` die aktuelle Zeit (UTC), gemessen mit `date -u +%Y-%m-%dT%H:%M:%SZ`, nie geschätzt.
