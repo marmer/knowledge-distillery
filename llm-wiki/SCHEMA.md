@@ -80,7 +80,7 @@ Der Workshop legte drei Ziele fest.[^workshop-zielbild-1-2]
 [^workshop-zielbild-1-2]: Workshop Zielbild, Abschnitt 1.2 – Ziele
 ```
 
-- Ein `sources`-Eintrag zeigt auf genau eine Fassung (`resource`) und eine Stelle (`x-brain-stelle`), nie auf Zeilen. Die Stelle wird aus der Stellenmarke des Auszugs übernommen, z. B. `[Stelle: Abschnitt 1.2 – Ziele]` → `Abschnitt 1.2`.
+- Ein `sources`-Eintrag zeigt auf genau eine Fassung (`resource`) und eine Stelle (`x-brain-stelle`), nie auf Zeilen. Die Stelle wird aus der Stellenmarke des Auszugs übernommen, z. B. `[Stelle: Abschnitt 1.2 – Ziele]` → `Abschnitt 1.2`. Zulässig sind zwei Formen: die Kennung allein (`Abschnitt 1.2`, bevorzugt) oder Kennung, ` – ` und der Titel der Marke, genau wie dort geschrieben (`Abschnitt 1.2 – Ziele`, bei Kapiteln etwa `Kapitel 12.2 – Chapter 2 - Measuring Performance`). Ein abweichender Titel oder eine abweichende Kennung ist ein Befund (`stellen`).
 - Zusammenfassen und Kürzen ist erlaubt, solange der Beleg auf die Stelle zeigt, an der das Original steht.
 - Zahlen, Daten, Namen und wörtliche Zitate werden unverändert aus der Stelle übernommen.
 - Belegte Aussage ist der Text eines Absatzes, einer Tabellenzelle oder Überschrift seit der vorigen Fußnote bis zur Fußnote. Folgen mehrere Fußnoten direkt aufeinander, belegen sie die Aussage gemeinsam.
@@ -261,6 +261,8 @@ Jeder Bereich ist ein Ordner unter `content/`. Ein Ordner entsteht erst, wenn se
 
 Weitere Seitentypen und Regeln je Bereich entstehen bei den Ingests und werden dann hier ergänzt.
 
+Ein Typ, der nicht in der Tabelle steht (etwa `thema`), ist ein eigener Typ im Sinn des folgenden Abschnitts: `./brain pruefen` kennt keine Typliste und akzeptiert jeden, auch ihn; er unterliegt der Belegpflicht.
+
 Ein Brain kann eigene Bereiche mit eigenem Seitentyp anlegen, ohne dass die Engine geändert wird:
 
 - Ein Ordner unter `content/` mit Seiten eines frei gewählten `type` ist ein eigener Bereich; die Engine prüft `type` nur auf Vorhandensein, nicht gegen eine Liste. `./brain aufbereiten` legt den `index.md` des Ordners an.
@@ -334,6 +336,7 @@ Seiten zeigen einen Punkt in der kleinsten Darstellung, die ihn klar macht; welc
 2. `## Kernaussagen`: die wichtigsten Aussagen als Liste, jede mit Beleg.
 3. `## Fassungen`: je Fassung eine Zeile mit Pfad der Fassung und Datum aus dem Quellenregister, neueste zuerst.
 4. `## Verwendet in`: Verweise auf die Seiten, die aus dieser Quelle schöpfen (leer lassen, solange es keine gibt).
+5. `## Auslassungen`: jeder nicht ausgewertete Teil der Quelle (Kapitel, Abschnitt, Anhang) mit Stelle und Grund, z. B. „Kapitel 14 – Danksagung: ohne Bezug zum Ziel“. Nie stillschweigend: Was die Ziel-Seite nicht auslassen lässt, wird ausgewertet. Wird nichts ausgelassen, entfällt der Abschnitt. Die Auslassung steht auch im Log. `./brain pruefen` prüft den Abschnitt nicht; er braucht keine Belege (Angabe des Agenten).
 
 Zusätzliches Feld `x-brain-ziel-stand`: der Stand der Ziel-Seite (ihr `x-brain-ziel-stand`), unter dem die Quelle zuletzt vollständig gegen das Ziel gelesen wurde. Der Ingest setzt ihn beim Schreiben der Quellenseite; bei einer neuen Fassung (nur geänderte Stellen gelesen) bleibt er, wie er ist. `./brain hinweise` meldet eine Quellenseite ohne Vermerk oder mit kleinerem Stand als die Ziel-Seite als `ziel-stand-veraltet`: Ob sie zum heutigen Ziel passt, ist dann offen (Abhilfe: Nach-Ingest). Ein Vermerk, der keine ganze Zahl ab 1 oder größer als der Stand der Ziel-Seite ist, ist ein Befund von `./brain pruefen` (`ziel-stand-vermerk`), denn er würde eine spätere Zieländerung verdecken.
 

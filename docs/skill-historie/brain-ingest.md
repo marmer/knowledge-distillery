@@ -2,7 +2,8 @@
 
 Auslagerung aus der Kopfzeile `Version:` von `llm-wiki/skills/brain-ingest/SKILL.md` (neueste zuerst). Die Notizen steuern das Verhalten des Agenten nicht mehr; sie liegen außerhalb des Skill-Ordners, weil `./brain skill` jede Hilfsdatei dort mitausgibt. Neue Einträge hier ergänzen, nicht im Skill.
 
-- v44: Große Quellen: `./brain auszug --stelle … --ohne-unterstellen` liest nur den eigenen Text einer Stelle (#150).
+- v45: Große Quellen: `./brain auszug --stelle … --ohne-unterstellen` liest nur den eigenen Text einer Stelle (#150).
+- v44: Nicht ausgewertete Teile einer Quelle stehen mit Grund im Abschnitt `## Auslassungen` der Quellenseite und im Log, nie stillschweigend (#151). Schema: Typ `thema` und Form von `x-brain-stelle` geklärt.
 - v43: Kopfzeile gekürzt: Historie in diese Datei ausgelagert, Aufbauübersicht ergänzt; Ablaufregeln unverändert. Die Sätze am Ende von v38 (Version als `x-brain-skill` eintragen; neue Version gilt erst ab der nächsten Quelle) stehen weiterhin im Skill.
 - v42: Engine-Änderungen laufen über Pull Requests (Engine-Repo liegt auf GitHub) (#28).
 - v41: Der Durchlauf ohne genannte Quelle listet auch lose Dateien in `raw/` (`./brain fassungen --offen`) und ingestiert sie ohne weitere Freigabe; die Regel zu Handkopien nennt, was gilt (#386).
