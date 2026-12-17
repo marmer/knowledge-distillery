@@ -17,7 +17,7 @@ export default {
   jsonReporter: { fileName: ".brain/mutation/mutation.json" },
   htmlReporter: { fileName: ".brain/mutation/bericht.html" },
   incrementalFile: ".brain/mutation/incremental.json",
-  concurrency: 4,
+  concurrency: 2,
   // Großzügig: unter Rechnerlast meldet Stryker sonst Timeouts als erkannt (Pilot, #35).
   timeoutMS: 240000,
   // Meldungstexte und Regelnamen sind Zeichenketten; ihre Mutanten sind Rauschen (Pilot, #35).
