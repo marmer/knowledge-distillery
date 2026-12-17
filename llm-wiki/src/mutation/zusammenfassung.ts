@@ -26,6 +26,17 @@ function wirksam(mutants: Mutant[]): Mutant[] {
   return mutants.filter((m) => m.status !== "Ignored");
 }
 
+/** Berichte mehrerer Shards zu einem Bericht: je Datei die Mutanten aller Berichte, in der Reihenfolge der Berichte. */
+export function zusammenfuehren(berichte: Bericht[]): Bericht {
+  const files: Bericht["files"] = {};
+  for (const bericht of berichte) {
+    for (const [datei, { mutants }] of Object.entries(bericht.files)) {
+      files[datei] = { mutants: [...(files[datei]?.mutants ?? []), ...mutants] };
+    }
+  }
+  return { files };
+}
+
 /** Tabellenzelle: Zeilenumbrüche und Trennzeichen entschärfen, damit jede Mutante eine Zeile bleibt. */
 function zelle(text: string): string {
   // Ein Durchlauf: Zeilenumbrüche werden Leerzeichen, Backslash und Trennzeichen werden maskiert.

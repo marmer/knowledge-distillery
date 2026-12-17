@@ -1,6 +1,9 @@
 # Wochenlauf des Mutation Testing (Ticket #45, ADR 0011): voller Lauf über die ganze Positivliste, nur meldend.
-# Eigener Workflow, nicht Teil von ci-ok. Meldet überlebende Mutanten und tote Einträge der Zuordnung (0 Mutanten).
-# Größenordnung 45 bis 90 Minuten (Pilot und Messung im Ticket #45). Ein roter Lauf ist sichtbar unter Actions
+# Eigener Workflow, nicht Teil von ci-ok. Ein einzelner Job reichte nicht: der erste Lauf (Run 49927935370, ein Job,
+# Limit 180 min) brach nach 2 h 55 min in der Stryker-Stufe ab. Darum teilt der Job "planen" die Positivliste auf
+# Shards (llm-wiki/src/mutation/shards.ts, nach Dateigröße), je Shard läuft ein Job mit eigenem Limit, und der Job
+# "zusammenfassen" führt die Berichte zu einer Zusammenfassung zusammen (tote Einträge über alle Shards).
+# Messwerte und Laufzeiten je Shard: Ticket #45. Ein roter Lauf ist sichtbar unter Actions
 # und per Mail an den Eigentümer des Repos (Standard-Benachrichtigung).
 name: Mutation Testing (Wochenlauf)
 
@@ -20,29 +23,76 @@ env:
   BRAIN_KEINE_COMPLETION: "1"
 
 jobs:
-  wochenlauf:
-    name: wochenlauf
+  planen:
+    name: planen
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 20
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/werkzeug-image
+      - id: plan
+        name: Positivliste auf Shards verteilen
+        run: |
+          ./brain mutation --plan 8
+          echo "matrix=$(jq -c '.matrix' .brain/mutation/plan.json)" >> "$GITHUB_OUTPUT"
+
+  shards:
+    name: shard ${{ matrix.shard.nr }}
+    needs: planen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.planen.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           lfs: true # Fixtures (docx, xlsx, pdf) liegen in Git LFS
       - uses: ./.github/actions/werkzeug-image
-      - name: Mutation Testing über die ganze Positivliste (meldend)
-        run: ./brain mutation --wochen
-      - name: Überlebende Mutanten und tote Einträge in die Job-Zusammenfassung
+      - name: Dateien des Shards
+        env:
+          DATEIEN: ${{ toJSON(matrix.shard.dateien) }}
+        run: |
+          mkdir -p .brain/mutation
+          printf '%s' "$DATEIEN" | jq -r '.[]' > .brain/mutation/shard.txt
+      - name: Mutation Testing über den Shard (meldend)
+        run: ./brain mutation --aus .brain/mutation/shard.txt
+      - name: Bericht des Shards als Artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-shard-${{ matrix.shard.nr }}
+          path: .brain/mutation/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  zusammenfassen:
+    name: zusammenfassen
+    needs: [planen, shards]
+    if: always() && needs.planen.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/werkzeug-image
+      - name: Berichte aller Shards holen
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutation-shard-*
+          path: .brain/mutation/shards
+      - name: Zusammenfassung über alle Shards (überlebende Mutanten, tote Einträge)
+        run: ./brain mutation --zusammenfassen .brain/mutation/shards
+      - name: In die Job-Zusammenfassung
         if: always()
         run: |
           if [ -f .brain/mutation/zusammenfassung.md ]; then
             cat .brain/mutation/zusammenfassung.md >> "$GITHUB_STEP_SUMMARY"
           fi
-      - name: Bericht als Artifact
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mutation-wochenlauf-${{ github.run_id }}
-          path: .brain/mutation/
-          if-no-files-found: ignore
-          retention-days: 30
