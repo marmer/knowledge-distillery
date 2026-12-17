@@ -14,16 +14,23 @@ import { type Fassung, type Quelle, ladeRegister, letzteFassung } from "../quell
 
 const AUFRUF = "Aufruf: ./brain auszug <fassung|quelle> [--stellen | --stelle <stelle> [--ohne-unterstellen]]";
 
-export async function auszug(wurzel: string, argumente: string[]): Promise<number> {
+type Aufruf = { angabe: string; schalter?: string; stelle?: string; ohneUnter: boolean };
+
+/** Prüft die Argumente: `<fassung>`, dazu `--stellen` oder `--stelle <stelle> [--ohne-unterstellen]`. */
+function liesAufruf(argumente: string[]): Aufruf {
   const [angabe, schalter, stelle, ...rest] = argumente;
   const ohneUnter = schalter === "--stelle" && rest.length === 1 && rest[0] === "--ohne-unterstellen";
-  const gueltig =
-    angabe !== undefined &&
-    (rest.length === 0 || ohneUnter) &&
-    (schalter === undefined ||
-      (schalter === "--stellen" && stelle === undefined) ||
-      (schalter === "--stelle" && !!stelle));
-  if (!gueltig) throw new Abbruch(AUFRUF);
+  const restOk = rest.length === 0 || ohneUnter;
+  const schalterOk =
+    schalter === undefined ||
+    (schalter === "--stellen" && stelle === undefined) ||
+    (schalter === "--stelle" && !!stelle);
+  if (angabe === undefined || !restOk || !schalterOk) throw new Abbruch(AUFRUF);
+  return { angabe, schalter, stelle, ohneUnter };
+}
+
+export async function auszug(wurzel: string, argumente: string[]): Promise<number> {
+  const { angabe, schalter, stelle, ohneUnter } = liesAufruf(argumente);
   const { quelle, fassung } = finde(wurzel, angabe);
 
   const ziel = await erzeugeAuszug(wurzel, quelle.id, fassung.datei);
@@ -52,7 +59,7 @@ export async function auszug(wurzel: string, argumente: string[]): Promise<numbe
     melde();
     return 0;
   }
-  if (schalter === "--stelle") {
+  if (schalter === "--stelle" && stelle) {
     const auswahl = (ohneUnter ? stelleOhneUnterstellen : stelleMitUnterstellen)(zerlege(text), stelle);
     if (!auswahl) {
       throw new Abbruch(
