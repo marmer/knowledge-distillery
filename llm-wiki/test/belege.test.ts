@@ -2,6 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { neuesRepo, brainCli } from "./hilfen.ts";
+import { aufbereiten } from "../src/befehle/aufbereiten.ts";
+import { REGELN } from "../src/pruefen/regeln/index.ts";
+import { werteAus } from "../src/wiki/auswertung.ts";
 
 type Befund = { regel: string; datei: string; meldung: string };
 
@@ -50,15 +53,22 @@ ${koerper}`;
 }
 
 /** Repo mit einer Seite, aufbereitet; liefert die Befunde der Belegregeln. */
-function pruefe(belege: Beleg[], koerper: string): Befund[] {
+/**
+ * Befunde wie `./brain pruefen`, aber im selben Prozess: jeder CLI-Aufruf startet Node samt allen Modulen neu und kostet
+ * Sekunden; je Mutante laufen diese Tests neu (ADR 0011), der Mutationslauf hätte sonst über 90 Minuten.
+ */
+async function pruefe(belege: Beleg[], koerper: string): Promise<Befund[]> {
   const repo = neuesRepo({ [FASSUNG]: QUELLE, "content/quellen/workshop.md": seite(belege, koerper) });
-  assert.equal(brainCli(repo, "aufbereiten").code, 0);
-  const r = brainCli(repo, "pruefen");
-  return JSON.parse(r.stdout) as Befund[];
+  aufbereiten(repo, []);
+  return werteAus(
+    repo,
+    [],
+    REGELN.map((regel) => (wiki) => regel.pruefe(wiki)),
+  );
 }
 
-test("korrekt belegte Seite (Stelle mit Titel, Unterabschnitte, Zahlen, Datum, Zitat) → keine Befunde", () => {
-  const liste = pruefe(
+test("korrekt belegte Seite (Stelle mit Titel, Unterabschnitte, Zahlen, Datum, Zitat) → keine Befunde", async () => {
+  const liste = await pruefe(
     [
       { id: "ws-termin", stelle: "Abschnitt 1 – Termine" },
       { id: "ws-ziel", stelle: "Abschnitt 1.2" },
@@ -79,8 +89,8 @@ test("korrekt belegte Seite (Stelle mit Titel, Unterabschnitte, Zahlen, Datum, Z
   assert.deepEqual(liste, []);
 });
 
-test("Stelle fehlt im Auszug der belegten Fassung → ein Befund stellen", () => {
-  const liste = pruefe(
+test("Stelle fehlt im Auszug der belegten Fassung → ein Befund stellen", async () => {
+  const liste = await pruefe(
     [{ id: "ws-1", stelle: "Abschnitt 7" }],
     "Es gab einen Workshop.[^ws-1]\n\n[^ws-1]: Workshop, Abschnitt 7\n",
   );
@@ -93,8 +103,8 @@ test("Stelle fehlt im Auszug der belegten Fassung → ein Befund stellen", () =>
   assert.match(liste[0].meldung, /Abschnitt 7/);
 });
 
-test("Beleg auf eine Fassung ohne x-brain-stelle → ein Befund stellen", () => {
-  const liste = pruefe([{ id: "ws-1" }], "Es gab einen Workshop.[^ws-1]\n\n[^ws-1]: Workshop\n");
+test("Beleg auf eine Fassung ohne x-brain-stelle → ein Befund stellen", async () => {
+  const liste = await pruefe([{ id: "ws-1" }], "Es gab einen Workshop.[^ws-1]\n\n[^ws-1]: Workshop\n");
 
   assert.deepEqual(
     liste.map((b) => b.regel),
@@ -109,8 +119,8 @@ for (const [fall, aussage, fremd] of [
   ["Zitat", "Leitsatz: „Wissen statt Werkzeug“.", "Wissen statt Werkzeug"],
   ["Zahl aus einer anderen Stelle", "Es gibt 3 Systeme.", "3"],
 ]) {
-  test(`${fall} nicht wörtlich in der belegten Stelle → ein Befund woertlich`, () => {
-    const liste = pruefe(
+  test(`${fall} nicht wörtlich in der belegten Stelle → ein Befund woertlich`, async () => {
+    const liste = await pruefe(
       [
         { id: "ws-gut", stelle: "Abschnitt 1" },
         { id: "ws-1", stelle: "Abschnitt 1" },
@@ -128,7 +138,7 @@ for (const [fall, aussage, fremd] of [
   });
 }
 
-test("Markenkopf zählt nicht als Aussage: die Nummer der Kennung wird nicht geprüft, der Markentext schon", () => {
+test("Markenkopf zählt nicht als Aussage: die Nummer der Kennung wird nicht geprüft, der Markentext schon", async () => {
   const marke = (text: string) =>
     pruefe(
       [{ id: "ws-termin", stelle: "Abschnitt 1" }],
@@ -136,9 +146,9 @@ test("Markenkopf zählt nicht als Aussage: die Nummer der Kennung wird nicht gep
     );
 
   // Die 7 aus der Kennung W-7 steht nicht in der Stelle und darf trotzdem keinen Befund geben.
-  assert.deepEqual(marke("Workshop A nennt drei Nachbarsysteme."), []);
+  assert.deepEqual(await marke("Workshop A nennt drei Nachbarsysteme."), []);
   // Eine Zahl im Markentext selbst wird geprüft: 17 steht in keiner Stelle der Quelle.
-  const mitZahl = marke("Workshop A nennt 17 Nachbarsysteme.");
+  const mitZahl = await marke("Workshop A nennt 17 Nachbarsysteme.");
   assert.deepEqual(
     mitZahl.map((b) => b.regel),
     ["woertlich"],
@@ -147,8 +157,8 @@ test("Markenkopf zählt nicht als Aussage: die Nummer der Kennung wird nicht gep
   assert.match(mitZahl[0].meldung, /17/);
 });
 
-test("Fußnote ohne passende sources[].id → ein Befund fussnoten", () => {
-  const liste = pruefe(
+test("Fußnote ohne passende sources[].id → ein Befund fussnoten", async () => {
+  const liste = await pruefe(
     [{ id: "ws-1", stelle: "Abschnitt 1" }],
     "Es gab einen Workshop.[^ws-1] Er war gut.[^ws-9]\n\n[^ws-1]: Workshop, Abschnitt 1\n[^ws-9]: Workshop\n",
   );
@@ -160,8 +170,8 @@ test("Fußnote ohne passende sources[].id → ein Befund fussnoten", () => {
   assert.match(liste[0].meldung, /ws-9/);
 });
 
-test("Fußnote ohne Definition und ohne sources[].id → ein Befund fussnoten", () => {
-  const liste = pruefe(
+test("Fußnote ohne Definition und ohne sources[].id → ein Befund fussnoten", async () => {
+  const liste = await pruefe(
     [{ id: "ws-1", stelle: "Abschnitt 1" }],
     "Es gab einen Workshop.[^ws-1] Er war gut.[^ws-fehlt]\n\n[^ws-1]: Workshop, Abschnitt 1\n",
   );
@@ -180,12 +190,12 @@ for (const [fall, richtig, falsch] of [
   ["gerade Anführungszeichen", '"Wissen vor Werkzeug"', '"Wissen statt Werkzeug"'],
   ["gemischte Anführungszeichen „”", "„Wissen vor Werkzeug”", "„Wissen statt Werkzeug”"],
 ]) {
-  test(`Zitat in ${fall} wird wörtlich geprüft: richtig keine Befunde, falsch ein Befund woertlich`, () => {
+  test(`Zitat in ${fall} wird wörtlich geprüft: richtig keine Befunde, falsch ein Befund woertlich`, async () => {
     const belege = [{ id: "ws-1", stelle: "Abschnitt 1.2" }];
     const kopf = "[^ws-1]: Workshop, Abschnitt 1.2\n";
 
-    assert.deepEqual(pruefe(belege, `Leitsatz: ${richtig}.[^ws-1]\n\n${kopf}`), []);
-    const liste = pruefe(belege, `Leitsatz: ${falsch}.[^ws-1]\n\n${kopf}`);
+    assert.deepEqual(await pruefe(belege, `Leitsatz: ${richtig}.[^ws-1]\n\n${kopf}`), []);
+    const liste = await pruefe(belege, `Leitsatz: ${falsch}.[^ws-1]\n\n${kopf}`);
     assert.deepEqual(
       liste.map((b) => b.regel),
       ["woertlich"],
@@ -194,8 +204,8 @@ for (const [fall, richtig, falsch] of [
   });
 }
 
-test("Zitat ohne schließendes Anführungszeichen zählt nicht als Zitat, seine Zahlen werden geprüft", () => {
-  const liste = pruefe(
+test("Zitat ohne schließendes Anführungszeichen zählt nicht als Zitat, seine Zahlen werden geprüft", async () => {
+  const liste = await pruefe(
     [{ id: "ws-1", stelle: "Abschnitt 1.2" }],
     "Leitsatz: „Wissen vor Werkzeug, 17 Dinge.[^ws-1]\n\n[^ws-1]: Workshop, Abschnitt 1.2\n",
   );
@@ -208,8 +218,8 @@ test("Zitat ohne schließendes Anführungszeichen zählt nicht als Zitat, seine 
   assert.match(liste[0].meldung, /17/);
 });
 
-test("mehrere Zitate in einer Aussage werden einzeln geprüft, auch nach einem offenen Anführungszeichen", () => {
-  const liste = pruefe(
+test("mehrere Zitate in einer Aussage werden einzeln geprüft, auch nach einem offenen Anführungszeichen", async () => {
+  const liste = await pruefe(
     [{ id: "ws-1", stelle: "Abschnitt 1.2" }],
     "„Offen „Wissen vor Werkzeug“ und „Wissen statt Werkzeug“.[^ws-1]\n\n[^ws-1]: Workshop, Abschnitt 1.2\n",
   );
@@ -223,7 +233,7 @@ test("mehrere Zitate in einer Aussage werden einzeln geprüft, auch nach einem o
   assert.match(liste[1].meldung, /Wissen statt Werkzeug/);
 });
 
-test("woertlich sollte eine Belegstelle, die sich nicht lesen lässt, nicht als Wortlaut-Befund melden", () => {
+test("woertlich sollte eine Belegstelle, die sich nicht lesen lässt, nicht als Wortlaut-Befund melden", async () => {
   const repo = neuesRepo({
     [FASSUNG]: QUELLE,
     "raw/fassungen/workshop/kaputt.pptx": "kein PowerPoint-Paket",
@@ -243,29 +253,29 @@ test("woertlich sollte eine Belegstelle, die sich nicht lesen lässt, nicht als 
   );
 });
 
-test("woertlich sollte eine Zahl als belegt werten, wenn sie in einer von zwei direkt folgenden Fußnoten steht, und sonst melden", () => {
+test("woertlich sollte eine Zahl als belegt werten, wenn sie in einer von zwei direkt folgenden Fußnoten steht, und sonst melden", async () => {
   const belege = [
     { id: "ws-1", stelle: "Abschnitt 1.1" },
     { id: "ws-2", stelle: "Abschnitt 2" },
   ];
   const kopf = "[^ws-1]: Workshop, Abschnitt 1.1\n[^ws-2]: Workshop, Abschnitt 2\n";
 
-  assert.deepEqual(pruefe(belege, `Es gab 3 Systeme.[^ws-1][^ws-2]\n\n${kopf}`), []);
-  const liste = pruefe(belege, `Es gab 99 Systeme.[^ws-1][^ws-2]\n\n${kopf}`);
+  assert.deepEqual(await pruefe(belege, `Es gab 3 Systeme.[^ws-1][^ws-2]\n\n${kopf}`), []);
+  const liste = await pruefe(belege, `Es gab 99 Systeme.[^ws-1][^ws-2]\n\n${kopf}`);
   assert.deepEqual(
     liste.map((b) => b.regel),
     ["woertlich"],
   );
 });
 
-test("woertlich sollte Text zwischen zwei Fußnoten als eigene Aussage prüfen, die Zahl danach gegen ihre Stelle", () => {
+test("woertlich sollte Text zwischen zwei Fußnoten als eigene Aussage prüfen, die Zahl danach gegen ihre Stelle", async () => {
   const belege = [
     { id: "ws-1", stelle: "Abschnitt 1.1" },
     { id: "ws-2", stelle: "Abschnitt 2" },
   ];
   const kopf = "[^ws-1]: Workshop, Abschnitt 1.1\n[^ws-2]: Workshop, Abschnitt 2\n";
 
-  const liste = pruefe(belege, `Es nahmen 14 Personen teil.[^ws-1] Es gibt 99 Systeme.[^ws-2]\n\n${kopf}`);
+  const liste = await pruefe(belege, `Es nahmen 14 Personen teil.[^ws-1] Es gibt 99 Systeme.[^ws-2]\n\n${kopf}`);
 
   assert.deepEqual(
     liste.map((b) => b.regel),
@@ -274,36 +284,36 @@ test("woertlich sollte Text zwischen zwei Fußnoten als eigene Aussage prüfen, 
   assert.match(liste[0].meldung, /99/);
 });
 
-test("woertlich sollte eine Zahl als belegt werten, wenn sie nur in der zweiten von zwei direkt folgenden Fußnoten steht", () => {
+test("woertlich sollte eine Zahl als belegt werten, wenn sie nur in der zweiten von zwei direkt folgenden Fußnoten steht", async () => {
   const belege = [
     { id: "ws-kurz", stelle: "Abschnitt 1.1" },
     { id: "ws-sys", stelle: "Abschnitt 2" },
   ];
   const kopf = "[^ws-kurz]: Workshop, Abschnitt 1.1\n[^ws-sys]: Workshop, Abschnitt 2\n";
 
-  assert.deepEqual(pruefe(belege, `Es gab 3 Systeme.[^ws-kurz][^ws-sys]\n\n${kopf}`), []);
-  const liste = pruefe(belege, `Es gab 99 Systeme.[^ws-kurz][^ws-sys]\n\n${kopf}`);
+  assert.deepEqual(await pruefe(belege, `Es gab 3 Systeme.[^ws-kurz][^ws-sys]\n\n${kopf}`), []);
+  const liste = await pruefe(belege, `Es gab 99 Systeme.[^ws-kurz][^ws-sys]\n\n${kopf}`);
   assert.deepEqual(
     liste.map((b) => b.regel),
     ["woertlich"],
   );
 });
 
-test("woertlich sollte Leerraum zwischen zwei Fußnoten als keinen Text werten und die Fußnoten zu einer Aussage zählen", () => {
+test("woertlich sollte Leerraum zwischen zwei Fußnoten als keinen Text werten und die Fußnoten zu einer Aussage zählen", async () => {
   const belege = [
     { id: "ws-kurz", stelle: "Abschnitt 1.1" },
     { id: "ws-sys", stelle: "Abschnitt 2" },
   ];
   const kopf = "[^ws-kurz]: Workshop, Abschnitt 1.1\n[^ws-sys]: Workshop, Abschnitt 2\n";
 
-  assert.deepEqual(pruefe(belege, `Es gab 3 Systeme.[^ws-kurz] [^ws-sys]\n\n${kopf}`), []);
+  assert.deepEqual(await pruefe(belege, `Es gab 3 Systeme.[^ws-kurz] [^ws-sys]\n\n${kopf}`), []);
 });
 
-test("woertlich sollte den Kopf einer Marke nur am Anfang der Aussage als Kennung lesen, eine Marke mitten im Text prüft ihre Zahl", () => {
+test("woertlich sollte den Kopf einer Marke nur am Anfang der Aussage als Kennung lesen, eine Marke mitten im Text prüft ihre Zahl", async () => {
   const belege = [{ id: "ws-termin", stelle: "Abschnitt 1.1" }];
   const kopf = "[^ws-termin]: Workshop, Abschnitt 1.1\n";
 
-  const liste = pruefe(belege, `Die Lage ist klar [!unbelegt] U-3 laut Bericht.[^ws-termin]\n\n${kopf}`);
+  const liste = await pruefe(belege, `Die Lage ist klar [!unbelegt] U-3 laut Bericht.[^ws-termin]\n\n${kopf}`);
   assert.deepEqual(
     liste.map((b) => b.regel),
     ["woertlich"],
@@ -311,25 +321,25 @@ test("woertlich sollte den Kopf einer Marke nur am Anfang der Aussage als Kennun
   assert.match(liste[0].meldung, /„3“/);
 });
 
-test("woertlich sollte Leerraum zwischen Marke und Kennung beliebig lang als Kopf entfernen", () => {
+test("woertlich sollte Leerraum zwischen Marke und Kennung beliebig lang als Kopf entfernen", async () => {
   const belege = [{ id: "ws-termin", stelle: "Abschnitt 1.1" }];
   const kopf = "[^ws-termin]: Workshop, Abschnitt 1.1\n";
 
-  assert.deepEqual(pruefe(belege, `[!unbelegt]  U-3 Es nahmen 14 Personen teil.[^ws-termin]\n\n${kopf}`), []);
+  assert.deepEqual(await pruefe(belege, `[!unbelegt]  U-3 Es nahmen 14 Personen teil.[^ws-termin]\n\n${kopf}`), []);
 });
 
-test("woertlich sollte eine zweistellige Kennung ganz als Kopf entfernen und nicht ihre Ziffern prüfen", () => {
+test("woertlich sollte eine zweistellige Kennung ganz als Kopf entfernen und nicht ihre Ziffern prüfen", async () => {
   const belege = [{ id: "ws-termin", stelle: "Abschnitt 1.1" }];
   const kopf = "[^ws-termin]: Workshop, Abschnitt 1.1\n";
 
-  assert.deepEqual(pruefe(belege, `[!unbelegt] U-12 Es nahmen 14 Personen teil.[^ws-termin]\n\n${kopf}`), []);
+  assert.deepEqual(await pruefe(belege, `[!unbelegt] U-12 Es nahmen 14 Personen teil.[^ws-termin]\n\n${kopf}`), []);
 });
 
-test("woertlich sollte eine Zahl direkt nach der Marke ganz prüfen, nicht die Marke als Zeichen abtrennen", () => {
+test("woertlich sollte eine Zahl direkt nach der Marke ganz prüfen, nicht die Marke als Zeichen abtrennen", async () => {
   const belege = [{ id: "ws-termin", stelle: "Abschnitt 1.1" }];
   const kopf = "[^ws-termin]: Workshop, Abschnitt 1.1\n";
 
-  const liste = pruefe(belege, `[!unbelegt]12 Tage nach der Sitzung.[^ws-termin]\n\n${kopf}`);
+  const liste = await pruefe(belege, `[!unbelegt]12 Tage nach der Sitzung.[^ws-termin]\n\n${kopf}`);
   assert.equal(liste.length, 1);
   assert.match(liste[0].meldung, /„12“/);
 });
