@@ -1,0 +1,35 @@
+name: Docker-Hub-Weg wählen und Buildx einrichten
+description: >-
+  Wählt den Weg, über den der Job Docker-Hub-Images zieht (Ticket #95, ADR 0010): 1. die Anmeldung, die der
+  Runner mitbringt, 2. der Spiegel mirror.gcr.io, 3. docker logout und anonymer Zug. Ein Probe-Pull eines
+  digest-gepinnten Images entscheidet (waehle-weg.sh); jeder Ersatzweg gibt eine Warnung mit Grund aus. Danach
+  richtet die Aktion Buildx einmal entsprechend ein: beim Spiegel Builder-Image und Basis-Images vom Spiegel.
+inputs:
+  erzwungen:
+    description: >-
+      automatisch (Standard), mirror oder logout. Erzwingt den Ausweichweg; der gewählte Weg wird trotzdem
+      geprüft und ein Fehlschlag bricht den Job ab.
+    required: false
+    default: automatisch
+outputs:
+  weg:
+    description: "Gewählter Weg: runner, mirror oder logout"
+    value: ${{ steps.weg.outputs.weg }}
+  qemu_image:
+    description: "Binfmt-Image für docker/setup-qemu-action (Spiegel oder Standard)"
+    value: ${{ steps.weg.outputs.qemu_image }}
+runs:
+  using: composite
+  steps:
+    - name: Docker-Hub-Weg wählen (Probe-Pull)
+      id: weg
+      shell: bash
+      env:
+        ERZWUNGEN: ${{ inputs.erzwungen }}
+        SKRIPT: ${{ github.action_path }}/waehle-weg.sh
+      run: bash "$SKRIPT"
+    - name: Docker Buildx einrichten (nach dem gewählten Weg)
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      with:
+        driver-opts: ${{ steps.weg.outputs.buildkit_opts }}
+        buildkitd-config: ${{ steps.weg.outputs.weg == 'mirror' && format('{0}/buildkitd-spiegel.toml', github.action_path) || '' }}

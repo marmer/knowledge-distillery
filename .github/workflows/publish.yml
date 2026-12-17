@@ -15,6 +15,12 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      erzwungen:
+        description: "Docker-Hub-Weg (Ticket #95): automatisch, oder mirror / logout erzwingen (Beleg der Ersatzwege; nur Test-Tags)"
+        type: choice
+        options: [automatisch, mirror, logout]
+        default: automatisch
 
 permissions:
   contents: read
@@ -70,14 +76,16 @@ jobs:
           esac
           echo "image=$image" >> "$GITHUB_OUTPUT"
           echo "tags=$tags" >> "$GITHUB_OUTPUT"
-      # Die Runner sind mit einem Docker-Hub-Konto angemeldet, das Docker Hub ablehnt (Ticket #95). Die
-      # Abmeldung lässt die Pulls anonym laufen (QEMU-Binfmt, Buildx-Bootstrap, Basis-Images); GHCR
-      # meldet sich unten separat an.
-      - name: Docker-Hub-Anmeldung der Runner lösen
-        shell: bash
-        run: docker logout
+      # Docker-Hub-Weg (Ticket #95, ADR 0010): Anmeldung des Runners, Spiegel oder docker logout, je nach
+      # Probe; richtet danach Buildx ein. GHCR meldet sich unten separat an.
+      - name: Docker-Hub-Weg wählen und Buildx einrichten
+        id: hub
+        uses: ./.github/actions/docker-hub-weg
+        with:
+          erzwungen: ${{ inputs.erzwungen }}
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          image: ${{ steps.hub.outputs.qemu_image }}
       - name: Anmeldung an GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:

@@ -104,4 +104,31 @@ Mutation Testing (Stryker) läuft als eigener, nur meldender Workflow und ist ni
 
 ## Nachtrag (Ticket #95): Image-Jobs
 
-- Die Jobs `images` (ci.yml) und `publish` (publish.yml) sind wieder eingeschaltet. Die Runner sind mit einem Docker-Hub-Konto angemeldet, das Docker Hub ablehnt; deshalb meldet sich jeder Job mit Buildx-Setup vorher mit `docker logout` ab und lädt anonym (Basis-Images per Digest gepinnt). Die Anmeldung der Runner selbst bleibt unverändert (GitHub-seitig).
+- Die Jobs `images` (ci.yml) und `publish` (publish.yml) sind wieder eingeschaltet. Die Runner sind mit einem Docker-Hub-Konto angemeldet, das Docker Hub ablehnt; deshalb wählt jeder Job mit Buildx vorher den Docker-Hub-Weg (Nachtrag Spec #20 unten; zuvor starr `docker logout`). Die Anmeldung der Runner selbst bleibt unverändert (GitHub-seitig).
+
+## Nachtrag (Spec #20, Ticket #95): Wege zu Docker Hub
+
+### Entscheidung
+
+- **Eine Composite Action für alle Image-Jobs: `.github/actions/docker-hub-weg`.** Sie zieht vorab ein digest-gepinntes Probe-Image (`alpine:3.23`) und wählt den ersten funktionierenden Weg in dieser Reihenfolge: 1. die Anmeldung, die der Runner mitbringt (ohne Abmeldung), 2. der Spiegel `mirror.gcr.io` (anonym), 3. `docker logout` und anonymer Zug. Die Auswahl steht in `waehle-weg.sh` und wird von `tests/test_docker_hub_weg.py` mit einem gefälschten `docker` geprüft. Die Aktion richtet danach Buildx einmal ein: Beim Spiegel setzt sie das Builder-Image (`mirror.gcr.io/moby/buildkit@sha256:…`) und eine BuildKit-Konfiguration (`buildkitd-spiegel.toml`, `docker.io` wird über `mirror.gcr.io` gespiegelt), sonst den Standard. Buildx bleibt Standard-Builder des Jobs; `docker build` (auch mit `DOCKER_BUILDKIT=1`) läuft darüber und bekommt die Spiegelung mit.
+- **Warnung statt stillem Grün.** Greift ein Ersatzweg, gibt die Aktion `::warning::` mit dem Grund aus (letzte Fehlerzeile des Probe-Pulls, Workflow-Befehle darin entschärft). Ohne Ersatzweg bricht der Job mit einer Fehlermeldung ab.
+- **Schalter per `workflow_dispatch`.** `publish.yml` bietet `erzwungen` (automatisch, mirror, logout). Ein erzwungener Weg überspringt die vorigen Wege, wird aber geprüft. Dispatch-Läufe veröffentlichen nur `test-<run_id>`-Tags (ADR-Regel oben), damit beide Ersatzwege je einmal real in der CI belegt sind.
+- **Keine neuen Rechte, keine Secrets.** Die Aktion liest nur `GITHUB_OUTPUT`, `GITHUB_ACTION_PATH` und die Eingaben (über `env`, nie per Skript-Einsetzung im `run`-Text).
+- **Ausnahme für zizmor.** `publish.yml` ruft die lokale Aktion mit `./…` auf wie `ci.yml`; das Self-Repository-Audit steht deshalb für diese Datei in `.github/zizmor.yml` (Prüfdatum 2027-06-14).
+
+### Wartungspunkte
+
+- **Digests pflegen:** Probe (`alpine:3.23`), Builder-Image (`moby/buildkit:buildx-stable-1`) und QEMU-Image (`tonistiigi/binfmt:latest`) sind gepinnt. Bei einem Wechsel `waehle-weg.sh` und diesen Abschnitt gemeinsam ändern; die Tests prüfen nur das Format.
+- **Anmeldung der Runner:** Sie bleibt bestehen. Ob sie ganz entfällt, ist eine Entscheidung des Eigentümers (Rückbau-Punkt 4 aus Ticket #95). Solange Docker Hub sie ablehnt, zieht der Weg 2 bzw. 3, mit Warnung in jedem Lauf.
+- **Plain `docker pull`/`docker run` von Docker-Hub-Images:** Der Spiegelweg leitet nur Buildx und `docker build` um. Ein neuer Job mit reinem `docker run` eines Docker-Hub-Images braucht eine eigene Prüfung (oder den Weg 3).
+
+### Erwogene Alternativen
+
+- **`registry-mirrors` im Docker-Daemon des Runners** (`/etc/docker/daemon.json` per sudo, Neustart): verworfen. Es greift in den Runner-Daemon ein und würde für alle Jobs den Daemon umkonfigurieren; die BuildKit-Konfiguration erreicht denselben Zweck ohne Eingriff in den Host.
+- **Probe und Buildx in jeder Aktion einzeln:** verworfen. Die Auswahl wäre an mehreren Stellen zu pflegen; jetzt steht sie in genau einer Aktion.
+- **Ersatzweg direkt in `werkzeug-image`:** verworfen. Die Aktion würde sich selbst per `./…` aufrufen, und das Self-Repository-Audit von zizmor lässt sich für Composite Actions nicht über die Ausnahmeliste abschalten. Die Jobs rufen `docker-hub-weg` deshalb vor `werkzeug-image` auf; ein Test prüft die Reihenfolge in allen Workflows.
+
+### Folgen
+
+- Der Spiegel `mirror.gcr.io` wird Teil der Lieferkette der Images (Basis-Images per Digest, anonym gezogen); der Digest der Basis-Images bleibt die Prüfgrundlage.
+- Jeder Lauf nennt seinen Weg im Log (`::notice::Docker-Hub-Weg: …`); ein Ersatzweg ist im Lauf als Warnung sichtbar.

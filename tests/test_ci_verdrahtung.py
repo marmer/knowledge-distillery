@@ -2,10 +2,11 @@
 
 Die Image-Jobs sind wieder eingeschaltet: images (ci.yml) baut die Images ohne Push, publish (publish.yml)
 veröffentlicht sie nach GHCR. Die Runner sind mit einem Docker-Hub-Konto angemeldet, das Docker Hub ablehnt
-(`incorrect username or password`, `toomanyrequests`). Deshalb meldet sich jeder Job, der Buildx einrichtet
-oder Basis-Images zieht, vorher mit `docker logout` ab und lädt anonym. Diese Tests halten fest:
+(`incorrect username or password`, `toomanyrequests`). Jeder Job, der Buildx einrichtet oder Basis-Images zieht,
+wählt deshalb vorher über die Aktion `docker-hub-weg` den Weg (Anmeldung des Runners, Spiegel, sonst
+`docker logout`; ADR 0010). Diese Tests halten fest:
 - images und publish sind eingeschaltet (keine Abschaltung mit if: false), images mit dem Änderungs-Gating;
-- jeder Job mit Buildx meldet sich vor dem Buildx-Setup bei Docker Hub ab;
+- jeder Job mit Buildx wählt den Docker-Hub-Weg vor dem ersten Build, und nur die Aktion ruft Buildx und logout auf;
 - ci-ok nimmt übersprungene Jobs an, lässt aber echte Fehler rot werden.
 """
 
@@ -53,19 +54,47 @@ def test_images_und_publish_sind_eingeschaltet():
     assert "if" not in jobs_publish["publish"], "publish darf keine Abschaltung mehr tragen"
 
 
-def _logout_vor_buildx(datei, schritte) -> None:
-    logout = next(i for i, s in enumerate(schritte) if "docker logout" in s.get("run", ""))
-    buildx = next(i for i, s in enumerate(schritte) if "setup-buildx-action" in s.get("uses", ""))
-
-    assert logout < buildx, f"docker logout muss in {datei.name} vor dem Buildx-Setup laufen"
+HUB_WEG = "./.github/actions/docker-hub-weg"
 
 
-def test_images_meldet_sich_vor_buildx_bei_docker_hub_ab():
-    _logout_vor_buildx(CI, _lade(CI)["jobs"]["images"]["steps"])
+def _hub_weg_vor_build(datei, schritte) -> None:
+    weg = next(i for i, s in enumerate(schritte) if s.get("uses") == HUB_WEG)
+    build = next(
+        i
+        for i, s in enumerate(schritte)
+        if "build-push-action" in s.get("uses", "") or "docker build" in s.get("run", "")
+    )
+
+    assert weg < build, (
+        f"der Docker-Hub-Weg muss in {datei.name} vor dem ersten Build gewählt werden"
+    )
 
 
-def test_publish_meldet_sich_vor_buildx_bei_docker_hub_ab():
-    _logout_vor_buildx(PUBLISH, _lade(PUBLISH)["jobs"]["publish"]["steps"])
+def _schritte_aller_jobs(datei) -> list[dict]:
+    daten = _lade(datei)
+    if "jobs" not in daten:
+        return daten["runs"]["steps"]
+    return [s for job in daten["jobs"].values() for s in job.get("steps", [])]
+
+
+def test_nur_die_aktion_meldet_ab_und_richtet_buildx_ein():
+    # Jeder Schritt wird einzeln geprüft (nicht der Rohtext: Kommentare nennen die Befehle auch).
+    for datei in (CI, PUBLISH, IMAGE_SCAN, WERKZEUG_ACTION):
+        for schritt in _schritte_aller_jobs(datei):
+            assert "docker logout" not in schritt.get("run", ""), (
+                f"{datei.name}: Abmeldung gehört zur Aktion"
+            )
+            assert "setup-buildx-action" not in schritt.get("uses", ""), (
+                f"{datei.name}: Buildx gehört zur Aktion"
+            )
+
+
+def test_images_waehlt_den_docker_hub_weg_vor_dem_build():
+    _hub_weg_vor_build(CI, _lade(CI)["jobs"]["images"]["steps"])
+
+
+def test_publish_waehlt_den_docker_hub_weg_vor_dem_build():
+    _hub_weg_vor_build(PUBLISH, _lade(PUBLISH)["jobs"]["publish"]["steps"])
 
 
 def test_ci_ok_hat_die_image_jobs_weiterhin_als_abhaengigkeit():
@@ -80,8 +109,8 @@ def test_image_scan_bleibt_aktiv_und_ist_nicht_abgeschaltet():
     assert job.get("if") == "needs.changes.outputs.voll == 'true'"
 
 
-def test_image_scan_meldet_sich_vor_buildx_bei_docker_hub_ab():
-    _logout_vor_buildx(IMAGE_SCAN, _lade(IMAGE_SCAN)["jobs"]["images"]["steps"])
+def test_image_scan_waehlt_den_docker_hub_weg_vor_dem_build():
+    _hub_weg_vor_build(IMAGE_SCAN, _lade(IMAGE_SCAN)["jobs"]["images"]["steps"])
 
 
 @pytest.mark.parametrize(
@@ -111,8 +140,29 @@ def test_ci_ok_laesst_echte_fehler_rot_werden(ergebnisse):
     assert r.returncode != 0
 
 
-def test_werkzeug_image_meldet_sich_bei_docker_hub_ab_bevor_buildx_startet():
-    _logout_vor_buildx(WERKZEUG_ACTION, _lade(WERKZEUG_ACTION)["runs"]["steps"])
+BAUT_IMAGES = ("build-push-action", "werkzeug-image", "setup-qemu-action")
+
+
+def test_jeder_job_der_images_baut_waehlt_den_docker_hub_weg_vorher():
+    # Alle Workflows: die Aktion werkzeug-image setzt Buildx voraus, die Aktion docker-hub-weg richtet es ein.
+    gefunden = 0
+    for datei in sorted(WORKFLOWS.glob("*.yml")):
+        for job in _lade(datei).get("jobs", {}).values():
+            schritte = job.get("steps", [])
+            baut = [
+                i
+                for i, s in enumerate(schritte)
+                if any(b in s.get("uses", "") for b in BAUT_IMAGES)
+            ]
+            if not baut:
+                continue
+            gefunden += 1
+            weg = next((i for i, s in enumerate(schritte) if s.get("uses") == HUB_WEG), None)
+            assert weg is not None and weg < baut[0], (
+                f"{datei.name}: Job baut Images ohne vorherige Wahl des Weges"
+            )
+    # ci: tests, host, images; image-scan: images; sonar; mutation; mutation-wochenlauf: drei Jobs; publish.
+    assert gefunden == 10, "die Suche muss alle Image-Jobs finden"
 
 
 def test_wochenlauf_teilt_in_shards_und_fasst_zusammen():

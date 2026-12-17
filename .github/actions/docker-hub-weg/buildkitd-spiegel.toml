@@ -1,0 +1,4 @@
+# BuildKit-Konfiguration für den Ausweichweg Spiegel (Ticket #95, ADR 0010): Basis-Images von Docker Hub
+# kommen zuerst vom Spiegel mirror.gcr.io (anonym). Wird nur gesetzt, wenn waehle-weg.sh den Weg mirror wählt.
+[registry."docker.io"]
+  mirrors = ["mirror.gcr.io"]

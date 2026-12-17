@@ -51,6 +51,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0 # Sonar braucht die Historie für neuen Code und Blame
           lfs: true # Fixtures (docx, xlsx, pdf) liegen in Git LFS
+      - name: Docker-Hub-Weg wählen und Buildx einrichten
+        uses: ./.github/actions/docker-hub-weg
       - uses: ./.github/actions/werkzeug-image
         if: env.HAT_TOKEN == 'true'
       - name: pip-Cache für die Host-venv
