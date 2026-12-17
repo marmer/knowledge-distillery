@@ -211,3 +211,71 @@ test("auszug einer EPUB ohne Paketdokument oder ohne Text → klare Meldung", ()
 function zipOhneContainer(): Buffer {
   return zip({ mimetype: "application/epub+zip" });
 }
+
+const DEUTSCH =
+  "<p>Der Kern des Buches ist nicht die Technik, sondern die Frage, wie ein Team mit der Arbeit umgeht und was es dabei lernt. Es wird gezeigt, dass die Ergebnisse von der Zusammenarbeit abhängen und nicht von einzelnen Werkzeugen. Wenn die Teams das verstehen, werden sie besser, und auch die Kunden sind damit zufrieden.</p>";
+const ENGLISCH =
+  "<p>The core of this book is not the technology, but the question of how a team deals with the work and what it learns from it. It shows that the results depend on the collaboration and not on single tools. When the teams understand this, they will get better, and the customers are happy with it as well.</p>";
+
+function kopfVon(text: string): string[] {
+  return text.split("\n").filter((z) => /^<!-- (Titel|Autor|Sprache): /.test(z));
+}
+
+test("auszug einer EPUB sollte Titel, Autor und Sprache aus den Metadaten im Kopf nennen", () => {
+  const buch = epub({
+    kapitel: [{ datei: "a.xhtml", html: `<h1>Eins</h1>${DEUTSCH}` }],
+    metadaten: { titel: "Das Buch", autor: ["Anna Beispiel", "Bernd Muster"], sprache: "de" },
+  });
+  const repo = neuesRepo({ "raw/buch.epub": buch });
+
+  const { text } = auszug(repo);
+
+  assert.deepEqual(kopfVon(text), [
+    "<!-- Titel: Das Buch -->",
+    "<!-- Autor: Anna Beispiel, Bernd Muster -->",
+    "<!-- Sprache: de -->",
+  ]);
+  assert.match(text, /^<!-- Auszug: .* adapter=epub v2 -->\n<!-- Titel/);
+});
+
+test("auszug einer EPUB sollte bei falscher Metadatensprache die Textsprache nennen", () => {
+  const falsch = epub({
+    kapitel: [{ datei: "a.xhtml", html: `<h1>Eins</h1>${DEUTSCH}` }],
+    metadaten: { titel: "T", sprache: "en-US" },
+  });
+  const richtig = epub({
+    kapitel: [{ datei: "a.xhtml", html: `<h1>One</h1>${ENGLISCH}` }],
+    metadaten: { titel: "T", sprache: "en-US" },
+  });
+
+  const a = auszug(neuesRepo({ "raw/falsch.epub": falsch })).text;
+  const b = auszug(neuesRepo({ "raw/richtig.epub": richtig })).text;
+
+  assert.deepEqual(kopfVon(a), ["<!-- Titel: T -->", "<!-- Sprache: de -->"]);
+  assert.deepEqual(kopfVon(b), ["<!-- Titel: T -->", "<!-- Sprache: en-US -->"]);
+});
+
+test("auszug einer EPUB sollte bei kurzem oder unklarem Text die Metadatensprache behalten, ohne Metadaten keine Kopfzeilen", () => {
+  const kurz = epub({
+    kapitel: [{ datei: "a.xhtml", html: "<p>Der Text.</p>" }],
+    metadaten: { sprache: "fr" },
+  });
+  const ohne = epub({ kapitel: [{ datei: "a.xhtml", html: "<p>Text.</p>" }] });
+
+  assert.deepEqual(kopfVon(auszug(neuesRepo({ "raw/kurz.epub": kurz })).text), ["<!-- Sprache: fr -->"]);
+  assert.deepEqual(kopfVon(auszug(neuesRepo({ "raw/ohne.epub": ohne })).text), []);
+});
+
+test("auszug einer EPUB sollte einen Titel mit Kommentarende nicht den Kopf aufbrechen lassen", () => {
+  const buch = epub({
+    kapitel: [{ datei: "a.xhtml", html: "<p>Text.</p>" }],
+    metadaten: { titel: "A --&gt; B" },
+  });
+
+  const { text } = auszug(neuesRepo({ "raw/buch.epub": buch }));
+
+  assert.deepEqual(
+    kopfVon(text),
+    ["<!-- Titel: A ->; B -->"].map((z) => z.replace("->;", "->")),
+  );
+});

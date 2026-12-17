@@ -2,7 +2,8 @@
 // EPUB3-`nav` oder EPUB2-NCX. Die Stellenform entspricht Word (Nummer aus dem Kapiteltitel, sonst Zählung,
 // Unterstellen per Nummernpräfix), denn `gliedere` aus dem Markdown-Adapter erzeugt die Marken; nur die Art
 // heißt `Kapitel`. Ohne brauchbares Inhaltsverzeichnis ist jedes Dokument der Lesereihenfolge eine Stelle.
-// Metadaten (Titel, Autor, Sprache) gehören nicht hierher (Ticket #138).
+// Titel, Autor und Sprache aus den Metadaten stehen im Auszugskopf; weicht die Metadatensprache offensichtlich
+// vom Text ab (Stoppwort-Zählung, Deutsch/Englisch), gilt die Textsprache.
 import { posix } from "node:path";
 import { DOMParser } from "@xmldom/xmldom";
 import JSZip from "jszip";
@@ -26,33 +27,43 @@ const SCHRIFT_VERSCHLEIERUNG = ["idpf.org/2008/embedding", "ns.adobe.com/pdf/enc
 
 export const epub: Adapter = {
   name: "epub",
-  version: 1,
+  version: 2,
   endungen: [".epub"],
   async auszug(inhalt) {
     const buch = await oeffneBuch(inhalt);
     const dokumente = await Promise.all(buch.lesereihenfolge.map((pfad) => buch.liesText(pfad)));
-    const eintraege = buch.inhaltsverzeichnis.filter((e) => buch.lesereihenfolge.includes(e.pfad));
-
-    if (eintraege.length === 0) return ohneInhaltsverzeichnis(buch.lesereihenfolge, dokumente);
-
-    const strom = await zuMarkdown(
-      buch.lesereihenfolge.map((pfad, i) => ({
-        html: dokumente[i],
-        marken: eintraege.flatMap((e, nr) => (e.pfad === pfad ? [{ nr, fragment: e.fragment }] : [])),
-      })),
-    );
-    const { vorspann, kapitel } = zerlege(strom, eintraege.length);
-    const tiefe0 = Math.min(...eintraege.map((e) => e.tiefe));
-    const md = [
-      vorspann,
-      ...eintraege.map((e, nr) => `${"#".repeat(Math.min(e.tiefe - tiefe0 + 1, 6))} ${e.titel}\n\n${kapitel[nr]}`),
-    ].join("\n\n");
-    return ohneMaskierung(gliedere(md, true, ART));
+    return auszugstext(buch, dokumente);
+  },
+  async kopfzeilen(inhalt) {
+    const buch = await oeffneBuch(inhalt);
+    return kopfzeilen(buch.metadaten, await Promise.all(buch.lesereihenfolge.map((pfad) => buch.liesText(pfad))));
   },
 };
 
+async function auszugstext(buch: Buch, dokumente: string[]): Promise<string> {
+  const eintraege = buch.inhaltsverzeichnis.filter((e) => buch.lesereihenfolge.includes(e.pfad));
+
+  if (eintraege.length === 0) return ohneInhaltsverzeichnis(buch.lesereihenfolge, dokumente);
+
+  const strom = await zuMarkdown(
+    buch.lesereihenfolge.map((pfad, i) => ({
+      html: dokumente[i],
+      marken: eintraege.flatMap((e, nr) => (e.pfad === pfad ? [{ nr, fragment: e.fragment }] : [])),
+    })),
+  );
+  const { vorspann, kapitel } = zerlege(strom, eintraege.length);
+  const tiefe0 = Math.min(...eintraege.map((e) => e.tiefe));
+  const md = [
+    vorspann,
+    ...eintraege.map((e, nr) => `${"#".repeat(Math.min(e.tiefe - tiefe0 + 1, 6))} ${e.titel}\n\n${kapitel[nr]}`),
+  ].join("\n\n");
+  return ohneMaskierung(gliedere(md, true, ART));
+}
+
 type Eintrag = { titel: string; tiefe: number; pfad: string; fragment: string };
+type Metadaten = { titel: string; autor: string; sprache: string };
 type Buch = {
+  metadaten: Metadaten;
   lesereihenfolge: string[];
   inhaltsverzeichnis: Eintrag[];
   liesText(pfad: string): Promise<string>;
@@ -124,7 +135,12 @@ async function oeffneBuch(inhalt: Buffer): Promise<Buch> {
     inhaltsverzeichnis = ncxEintraege(xml((await text(ncx.pfad)) ?? ""), posix.dirname(ncx.pfad));
   }
 
+  const meta = (name: string) =>
+    alle(opf, name)
+      .map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim())
+      .filter((t) => t !== "");
   return {
+    metadaten: { titel: meta("title")[0] ?? "", autor: meta("creator").join(", "), sprache: meta("language")[0] ?? "" },
     lesereihenfolge,
     inhaltsverzeichnis,
     liesText: async (pfad) => (await text(pfad)) ?? "",
@@ -282,4 +298,50 @@ function beschreibung(k: Hast): string {
 /** Wie bei Word: Zahlen und Zitate sollen wörtlich wie im Original dastehen (Belegprüfung). */
 function ohneMaskierung(md: string): string {
   return md.replace(/\\([\\`*_{}[\]()#+\-.!<>&~])/g, "$1");
+}
+
+const STOPPWOERTER: Record<"de" | "en", Set<string>> = {
+  de: new Set(
+    "der die das und ist nicht ein eine einen mit von zu den dem des auf für sich auch es dass wird sind werden oder wie aber nach bei einer eines als wenn nur noch über zum zur im".split(
+      " ",
+    ),
+  ),
+  en: new Set(
+    "the and of to in is that it for with as was on are by this be or from at which have an not but they their has had were can will".split(
+      " ",
+    ),
+  ),
+};
+
+/** Sprache des Textes (`de` oder `en`), wenn eindeutig genug erkennbar; sonst null. Zählt Stoppwörter. */
+export function textsprache(text: string): "de" | "en" | null {
+  const woerter = text.toLowerCase().match(/[a-zäöüß]+/g) ?? [];
+  if (woerter.length < 50) return null;
+  const treffer = (s: Set<string>) => woerter.filter((w) => s.has(w)).length;
+  const de = treffer(STOPPWOERTER.de);
+  const en = treffer(STOPPWOERTER.en);
+  if (Math.max(de, en) < woerter.length * 0.05) return null;
+  if (de > en * 1.5) return "de";
+  if (en > de * 1.5) return "en";
+  return null;
+}
+
+/** Die Sprache des Textes gewinnt, wenn sie von der Angabe der Metadaten abweicht; sonst gilt die Angabe. */
+export function sprache(angabe: string, text: string): string {
+  const erkannt = textsprache(text);
+  const haupt = angabe.toLowerCase().split(/[-_]/)[0];
+  return erkannt && erkannt !== haupt ? erkannt : angabe;
+}
+
+/** Kopfzeilen des Auszugs: Titel, Autor, Sprache (leere Angaben entfallen); `-->` würde den Kommentar beenden. */
+function kopfzeilen(m: Metadaten, dokumente: string[]): string[] {
+  const klartext = dokumente
+    .map((d) => d.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]*>/g, " "))
+    .join(" ");
+  const zeilen: [string, string][] = [
+    ["Titel", m.titel],
+    ["Autor", m.autor],
+    ["Sprache", sprache(m.sprache, klartext)],
+  ];
+  return zeilen.filter(([, w]) => w !== "").map(([k, w]) => `<!-- ${k}: ${w.replaceAll("-->", "->")} -->`);
 }

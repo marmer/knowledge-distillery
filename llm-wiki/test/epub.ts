@@ -11,13 +11,15 @@ export type EpubOptionen = {
   /** `nav` (EPUB3, Standard) oder `ncx` (EPUB2) */
   art?: "nav" | "ncx";
   /** Zusätzliche Dateien, z. B. META-INF/encryption.xml */
+  /** Metadaten des Paketdokuments (dc:title, dc:creator, dc:language) */
+  metadaten?: { titel?: string; autor?: string[]; sprache?: string };
   zusatz?: Record<string, string>;
 };
 
 export const xhtml = (inhalt: string): string =>
   `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>${inhalt}</body></html>`;
 
-export function epub({ kapitel, verzeichnis, art = "nav", zusatz = {} }: EpubOptionen): Buffer {
+export function epub({ kapitel, verzeichnis, art = "nav", zusatz = {}, metadaten }: EpubOptionen): Buffer {
   const liste = (eintraege: VerzeichnisEintrag[]): string =>
     `<ol>${eintraege
       .map((e) => `<li><a href="${e.href}">${e.titel}</a>${e.unter ? liste(e.unter) : ""}</li>`)
@@ -43,7 +45,7 @@ export function epub({ kapitel, verzeichnis, art = "nav", zusatz = {} }: EpubOpt
     ncx ? '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>' : "",
   ].join("");
   dateien["OEBPS/inhalt.opf"] =
-    `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><manifest>${manifest}</manifest>` +
+    `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0">${meta(metadaten)}<manifest>${manifest}</manifest>` +
     `<spine${ncx ? ' toc="ncx"' : ""}>${kapitel.map((_, i) => `<itemref idref="k${i}"/>`).join("")}</spine></package>`;
   for (const k of kapitel) dateien[`OEBPS/${k.datei}`] = xhtml(k.html);
   if (verzeichnis && nav) {
@@ -55,4 +57,14 @@ export function epub({ kapitel, verzeichnis, art = "nav", zusatz = {} }: EpubOpt
       `<?xml version="1.0"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap>${punkte(verzeichnis)}</navMap></ncx>`;
   }
   return zip({ ...dateien, ...zusatz });
+}
+
+function meta(m: EpubOptionen["metadaten"]): string {
+  if (!m) return "";
+  const teile = [
+    m.titel === undefined ? "" : `<dc:title>${m.titel}</dc:title>`,
+    ...(m.autor ?? []).map((a) => `<dc:creator>${a}</dc:creator>`),
+    m.sprache === undefined ? "" : `<dc:language>${m.sprache}</dc:language>`,
+  ];
+  return `<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">${teile.join("")}</metadata>`;
 }

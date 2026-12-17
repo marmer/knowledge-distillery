@@ -28,6 +28,11 @@ export type Adapter = {
    */
   auszug(inhalt: Buffer, fassung: FassungImAuszug): string | Promise<string>;
   /**
+   * Zusätzliche Kopfzeilen des Auszugs (HTML-Kommentare, z. B. `<!-- Titel: … -->`), direkt unter der Kopfzeile
+   * mit Adapter und Version, z. B. Titel und Autor eines E-Books. Fehler wie bei `auszug`.
+   */
+  kopfzeilen?(inhalt: Buffer): Promise<string[]>;
+  /**
    * Der Text stammt aus einer Transkription des Agenten (z. B. Fotos), abgelegt neben der Fassung.
    * Der Auszug wird dann bei jedem Aufruf neu erzeugt, damit eine neue Transkription sofort gilt.
    */
