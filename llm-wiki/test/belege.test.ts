@@ -1,7 +1,7 @@
 // Belegprüfung in `./brain pruefen`: Fußnote ↔ sources[].id, Stelle im Auszug, wörtliche Übereinstimmung.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { neuesRepo, brainCli } from "./hilfen.ts";
+import { neuesRepo, brainCli, schreibe } from "./hilfen.ts";
 import { aufbereiten } from "../src/befehle/aufbereiten.ts";
 import { REGELN } from "../src/pruefen/regeln/index.ts";
 import { werteAus } from "../src/wiki/auswertung.ts";
@@ -399,15 +399,16 @@ test("woertlich sollte eine Aussage mit Bild oder hartem Zeilenumbruch ohne Abbr
   );
 });
 
-test("woertlich sollte die Seiten index.md und log.md nicht prüfen", async () => {
-  const repo = neuesRepo({
-    [FASSUNG]: QUELLE,
+test("woertlich sollte die Seite index.md nicht prüfen", async () => {
+  const repo = neuesRepo({ [FASSUNG]: QUELLE });
+  aufbereiten(repo, []);
+  // Nach dem Aufbereiten schreiben: aufbereiten erzeugt index.md selbst.
+  schreibe(repo, {
     "content/index.md": seite(
       [{ id: "ws-1", stelle: "Abschnitt 2" }],
       "Es gibt 99 Systeme.[^ws-1]\n\n[^ws-1]: Workshop, Abschnitt 2\n",
     ),
   });
-  aufbereiten(repo, []);
 
   const befunde = await werteAus(
     repo,
@@ -425,6 +426,100 @@ test("woertlich sollte eine Seite ohne Frontmatter ohne Befund übergehen, ohne 
   const repo = neuesRepo({
     [FASSUNG]: QUELLE,
     "content/ohne.md": "Es gibt 99 Systeme.[^ws-1]\n\n[^ws-1]: Workshop, Abschnitt 2\n",
+  });
+  aufbereiten(repo, []);
+
+  const befunde = await werteAus(
+    repo,
+    [],
+    REGELN.map((regel) => (wiki) => regel.pruefe(wiki)),
+  );
+  assert.deepEqual(
+    befunde.filter((b) => b.regel === "woertlich"),
+    [],
+    JSON.stringify(befunde),
+  );
+});
+
+test("woertlich sollte Zahlen in Listenpunkten nur dem Absatz zuordnen, der eine Fußnote trägt", async () => {
+  const belege = [{ id: "ws-1", stelle: "Abschnitt 2" }];
+  const kopf = "[^ws-1]: Workshop, Abschnitt 2\n";
+
+  assert.deepEqual(await pruefe(belege, `- Ohne Beleg steht 99 hier.\n- Es gibt 3 Systeme.[^ws-1]\n\n${kopf}`), []);
+});
+
+test("woertlich sollte eine Zahl in einem HTML-Attribut einer Aussage nicht prüfen", async () => {
+  const belege = [{ id: "ws-1", stelle: "Abschnitt 2" }];
+  const kopf = "[^ws-1]: Workshop, Abschnitt 2\n";
+
+  assert.deepEqual(await pruefe(belege, `Es gibt 3 Systeme<span data-n="99"></span>.[^ws-1]\n\n${kopf}`), []);
+});
+
+test("woertlich sollte Zitate direkt nebeneinander einzeln prüfen und ein leeres Anführungspaar überspringen", async () => {
+  const belege = [{ id: "ws-1", stelle: "Abschnitt 1.2" }];
+  const kopf = "[^ws-1]: Workshop, Abschnitt 1.2\n";
+
+  const nebeneinander = await pruefe(belege, `„Wissen vor Werkzeug“„Wissen statt Werkzeug“.[^ws-1]\n\n${kopf}`);
+  assert.deepEqual(
+    nebeneinander.map((b) => b.regel),
+    ["woertlich"],
+    JSON.stringify(nebeneinander),
+  );
+  assert.match(nebeneinander[0].meldung, /„Wissen statt Werkzeug“ steht/);
+
+  const leer = await pruefe(belege, `""Wissen statt Werkzeug".[^ws-1]\n\n${kopf}`);
+  assert.deepEqual(
+    leer.map((b) => b.regel),
+    ["woertlich"],
+    JSON.stringify(leer),
+  );
+});
+
+test("woertlich sollte ein Zitat mit seinem Wortlaut melden und eine Zahl darin nicht gesondert prüfen", async () => {
+  const liste = await pruefe(
+    [{ id: "ws-1", stelle: "Abschnitt 2" }],
+    "Leitsatz: „Wissen statt 99 Werkzeug“.[^ws-1]\n\n[^ws-1]: Workshop, Abschnitt 2\n",
+  );
+
+  assert.deepEqual(
+    liste.map((b) => b.regel),
+    ["woertlich"],
+    JSON.stringify(liste),
+  );
+  assert.match(liste[0].meldung, /„Wissen statt 99 Werkzeug“ steht nicht/);
+});
+
+test("woertlich sollte Zahlen aus Codeblöcken der belegten Stelle finden", async () => {
+  const fassung = "raw/fassungen/workshop/fed987cba654.md";
+  const repo = neuesRepo({
+    [fassung]: "# Technik\n\n```\nVersion 42\n```\n",
+    "content/quellen/technik.md": seite(
+      [{ id: "ws-1", stelle: "Abschnitt 1", resource: fassung }],
+      "Die Version 42 gilt.[^ws-1]\n\n[^ws-1]: Technik, Abschnitt 1\n",
+    ),
+  });
+  aufbereiten(repo, []);
+
+  const befunde = await werteAus(
+    repo,
+    [],
+    REGELN.map((regel) => (wiki) => regel.pruefe(wiki)),
+  );
+  assert.deepEqual(
+    befunde.filter((b) => b.regel === "woertlich"),
+    [],
+    JSON.stringify(befunde),
+  );
+});
+
+test("woertlich sollte Zeilenumbrüche und Mehrfach-Leerraum in der belegten Stelle wie einen Leerraum werten", async () => {
+  const fassung = "raw/fassungen/workshop/fed987cba654.md";
+  const repo = neuesRepo({
+    [fassung]: "# Leitsatz\n\nWissen vor\nWerkzeug   und  Mut.\n",
+    "content/quellen/leitsatz.md": seite(
+      [{ id: "ws-1", stelle: "Abschnitt 1", resource: fassung }],
+      "Leitsatz: „Wissen vor Werkzeug und Mut“.[^ws-1]\n\n[^ws-1]: Leitsatz, Abschnitt 1\n",
+    ),
   });
   aufbereiten(repo, []);
 
