@@ -5,7 +5,7 @@ Dieses Repo ist ein **Brain**: nur Fachinhalte, eine kleine Konfiguration (`wiki
 - **Fachinhalte** sind `raw/` (Quellen und Fassungen), `content/` (Wiki-Seiten), `protokoll/` und `.local/` (nur lokal, nicht versioniert). Fachinhalte ändert man im Brain; die Arbeitsregeln unten gelten für sie.
 - **Ziel, Perspektive und projektspezifische Anweisungen** stehen auf der Ziel-Seite `content/ziel.md` (Skill `init`), nie hier und nie im Schema.
 - **Ingestierte Inhalte:** sofort nach `main` bringen, damit die nächste Session von dort weiterarbeitet und nichts doppelt ingestiert. Ein direkter Push auf `main` wird abgelehnt: eigener Branch, eigener Merge Request, sofort mergen, danach das lokale `main` auf `origin/main` ziehen.
-- **Externe Quellen** werden nur lokal in `.local/externe-quellen.txt` mit neutralem Namen eingetragen und nur gelesen. Ihre Pfade und Dateinamen gehören nie in Seiten, Log oder Commit-Nachrichten.
+- **Externe Quellen** werden nur lokal in `.local/externe-quellen.txt` mit neutralem Namen eingetragen und nur gelesen. Ihre Pfade und Dateinamen gehören nie in Seiten, Log oder Commit-Nachrichten. Website-Snapshots enthalten nur den eigentlichen Content der Seite, nie Werbung, Navigation oder Footer (#156).
 - **Technische Änderungen** (Werkzeuge, Skills, Schema, neue Quellformate) gehören nicht in dieses Brain, sondern in den Engine-Klon: dort eigener Branch, Ticket, `./wiki test` grün, Merge Request nach den Regeln der Engine.
 
 ## Wiki-Arbeit

@@ -3,9 +3,9 @@ name: brain-ingest
 description: Arbeitet eine oder mehrere Quellen (über das Register externer Quellen) ins Wiki ein (Quellenseite und Fachseiten mit Belegen, Prüfung, Aufbereitung, Commit). Verwenden, wenn die Kuratierenden einen Ingest starten oder neue Dateien in eingetragenen Ordnern liegen; als Nach-Ingest, wenn eine schon ingestierte Quelle nach einer Zieländerung neu gelesen werden soll.
 ---
 
-# Ingest (v45)
+# Ingest (v46)
 
-Version: `brain-ingest/v45` (Kopf gekürzt, Änderungshistorie v34 bis v45 in `docs/skill-historie/brain-ingest.md` der Engine, nicht Teil der Anleitung). Trage die Version als `x-brain-skill` in jede Seite ein, die du schreibst. Eine neue Version dieses Skills gilt erst ab der nächsten Quelle.
+Version: `brain-ingest/v46` (Kopf gekürzt, Änderungshistorie v34 bis v46 in `docs/skill-historie/brain-ingest.md` der Engine, nicht Teil der Anleitung). Trage die Version als `x-brain-skill` in jede Seite ein, die du schreibst. Eine neue Version dieses Skills gilt erst ab der nächsten Quelle.
 
 Aufbau: **Ablauf** (Quellen, Register, Extraktion bis Commit), **Delegation als Default** (Orchestrierung, Aufträge), **Prüfschleifen** (Belegprüfung, Schreiber/Prüfer), **Nach-Ingest** (Neulesen nach Zieländerung), **Ergebnis melden**.
 
@@ -13,7 +13,7 @@ Lies vorher `./brain schema` (Seitenformat, Belege, Verweise). Fehlt `content/zi
 
 ## Ablauf
 
-**Quellen kommen über das Register externer Quellen** (Schema, „Externe Quellen“): Der Agent kopiert nie selbst Dateien nach `raw/` (auch nicht mit neutralem Namen), denn eine Kopie verliert ihre Herkunft (Hinweis `herkunft-unbekannt`), und spätere Änderungen am Original blieben unbemerkt. Hat eine Person der Kuratierenden eine Datei von Hand nach `raw/` gelegt, gilt sie als bewusst abgelegt: `./brain fassungen` erfasst sie (Fassung unter `raw/fassungen/`, die lose Datei entfällt) und sie wird wie jede neue Quelle ingestiert; die Herkunft bleibt unbekannt, bis ein Original zugeordnet ist. Die Originale externer Quellen nur lesen, nie ändern, verschieben oder löschen.
+**Quellen kommen über das Register externer Quellen** (Schema, „Externe Quellen“): Der Agent kopiert nie selbst Dateien nach `raw/` (auch nicht mit neutralem Namen), denn eine Kopie verliert ihre Herkunft (Hinweis `herkunft-unbekannt`), und spätere Änderungen am Original blieben unbemerkt. Hat eine Person der Kuratierenden eine Datei von Hand nach `raw/` gelegt, gilt sie als bewusst abgelegt: `./brain fassungen` erfasst sie (Fassung unter `raw/fassungen/`, die lose Datei entfällt) und sie wird wie jede neue Quelle ingestiert; die Herkunft bleibt unbekannt, bis ein Original zugeordnet ist.  Die Originale externer Quellen nur lesen, nie ändern, verschieben oder löschen. **Website-Snapshots:** Enthält eine externe Datei Website-Inhalt (Snapshot einer Seite), gehört nur der eigentliche Artikel-/Seiten-Content ins Wiki – nicht Navigation, Menü, Footer, Werbung oder anderer Boilerplate (#156).
 
 - Liegt die Datei in einem schon eingetragenen Ordner, ist nichts einzutragen. Sonst trägt man (die Kuratierenden oder der Agent auf ihre Anweisung) die Datei oder ihren Ordner als Zeile `<name> <absoluter Pfad>` in `.local/externe-quellen.txt` ein. Der Name ist neutral und wird zur Kennung der Quelle (`<name>`, `<name>-2`, …): Kleinbuchstaben und `-`, ohne Kunden- oder Personennamen.
 - **Format-Pakete:** Mehrere Formate desselben Werks stehen lokal als Format-Paket (Glossar) in `.local/externe-quellen.txt` (Haupteintrag und Zeilen `<name> variante-von:<haupt-name> <Pfad>`; Schema, „Externe Quellen“, Format-Pakete). Nur die beste Datei des Format-Pakets (EPUB vor AZW3 vor MOBI vor PDF vor DOCX) ist Quelle und steht in `--offen`; Varianten ingestierst du nie und trägst sie nicht selbst als Quelle ein. Meldet `./brain hinweise` `variante-ohne-hauptdatei` oder `paket-beste-nicht-ingestiert`, nenne das den Kuratierenden; Format-Pakete einrichten oder ändern nur sie.
