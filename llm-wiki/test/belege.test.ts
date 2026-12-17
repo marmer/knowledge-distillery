@@ -222,3 +222,23 @@ test("mehrere Zitate in einer Aussage werden einzeln geprüft, auch nach einem o
   );
   assert.match(liste[1].meldung, /Wissen statt Werkzeug/);
 });
+
+test("woertlich sollte eine Belegstelle, die sich nicht lesen lässt, nicht als Wortlaut-Befund melden", () => {
+  const repo = neuesRepo({
+    [FASSUNG]: QUELLE,
+    "raw/fassungen/workshop/kaputt.pptx": "kein PowerPoint-Paket",
+    "content/quellen/workshop.md": seite(
+      [{ id: "ws-kaputt", stelle: "Abschnitt 1", resource: "raw/fassungen/workshop/kaputt.pptx" }],
+      "Es nahmen 14 Personen teil.[^ws-kaputt]\n\n[^ws-kaputt]: Workshop, Abschnitt 1\n",
+    ),
+  });
+  assert.equal(brainCli(repo, "aufbereiten").code, 0);
+
+  const liste = JSON.parse(brainCli(repo, "pruefen").stdout) as Befund[];
+
+  assert.ok(!liste.some((b) => b.regel === "woertlich"), JSON.stringify(liste));
+  assert.ok(
+    liste.some((b) => b.regel === "stellen"),
+    JSON.stringify(liste),
+  );
+});

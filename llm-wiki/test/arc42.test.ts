@@ -258,3 +258,47 @@ test("arc42-Prüfung läuft nur, wenn der Bereich existiert: arc42-Seite ohne Be
   brainCliJson(repo, "aufbereiten");
   assert.equal(pruefe(repo, "arc42-kapitel").length, 1, "mit Bereich gilt die Regel");
 });
+
+test("arc42-kapitel meldet ein Deckungsurteil, das keine Angaben-Gruppe ist, und Lücken, die keine Liste sind", () => {
+  const repo = neuesRepo({
+    "content/arc42/01-einfuehrung-und-ziele/a.md": `---
+type: arc42
+title: Einführung
+description: Kapitel 1
+sources: []
+x-brain-kapitel: 1
+x-brain-deckung: text
+generated:
+  by: test/0
+  at: 2026-01-01T00:00:00Z
+---
+
+Einleitung.
+`,
+    "content/arc42/02-randbedingungen/b.md": `---
+type: arc42
+title: Randbedingungen
+description: Kapitel 2
+sources: []
+x-brain-kapitel: 2
+x-brain-deckung:
+  stand: dünn
+  luecken: eine Lücke
+  at: 2026-01-01T00:00:00Z
+generated:
+  by: test/0
+  at: 2026-01-01T00:00:00Z
+---
+
+Randbedingungen.
+`,
+  });
+  brainCli(repo, "aufbereiten");
+
+  const meldungen = (JSON.parse(brainCli(repo, "pruefen").stdout) as Befund[])
+    .filter((b) => b.regel === "arc42-kapitel")
+    .map((b) => b.meldung);
+
+  assert.ok(meldungen.includes("x-brain-deckung muss stand, luecken und at enthalten"), JSON.stringify(meldungen));
+  assert.ok(meldungen.includes("x-brain-deckung.luecken muss eine Liste von Texten sein"), JSON.stringify(meldungen));
+});

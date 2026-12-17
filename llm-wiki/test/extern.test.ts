@@ -203,3 +203,14 @@ test("waehleAus sollte einen Ordner mit abschließenden Schrägstrichen in der A
     );
   }
 });
+
+test("--extern: doppelter Eintragsname → Abbruch mit Zeilennummer des zweiten Eintrags", () => {
+  const repo = neuesRepo();
+  const ordner = externerOrdner({ "a.txt": "Inhalt" });
+  eintragen(repo, `ablage ${ordner}\nablage ${ordner}\n`);
+
+  const r = brainCli(repo, "fassungen", "--extern");
+
+  assert.notEqual(r.code, 0);
+  assert.match(r.stderr, /Zeile 2: Name „ablage“ ist doppelt/);
+});
