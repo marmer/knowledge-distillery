@@ -97,3 +97,7 @@ Dieser Abschnitt ergänzt die Veröffentlichung der gebauten Images; er steht be
   Build-Minuten); eine Erweiterung der Allowlist besteht den Enforcement-Test nur, wenn kein Test und
   kein Werkzeug die neuen Pfade liest; ein Doku-Verweis in einem Test oder Werkzeug wird zum Befund,
   der zur Anpassung zwingt.
+
+## Nachtrag (Ticket #45): Mutation Testing
+
+Mutation Testing (Stryker) läuft als eigener, nur meldender Workflow und ist nicht Teil von `ci-ok`; der einzige Required Check bleibt `ci-ok`. Entscheidung, Positivliste und Zwangs-Test stehen in ADR 0011.
