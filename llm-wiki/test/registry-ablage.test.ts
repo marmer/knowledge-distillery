@@ -181,6 +181,22 @@ test("registriere sollte bei einem anderen Port als dem schon vergebenen abbrech
   assert.equal(readFileSync(registry, "utf8"), vorher);
 });
 
+test("registriere sollte einen Port als Text in der Registry als ungültig abweisen, bevor der Port-Vergleich greift", () => {
+  const registry = join(temp("reg-port-text-"), "registry.json");
+  setze("BRAIN_REGISTRY", registry);
+  const alt = join(temp("alt-"), "registry.json");
+  const wurzel = brain("port");
+  registriere(wurzel, undefined, false, alt, 40000);
+  const daten = JSON.parse(readFileSync(registry, "utf8")) as { brains: { port?: unknown }[] };
+  daten.brains[0].port = "40000";
+  writeFileSync(registry, JSON.stringify(daten));
+
+  assert.throws(
+    () => registriere(wurzel, undefined, false, alt, 40001),
+    /port muss eine ganze Zahl von 1024 bis 65535 sein/,
+  );
+});
+
 test("fehlende Registry ist leer; altPfad zeigt in den Engine-Klon", () => {
   setze("BRAIN_REGISTRY", join(temp("leer-"), "nicht-da.json"));
   assert.deepEqual(ladeRegistryOderLeer().brains, []);
