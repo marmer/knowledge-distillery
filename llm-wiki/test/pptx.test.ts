@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pptx } from "./pptx.ts";
+import { adapterFuer } from "../src/auszug/adapter.ts";
 import { lies, neuesRepo, brainCli, brainCliJson } from "./hilfen.ts";
 
 function fassungVon(repo: string): string {
@@ -219,4 +220,74 @@ test("auszug sollte bei einer Präsentation ohne Folien den Befund „leerer Aus
 
   assert.equal(r.code, 4);
   assert.match(r.stderr, /keinen Text außer Überschriften/);
+});
+
+const pptxAdapter = adapterFuer(".pptx")!;
+const fassungPptx = { datei: "raw/vortrag.pptx", transkriptionsDatei: "", transkription: null, excelZeilen: 50 };
+function ganzeFolie(formen: string): string {
+  return `<?xml version="1.0" encoding="UTF-8"?><p:sld ${NS_FOLIE}><p:cSld><p:spTree>${formen}</p:spTree></p:cSld></p:sld>`;
+}
+
+test("pptx-Adapter sollte Text in einer Tabelle als Zeilen in Dokumentreihenfolge übernehmen", async () => {
+  const tabelle =
+    `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="4" name="Tabelle 4"/><p:cNvGraphicFramePr/><p:nvPr/>` +
+    `</p:nvGraphicFramePr><p:xfrm/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table">` +
+    `<a:tbl><a:tblGrid/><a:tr h="1"><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:t>System</a:t></a:r></a:p></a:txBody></a:tc>` +
+    `<a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:t>Betrieb seit 2009</a:t></a:r></a:p></a:txBody></a:tc></a:tr></a:tbl>` +
+    `</a:graphicData></a:graphic></p:graphicFrame>`;
+  const datei = pptx([{ texte: ["Vor der Tabelle"] }], undefined, {
+    "ppt/slides/slide1.xml": ganzeFolie(tabelle),
+  });
+
+  const text = await pptxAdapter.auszug(datei, fassungPptx);
+
+  assert.match(text, /^System$/m);
+  assert.match(text, /^Betrieb seit 2009$/m);
+  assert.equal(text.indexOf("System") < text.indexOf("Betrieb seit 2009"), true);
+});
+
+test("pptx-Adapter sollte einen Platzhalter ohne Typ als Textkörper werten, nicht als Folientitel", async () => {
+  const inhalt =
+    `<p:sp><p:nvSpPr><p:cNvPr id="2" name="Inhalt"/><p:cNvSpPr/><p:nvPr><p:ph idx="1"/></p:nvPr></p:nvSpPr>` +
+    `<p:spPr/><p:txBody><a:bodyPr/><a:p><a:r><a:t>Ziele des Projekts</a:t></a:r></a:p></p:txBody></p:sp>`;
+  const datei = pptx([{ texte: [] }], undefined, { "ppt/slides/slide1.xml": ganzeFolie(inhalt) });
+
+  const text = await pptxAdapter.auszug(datei, fassungPptx);
+
+  assert.equal(text, "[Stelle: Folie 1]\n\nZiele des Projekts\n");
+});
+
+test("pptx-Adapter sollte Sprecher-Notizen nach dem Folientext ausgeben und eine Folie mit viel Text trotz Bild nicht als bildlastig melden", async () => {
+  const datei = pptx([
+    {
+      titel: "Ist",
+      texte: [
+        "Betrieb seit 2009 mit einem ausführlichen Absatz, der die Schwelle für Bildfolien deutlich überschreitet.",
+      ],
+      notizen: ["Lizenzkosten nachfragen."],
+      bild: true,
+    },
+  ]);
+
+  const text = await pptxAdapter.auszug(datei, fassungPptx);
+  const bildlastig = await pptxAdapter.bildlastig?.(datei);
+
+  assert.match(text, /^Betrieb seit 2009 mit einem ausführlichen Absatz/m);
+  assert.match(text, /^Notizen:$/m);
+  assert.match(text, /^Lizenzkosten nachfragen\.$/m);
+  assert.deepEqual(bildlastig, []);
+});
+
+test("pptx-Adapter sollte eine Bildfolie mit wenig Text als bildlastig melden", async () => {
+  const datei = pptx([
+    { titel: "Architektur", bild: true },
+    {
+      titel: "Text",
+      texte: ["Ein Absatz mit genug Text, damit die Folie nicht als bildlastig gilt, weil sie selbst erzählt."],
+    },
+  ]);
+
+  const bildlastig = await pptxAdapter.bildlastig?.(datei);
+
+  assert.deepEqual(bildlastig, [1]);
 });
