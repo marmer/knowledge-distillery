@@ -2,11 +2,24 @@
 // mit synthetischen Dateien in einem temporären Verzeichnis und ruft ./brain darin auf.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const BRAIN_CLI = fileURLToPath(new URL("../../brain", import.meta.url));
+
+/** Ein vom Betriebssystem vergebener freier Port auf localhost; nie 39000 bis 39002 (Portal des Nutzers, AGENTS). */
+export async function freierPort(): Promise<number> {
+  for (;;) {
+    const sonde = createServer();
+    const port = await new Promise<number>((ok) =>
+      sonde.listen(0, "127.0.0.1", () => ok((sonde.address() as { port: number }).port)),
+    );
+    await new Promise((ok) => sonde.close(ok));
+    if (port < 39000 || port > 39002) return port;
+  }
+}
 
 /** Frische Registry-Datei (noch nicht angelegt) in einem temporären Ordner: anlegen und einrichten tragen Brains
  * ein, und Tests schreiben nie in die echte Registry des Rechners (~/.config/brain-engine/registry.json). Jeder Aufruf bekommt eine

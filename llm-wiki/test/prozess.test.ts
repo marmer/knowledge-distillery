@@ -1,7 +1,7 @@
 // Echte Adapter der Brain-Laufzeit (#399): der Prozessstarter mit einem Dummy-Skript statt Quartz (Start, Bereitschaft,
 // Log, Stopp der ganzen Prozessgruppe, Absturz) und der Dateiwächter am Dateisystem. Nur Kindprozesse und temporäre
 // Ordner, keine festen Ports.
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { prozessStarter } from "../src/laufzeit/prozess.ts";
 import { dateisystemWaechter } from "../src/laufzeit/dateisystem.ts";
 import { erzeugeLaufzeit, type Laufzeit } from "../src/laufzeit/supervisor.ts";
+import { freierPort } from "./hilfen.ts";
 
 const skript = (code: string): string => {
   const datei = join(mkdtempSync(join(tmpdir(), "brain-test-dummy-")), "dummy.mjs");
@@ -137,4 +138,65 @@ test("der Dateiwächter bleibt bei einem fehlenden Ordner still", () => {
   const ende = dateisystemWaechter.beobachte(join(tmpdir(), "gibt-es-nicht-brain-test"), () => {});
 
   assert.doesNotThrow(ende);
+});
+
+async function httpLaufzeit(code: string, t: TestContext): Promise<Laufzeit> {
+  const datei = skript(code);
+  const laufzeit = erzeugeLaufzeit({
+    brains: [{ name: "x", inhalt: tmpdir(), konfiguration: "-" }],
+    starter: prozessStarter({
+      kommando: (_brain, anschluss) => ({
+        programm: process.execPath,
+        argumente: [datei, String(anschluss.port)],
+      }),
+      bereit: { art: "http", pfad: "/" },
+      beendenFristMs: 500,
+    }),
+    waechter: { beobachte: () => () => {} },
+    ersterAnschluss: await freierPort(),
+  });
+  t.after(() => laufzeit.stoppeAlle());
+  return laufzeit;
+}
+
+const pause = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+
+test("prozess sollte bei HTTP-Bereitschaft laufen, sobald die Seite antwortet", async (t) => {
+  const laufzeit = await httpLaufzeit(
+    `import { createServer } from "node:http"; createServer((_q, r) => r.end("ok")).listen(Number(process.argv[2]), "127.0.0.1");`,
+    t,
+  );
+
+  laufzeit.starte("x");
+  await warteAuf(laufzeit, "laeuft");
+
+  assert.equal(laufzeit.momentaufnahme()[0]?.zustand, "laeuft");
+  laufzeit.stoppe("x");
+});
+
+test("prozess sollte eine Seite mit Fehlerstatus nicht als bereit melden", async (t) => {
+  const laufzeit = await httpLaufzeit(
+    `import { createServer } from "node:http"; createServer((_q, r) => { r.statusCode = 503; r.end("nein"); }).listen(Number(process.argv[2]), "127.0.0.1");`,
+    t,
+  );
+
+  laufzeit.starte("x");
+  await pause(1200);
+
+  assert.equal(laufzeit.momentaufnahme()[0]?.zustand, "startet");
+  laufzeit.stoppe("x");
+});
+
+test("prozess sollte eine Seite, die nicht antwortet, nicht als bereit melden und sich beim Stopp lösen", async (t) => {
+  const laufzeit = await httpLaufzeit(
+    `import { createServer } from "node:http"; createServer(() => {}).listen(Number(process.argv[2]), "127.0.0.1");`,
+    t,
+  );
+
+  laufzeit.starte("x");
+  await pause(1500);
+
+  assert.equal(laufzeit.momentaufnahme()[0]?.zustand, "startet");
+  laufzeit.stoppe("x");
+  assert.equal(laufzeit.momentaufnahme()[0]?.zustand, "gestoppt");
 });
