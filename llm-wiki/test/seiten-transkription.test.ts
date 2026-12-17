@@ -160,3 +160,31 @@ test("Transkription mit unbekannter Folie, falscher Art oder Text vor der ersten
   }
   assert.equal(existsSync(join(repo, fassung.replace(/\.pptx$/, ".transkription.md"))), false);
 });
+
+test("hinweis bildlastig sollte bei einer beschädigten pptx keinen Hinweis geben; der Befund kommt von auszug", () => {
+  const repo = neuesRepo({ "raw/vortrag.pptx": "kein PowerPoint-Paket" });
+  const fassung = fassungVon(repo);
+
+  const liste = bildlastig(repo);
+  const auszug = brainCli(repo, "auszug", fassung);
+
+  assert.deepEqual(liste, []);
+  assert.equal(auszug.code, 3, auszug.stderr);
+});
+
+test("hinweis bildlastig sollte bei einer ungültigen Transkriptionsablage die Folie weiter als offen melden", () => {
+  const repo = neuesRepo({
+    "raw/vortrag.pptx": pptx([
+      { titel: "Ist", texte: [LANG] },
+      { titel: "Architektur", bild: true },
+    ]),
+  });
+  const fassung = fassungVon(repo);
+  schreibe(repo, { [fassung.replace(/\.pptx$/, ".transkription.md")]: "Text ohne Marke\n" });
+
+  const liste = bildlastig(repo);
+
+  assert.equal(liste.length, 1);
+  assert.match(liste[0].meldung, /Folie 2/);
+  assert.doesNotMatch(liste[0].meldung, /Folie 1/);
+});

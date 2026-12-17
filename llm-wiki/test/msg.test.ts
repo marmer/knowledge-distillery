@@ -5,6 +5,11 @@ import assert from "node:assert/strict";
 import { msg } from "./msg.ts";
 import { verbund } from "./cfb.ts";
 import { lies, neuesRepo, brainCli, brainCliJson } from "./hilfen.ts";
+import { Abbruch } from "../src/abbruch.ts";
+import { adapterFuer } from "../src/auszug/adapter.ts";
+
+const msgAdapter = adapterFuer(".msg")!;
+const fassung = { datei: "raw/mail.msg", transkriptionsDatei: "", transkription: null, excelZeilen: 50 };
 
 function fassungVon(repo: string): string {
   const [e] = brainCliJson<{ fassung: string }[]>(repo, "fassungen");
@@ -62,4 +67,33 @@ test("auszug einer beschädigten msg → klarer Befund statt Absturz", () => {
   assert.equal(r.stdout, "");
   assert.match(r.stderr, /nicht lesbar/);
   assert.doesNotMatch(r.stderr, /at .*\.ts:\d+/);
+});
+
+test("msg-Adapter sollte eine Nachricht, deren Text nur als Binärstrom in UTF-16 vorliegt, lesbar übernehmen", async () => {
+  const inhalt = verbund([
+    { name: "__substg1.0_0037001F", strom: Buffer.from("Termin", "utf16le") },
+    { name: "__substg1.0_10000102", strom: Buffer.from("Wir treffen uns am 3. März.", "utf16le") },
+  ]);
+
+  const text = await msgAdapter.auszug(inhalt, fassung);
+
+  assert.match(text, /^Betreff: Termin$/m);
+  assert.match(text, /^Wir treffen uns am 3\. März\.$/m);
+});
+
+test("msg-Adapter sollte eine Nachricht ohne Textstrom mit leerem Text liefern und nichts dazu erfinden", async () => {
+  const inhalt = verbund([{ name: "__substg1.0_0037001F", strom: Buffer.from("Termin", "utf16le") }]);
+
+  const text = await msgAdapter.auszug(inhalt, fassung);
+
+  assert.equal(text, "[Stelle: Nachricht 1]\n\nBetreff: Termin\nVon: \n\n\n");
+});
+
+test("msg-Adapter sollte eine abgeschnittene Nachricht mit Exit 3 und klarer Meldung abbrechen", () => {
+  const inhalt = msg({ betreff: "Termin", absender: "Anna", text: "Wir treffen uns am 3. März." }).subarray(0, 600);
+
+  assert.throws(
+    () => msgAdapter.auszug(inhalt, fassung),
+    (f: unknown) => f instanceof Abbruch && f.code === 3 && /nicht lesbar/.test(f.message),
+  );
 });

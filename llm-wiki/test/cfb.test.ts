@@ -27,3 +27,39 @@ test("fehlender oder unlesbarer Strom → undefined statt Fehler", () => {
   assert.equal(liesStrom(Buffer.from("keine Verbunddatei"), "irgendwas"), undefined);
   assert.equal(liesStrom(Buffer.alloc(0), "irgendwas"), undefined);
 });
+
+test("kleiner Strom über mehrere Minisektoren wird vollständig und in Reihenfolge gelesen", () => {
+  const text = "Mini-Sektor ".repeat(40);
+  const datei = verbund([{ name: "klein", strom: Buffer.from(text, "utf8") }]);
+  assert.equal(liesStrom(datei, "klein")?.toString("utf8"), text);
+});
+
+test("liesStrom sollte bei einer abgeschnittenen Verbunddatei undefined liefern statt zu werfen", () => {
+  const datei = verbund([{ name: "gross", strom: Buffer.alloc(12_000, 0x41) }]);
+
+  assert.equal(liesStrom(datei.subarray(0, 600), "gross"), undefined);
+});
+
+test("liesStrom sollte bei einem Strom, dessen Sektoren hinter dem Dateiende liegen, keinen Inhalt liefern", () => {
+  const datei = verbund([{ name: "gross", strom: Buffer.alloc(12_000, 0x41) }]);
+
+  assert.equal(liesStrom(datei.subarray(0, 2000), "gross")?.length ?? 0, 0);
+});
+
+test("liesStrom sollte bei einer Verbunddatei mit anderer Wurzel als Wurzeleintrag undefined liefern", () => {
+  const datei = verbund([{ name: "anders", strom: Buffer.from("x") }]);
+  datei[1024 + 66] = 2;
+
+  assert.equal(liesStrom(datei, "anders"), undefined);
+});
+
+test("liesStrom sollte einen Strom über 7 MB vollständig lesen, wenn seine FAT-Sektoren über die DIFAT-Kette liegen", () => {
+  const strom = Buffer.alloc(7_500_000, 0x41);
+  strom.write("ENDE", strom.length - 4, "utf8");
+  const datei = verbund([{ name: "gross", strom }]);
+
+  const gelesen = liesStrom(datei, "gross");
+
+  assert.equal(gelesen?.length, strom.length);
+  assert.equal(gelesen?.toString("utf8", gelesen.length - 4), "ENDE");
+});

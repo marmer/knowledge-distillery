@@ -12,18 +12,11 @@ import { stellenmarke } from "../adapter.ts";
 const MsgReader = pkg.default;
 const UNICODE_BODY = "__substg1.0_1000001F";
 
-/** Ein Wert, der kein Text ist, wird als Text gedeutet: Bytes als UTF-16 (so legt das
- * msg-Format Text ab), Aufzählungen zeilenweise, sonst nichts erfinden. */
+/** msgreader liefert einen Eigenschaftswert als Zeichenkette oder als Bytes; Bytes sind UTF-16 (so legt das
+ * msg-Format Text ab), alles andere gibt es nicht her und wird nicht erfunden. */
 function flachtext(wert: unknown): string {
   if (typeof wert === "string") return wert;
   if (wert instanceof Uint8Array) return Buffer.from(wert).toString("utf16le");
-  if (Array.isArray(wert)) return wert.map((eintrag) => flachtext(eintrag)).join("\n");
-  if (wert instanceof Object) {
-    const werte = Object.values(wert);
-    if (werte.length > 0 && werte.every((v): v is number => typeof v === "number" && v >= 0 && v <= 255)) {
-      return Buffer.from(werte).toString("utf16le");
-    }
-  }
   return "";
 }
 
