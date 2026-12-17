@@ -371,3 +371,34 @@ test("Skill brain-anlegen: ein vorhandenes Brain im Ziel führt zu brain-einrich
     "Namens- und Registry-Details stehen nur in brain-einrichten",
   );
 });
+
+test("anlegen: unbekannte Option oder fehlender Wert → Aufruf-Hinweis, nichts wird angelegt", () => {
+  const ziel = join(leererOrt(), "neues brain (3)");
+
+  const r = brainCli(neuesRepo(), "anlegen", ziel, "--unbekannt", "x");
+
+  assert.notEqual(r.code, 0);
+  assert.match(r.stderr, /Aufruf/);
+  assert.equal(existsSync(ziel), false);
+});
+
+test("anlegen: Zielpfad innerhalb der Engine → Abbruch, nichts wird angelegt", () => {
+  const ziel = join(ENGINE, "brain-zielpfad-test-nicht-anlegen");
+
+  const r = brainCli(neuesRepo(), "anlegen", ziel);
+
+  assert.notEqual(r.code, 0);
+  assert.match(r.stderr, /liegt in der Engine/);
+  assert.equal(existsSync(ziel), false);
+});
+
+test("repo-einrichten ohne Git auf dem Rechner (BRAIN_GIT=nein): Meldung, Exit 0, git.vorhanden false", () => {
+  const ziel = join(leererOrt(), "ohne-git");
+  assert.equal(anlegenMitEnv(ziel, { BRAIN_GIT: "nein" }).status, 0);
+
+  const r = imBrain(ziel, ["repo-einrichten"], { BRAIN_GIT: "nein" });
+
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal((JSON.parse(r.stdout) as { git: { vorhanden: boolean } }).git.vorhanden, false);
+  assert.match(r.stderr, /Git ist auf diesem Rechner nicht vorhanden/);
+});

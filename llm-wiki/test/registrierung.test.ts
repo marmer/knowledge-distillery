@@ -265,3 +265,14 @@ test("liste --json zeigt ein Brain mit ungültiger Oberflächenangabe als abgele
   assert.equal(zeile.format, 2);
   assert.match(zeile.hinweis ?? "", /abgelehnt: .*port/);
 });
+
+test("einrichten ergänzt eine .gitignore ohne abschließenden Zeilenumbruch um die Zeile .brain/", () => {
+  const registry = registryNeu();
+  const brain = brainMitLauncher("Ohne Umbruch");
+  writeFileSync(join(brain, ".gitignore"), "node_modules");
+
+  const r = einrichten(brain, registry);
+
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(readFileSync(join(brain, ".gitignore"), "utf8"), "node_modules\n.brain/\n");
+});

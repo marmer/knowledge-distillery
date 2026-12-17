@@ -235,3 +235,15 @@ test("vergleich mit zwei Fassungen als Argument; Quelle mit nur einer Fassung �
   assert.equal(r.code, 2);
   assert.match(r.stderr, /nur eine Fassung/);
 });
+
+test("vergleich mit zwei Fassungen ohne gemeinsame Quelle → Abbruch; mit drei Argumenten → Aufruf-Hinweis", () => {
+  const repo = neuesRepo();
+
+  const unbekannt = brainCli(repo, "vergleich", "raw/fassungen/a/x.md", "raw/fassungen/b/y.md");
+  const zuviele = brainCli(repo, "vergleich", "a", "b", "c");
+
+  assert.notEqual(unbekannt.code, 0);
+  assert.match(unbekannt.stderr, /Keine Quelle mit beiden Fassungen/);
+  assert.notEqual(zuviele.code, 0);
+  assert.match(zuviele.stderr, /Aufruf: \.\/brain vergleich/);
+});

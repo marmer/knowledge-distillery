@@ -112,3 +112,9 @@ test("Brain-Befehle verlangen weiter ein Brain, auch wenn typecheck und stil kei
   assert.notEqual(r.code, 0);
   assert.match(r.stderr, /Kein Brain/);
 });
+
+test("Konfiguration, die kein JSON-Objekt ist (Liste) → abgelehnt mit klarer Meldung", () => {
+  const r = brainCli(brainMit("[1, 2]"), "pruefen");
+  assert.notEqual(r.code, 0);
+  assert.match(r.stderr, /muss ein JSON-Objekt sein/);
+});

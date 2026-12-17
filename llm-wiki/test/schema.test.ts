@@ -39,3 +39,15 @@ test("Schema nennt nur ./brain-Befehle, die die Hilfe kennt", () => {
   for (const befehl of befehle)
     assert.match(hilfe, new RegExp(`^  ${befehl}\\b`, "m"), `./brain ${befehl} gibt es nicht`);
 });
+
+test("schema gibt das Schema unverändert aus; Argumente werden abgelehnt", () => {
+  const repo = neuesRepo();
+
+  const ausgabe = brainCli(repo, "schema");
+  const mitArgument = brainCli(repo, "schema", "extra");
+
+  assert.equal(ausgabe.code, 0, ausgabe.stderr);
+  assert.equal(ausgabe.stdout, schema);
+  assert.notEqual(mitArgument.code, 0);
+  assert.match(mitArgument.stderr, /Aufruf: \.\/brain schema/);
+});
