@@ -4,6 +4,7 @@ import { bild } from "./adapter/bild.ts";
 import { doc } from "./adapter/doc.ts";
 import { docx } from "./adapter/docx.ts";
 import { epub } from "./adapter/epub.ts";
+import { azw3, mobi } from "./adapter/kindle.ts";
 import { markdown } from "./adapter/markdown.ts";
 import { msg } from "./adapter/msg.ts";
 import { pdf } from "./adapter/pdf.ts";
@@ -65,7 +66,7 @@ export function transkriptionsDatei(fassung: string): string {
   return fassung.replace(/\.[^./]*$/, "") + ".transkription.md";
 }
 
-const ADAPTER: Adapter[] = [markdown, docx, doc, xlsx, bild, pdf, pptx, msg, epub];
+const ADAPTER: Adapter[] = [markdown, docx, doc, xlsx, bild, pdf, pptx, msg, epub, mobi, azw3];
 
 /** Bekannte Typen ohne Adapter, mit einem Hinweis, wie die Quelle trotzdem lesbar wird. */
 const HINWEISE: Record<string, string> = {

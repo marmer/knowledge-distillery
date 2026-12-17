@@ -22,6 +22,12 @@ Schriften Inter und JetBrains Mono (SIL Open Font License 1.1)
   enthält keine Schriftdateien; die Schriften werden nur referenziert und
   stehen unter der SIL Open Font License 1.1.
 
+mobi / KindleUnpack (GPL-3.0)
+  Das Werkzeug-Image enthält das Python-Paket `mobi` (KindleUnpack, GPL-3.0, Version
+  laut llm-wiki/Dockerfile) in einer eigenen virtuellen Umgebung unter /opt/mobi. Die
+  Engine startet es nur als getrennten Prozess (llm-wiki/src/auszug/adapter/kindle.ts)
+  und ändert es nicht; es ist nicht Teil dieses Repos (ADR 0012).
+
 Agent-Skills (MIT)
   Unter .agents/skills/ liegen Skills Dritter, die über skills-lock.json mit
   Herkunft und Commit nachgewiesen sind: mattpocock/skills, JuliusBrussee/caveman,

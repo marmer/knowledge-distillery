@@ -26,6 +26,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 python3
     && /opt/ruff/bin/pip install --no-cache-dir --disable-pip-version-check ruff==0.17.6 \
     && ln -s /opt/ruff/bin/ruff /usr/local/bin/ruff
 
+# MOBI/AZW3 → EPUB (Adapter kindle.ts, ADR 0012): Python-Paket `mobi` (KindleUnpack, GPL-3, ohne DRM-Entfernung)
+# in eigener venv, alle Pakete exakt gepinnt; eigene Schicht, damit sie unabhängig vom npm-Teil bleibt.
+RUN python3 -m venv /opt/mobi \
+    && /opt/mobi/bin/pip install --no-cache-dir --disable-pip-version-check \
+        mobi==0.4.1 loguru==0.8.0 standard-imghdr==3.13.0
+
 WORKDIR /werkzeug
 COPY package.json package-lock.json ./
 
