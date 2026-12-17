@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, extname } from "node:path";
 import { QUELLENREGISTER, absolut } from "../wurzel.ts";
+import { ohneRandStriche } from "../striche.ts";
 
 export type Fassung = {
   /** SHA-256 der Datei, hexadezimal */
@@ -60,15 +61,6 @@ export function istExtern(pfad: string): boolean {
 /** Name der externen Quelle aus dem Register-Ort (`extern:<name>[/<kennung>]` → `<name>`); null bei anderem Ort. */
 export function externerName(pfad: string): string | null {
   return istExtern(pfad) ? pfad.slice(EXTERN.length).split("/")[0] : null;
-}
-
-/** Striche am Anfang und Ende abschneiden (wie /^-+|-+$/g), ohne Regex: das Endmuster wäre bei langen Strich-Folgen quadratisch. */
-function ohneRandStriche(text: string): string {
-  let anfang = 0;
-  let ende = text.length;
-  while (anfang < ende && text[anfang] === "-") anfang++;
-  while (ende > anfang && text[ende - 1] === "-") ende--;
-  return text.slice(anfang, ende);
 }
 
 /** Kennung aus beliebigem Text: a-z, 0-9 und „-“ (Umlaute umgeschrieben); leer, wenn nichts übrig bleibt. */

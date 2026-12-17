@@ -1,4 +1,4 @@
-// Text eines Frontmatter-Werts (wertText): Sonar S6551 verbietet String() auf unbekannten Werten, der Ersatz ersetzt "[object Object]".
+// Text eines Frontmatter-Werts (wertText): Listen aus Text wie String(), Objekte und verschachtelte Werte durch den Ersatz.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { wertText } from "../src/wiki/wert.ts";
@@ -23,7 +23,15 @@ test("wertText sollte fehlende Werte durch den Ersatz ersetzen, Standard leer", 
   assert.equal(wertText(null, "ohne at"), "ohne at");
 });
 
-test("wertText sollte Listen und Objekte durch den Ersatz ersetzen statt sie als [object Object] zu zeigen", () => {
+test("wertText sollte eine Liste aus Text wie String() kommagetrennt geben, einelementig ohne Komma", () => {
+  assert.equal(wertText(["a"]), String(["a"]));
+  assert.equal(wertText(["a", "b"]), String(["a", "b"]));
+  assert.equal(wertText(["a", null, 2]), String(["a", null, 2]));
+  assert.equal(wertText([]), "");
+});
+
+test("wertText sollte Objekte und Listen mit Objekten oder Listen durch den Ersatz ersetzen statt sie als [object Object] zu zeigen", () => {
   assert.equal(wertText({ by: "human:ab" }), "");
-  assert.equal(wertText(["a", "b"], "?"), "?");
+  assert.equal(wertText([{ by: "human:ab" }], "?"), "?");
+  assert.equal(wertText(["a", ["b"]], "?"), "?");
 });

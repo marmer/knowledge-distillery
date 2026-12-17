@@ -112,7 +112,6 @@ function wert(zelle: Element, texte: string[], datumsStile: Set<number>): string
   }
 }
 
-/** Indizes der Zellformate (cellXfs), deren Zahlformat ein Datum ist. */
 const SCHLUSSZEICHEN = new Map([
   ['"', '"'],
   ["[", "]"],
@@ -144,6 +143,7 @@ function ohneTextUndFarben(code: string): string {
   return ergebnis + code.slice(pos);
 }
 
+/** Indizes der Zellformate (cellXfs), deren Zahlformat ein Datum ist. */
 function datumsformate(stile: Element | null): Set<number> {
   const eigene = new Map(
     elemente(stile, "numFmt").map((f) => [Number(f.getAttribute("numFmtId")), f.getAttribute("formatCode") ?? ""]),

@@ -2,7 +2,6 @@
 // Einzige Stelle der Regel; Kennzahlen, Hinweise und die Oberfläche nutzen sie.
 import { SEITENTYP, istInhaltsseite, seitentyp, type Seite } from "./seiten.ts";
 import { zeitwert } from "./zeit.ts";
-import { wertText } from "./wert.ts";
 
 export type Vertrauensstufe = "ungeprueft" | "maschinell" | "menschlich";
 
@@ -25,7 +24,8 @@ export function vertrauensstufe(frontmatter: Record<string, unknown> | null | un
     return !Number.isNaN(at) && (Number.isNaN(erzeugt) || at >= erzeugt);
   });
   if (aktuell.length === 0) return "ungeprueft";
-  return aktuell.some((e) => wertText(e?.by).startsWith("human:")) ? "menschlich" : "maschinell";
+  // Nur ein Text als `by` zählt: Eine Liste verletzt die Form der Regel verified-form und gibt keine menschliche Stufe.
+  return aktuell.some((e) => typeof e?.by === "string" && e.by.startsWith("human:")) ? "menschlich" : "maschinell";
 }
 
 /** Seitentypen, die nicht in die Zählung der Stufen eingehen. */
