@@ -64,8 +64,8 @@ test("Fassung liegt untracked → genau ein Befund mit Lösungshinweis", () => {
   const liste = befunde(repo).filter((b) => b.regel === "fassung-committet");
 
   assert.equal(liste.length, 1);
-  assert.equal(liste[0].datei, "content/quellen/beispiel.md");
-  assert.match(liste[0].meldung, /raw\/fassungen\/q\/abc\.md/);
+  assert.equal(liste[0].datei, "raw/fassungen/q/abc.md");
+  assert.match(liste[0].meldung, /content\/quellen\/beispiel\.md/);
   assert.match(liste[0].meldung, /git add/);
 });
 
@@ -95,4 +95,55 @@ test("ohne Git-Repository → keine Befunde (Regel entfällt)", () => {
   const liste = befunde(repo).filter((b) => b.regel === "fassung-committet");
 
   assert.deepEqual(liste, []);
+});
+
+function seiteMitBelegen(resources: string[]): string {
+  const belege = resources
+    .map((r, i) => `  - id: q-${i}\n    resource: ${r}\n    x-brain-stelle: Abschnitt ${i}`)
+    .join("\n");
+  return `---\ntype: quelle\ntitle: Beispiel\ndescription: Eine Beispielseite\nsources:\n${belege}\ngenerated:\n  by: test/0\n  at: 2026-01-01T00:00:00Z\n---\n\nText.\n`;
+}
+
+function repoOhneFassungen(dateien: Record<string, string>): string {
+  const repo = neuesRepo(dateien);
+  git(repo, "init", "-q");
+  git(repo, "add", "content");
+  git(repo, "commit", "-q", "-m", "Start");
+  return repo;
+}
+
+test("fassung-committet sollte mehrere Belege auf dieselbe untracked Fassung als einen Befund melden", () => {
+  const repo = repoOhneFassungen({
+    "content/quellen/a.md": seiteMitBelegen(Array(5).fill("raw/fassungen/q/abc.md")),
+    "content/quellen/b.md": seiteMitBelegen(["raw/fassungen/q/abc.md"]),
+    "raw/fassungen/q/abc.md": "Quelle\n",
+  });
+
+  const liste = befunde(repo).filter((b) => b.regel === "fassung-committet");
+
+  assert.equal(liste.length, 1);
+  assert.match(liste[0].meldung, /2 Seite/);
+});
+
+test("fassung-committet sollte verschiedene untracked Fassungen je einmal melden", () => {
+  const repo = repoOhneFassungen({
+    "content/quellen/a.md": seiteMitBelegen(["raw/fassungen/q/eins.md", "raw/fassungen/q/zwei.md"]),
+    "raw/fassungen/q/eins.md": "1\n",
+    "raw/fassungen/q/zwei.md": "2\n",
+  });
+
+  const liste = befunde(repo).filter((b) => b.regel === "fassung-committet");
+
+  assert.deepEqual(liste.map((b) => b.datei).sort(), ["raw/fassungen/q/eins.md", "raw/fassungen/q/zwei.md"]);
+});
+
+test("fassung-committet sollte bei vielen Seiten die Zahl nennen und kürzen", () => {
+  const dateien: Record<string, string> = { "raw/fassungen/q/abc.md": "Q\n" };
+  for (const n of [1, 2, 3, 4, 5]) dateien[`content/quellen/s${n}.md`] = seiteMitBelegen(["raw/fassungen/q/abc.md"]);
+  const repo = repoOhneFassungen(dateien);
+
+  const liste = befunde(repo).filter((b) => b.regel === "fassung-committet");
+
+  assert.equal(liste.length, 1);
+  assert.match(liste[0].meldung, /5 Seite\(n\).*und 2 weitere/);
 });
