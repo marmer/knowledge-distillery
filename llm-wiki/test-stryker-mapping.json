@@ -10,6 +10,7 @@
     "src/wiki/ziel-stand.ts"
   ],
   "zuordnung": {
+    "src/pruefen/regel.ts": ["test/pruefen-lauf.test.ts"],
     "src/pruefen/regeln/abloesung-form.ts": ["test/pruefen.test.ts"],
     "src/pruefen/regeln/arc42-kapitel.ts": ["test/arc42.test.ts", "test/arc42-deckung.test.ts"],
     "src/pruefen/regeln/beleg-fehlt.ts": ["test/belegabdeckung.test.ts"],
@@ -25,7 +26,7 @@
     "src/pruefen/regeln/pruefkorb-aktuell.ts": ["test/pruefkorb.test.ts"],
     "src/pruefen/regeln/quellen-pfade.ts": ["test/pruefen.test.ts", "test/verweise.test.ts"],
     "src/pruefen/regeln/stale-after-form.ts": ["test/verfallsdatum.test.ts"],
-    "src/pruefen/regeln/stellen.ts": ["test/excel-stellen.test.ts", "test/belege.test.ts"],
+    "src/pruefen/regeln/stellen.ts": ["test/excel-stellen.test.ts", "test/belege.test.ts", "test/pruefen-lauf.test.ts"],
     "src/pruefen/regeln/verified-form.ts": ["test/verified.test.ts"],
     "src/pruefen/regeln/verified-veraltet.ts": ["test/verified.test.ts"],
     "src/pruefen/regeln/verweise.ts": ["test/pruefen.test.ts"],
@@ -34,7 +35,8 @@
       "test/bild.test.ts",
       "test/excel-stellen.test.ts",
       "test/miro-svg.test.ts",
-      "test/seiten-transkription.test.ts"
+      "test/seiten-transkription.test.ts",
+      "test/pruefen-lauf.test.ts"
     ],
     "src/pruefen/regeln/zeitstempel-zukunft.ts": ["test/zeitstempel.test.ts"],
     "src/pruefen/regeln/ziel-stand-vermerk.ts": ["test/nach-ingest.test.ts"],
@@ -55,7 +57,6 @@
     "src/wiki/ziel-stand.ts": ["test/nach-ingest.test.ts"]
   },
   "ausgeschlossen": {
-    "src/pruefen/regel.ts": "nur Typen und die Nahtstelle der Prüfregeln, ohne Logik",
     "src/pruefen/regeln/index.ts": "nur die Liste REGELN; jede Regel ist einzeln aufgenommen",
     "src/pruefen/regeln/fassung-committet.ts": "ruft git als Prozess auf; das Ergebnis hängt vom Klon ab, nicht von der Logik",
     "src/pruefen/regeln/skill-stubs.ts": "prüft Skill-Stubs als Verzeichnis-Symlinks; Stryker kopiert in die Sandbox keine Verzeichnis-Symlinks",

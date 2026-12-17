@@ -10,8 +10,16 @@ import { excelZeilen } from "../wiki/excel-zeilen.ts";
 import { ladeSeiten } from "../wiki/seiten.ts";
 import { AUSZUEGE, absolut } from "../wurzel.ts";
 
-/** Erzeugt bei Bedarf den Auszug der Fassung `datei` von Quelle `quelle`; liefert seinen Pfad relativ zur Wurzel. */
-export async function erzeugeAuszug(wurzel: string, quelle: string, datei: string): Promise<string> {
+/**
+ * Erzeugt bei Bedarf den Auszug der Fassung `datei` von Quelle `quelle`; liefert seinen Pfad relativ zur Wurzel.
+ * `excelZeilen`: Grenze der Ziel-Seite, schon bekannt (z. B. aus einem Prüflauf); sonst wird sie hier gelesen.
+ */
+export async function erzeugeAuszug(
+  wurzel: string,
+  quelle: string,
+  datei: string,
+  excelZeilenWert?: number,
+): Promise<string> {
   const endung = extname(datei).toLowerCase();
   const adapter = adapterFuer(endung);
   if (!adapter) {
@@ -36,7 +44,7 @@ export async function erzeugeAuszug(wurzel: string, quelle: string, datei: strin
       datei,
       transkriptionsDatei: ablage,
       transkription,
-      excelZeilen: excelZeilen(ladeSeiten(wurzel)),
+      excelZeilen: excelZeilenWert ?? excelZeilen(ladeSeiten(wurzel)),
     });
     mkdirSync(absolut(wurzel, `${AUSZUEGE}/${quelle}`), { recursive: true });
     writeFileSync(absolut(wurzel, ziel), `${kopf}\n\n${inhalt}`);
