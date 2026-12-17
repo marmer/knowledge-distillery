@@ -3,6 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { neuesRepo, brainCli } from "./hilfen.ts";
+import { verifiedForm } from "../src/pruefen/regeln/verified-form.ts";
+import { ladeSeite } from "../src/wiki/seiten.ts";
 
 type Befund = { regel: string; datei: string; meldung: string };
 
@@ -78,4 +80,31 @@ test("verified-form sollte das Kürzel nur mit Buchstaben, Ziffern und . _ - als
       by,
     );
   }
+});
+
+/** Befunde der Regel verified-form für eine Seite, direkt ohne CLI. */
+function formBefunde(dateien: Record<string, string>, datei: string) {
+  const wurzel = neuesRepo(dateien);
+  return verifiedForm.pruefe({ wurzel, seiten: [ladeSeite(wurzel, datei)] });
+}
+
+test("verified-form: Inhaltsseite ohne Frontmatter bricht nicht ab und hat keinen Befund", () => {
+  assert.deepEqual(formBefunde({ "content/ohne.md": "Nur Text.\n" }, "content/ohne.md"), []);
+});
+
+test("verified-form: verified ohne Wert (null) ist wie fehlend und hat keinen Befund", () => {
+  assert.deepEqual(formBefunde({ "content/a.md": seite("verified:\n") }, "content/a.md"), []);
+});
+
+test("verified-form: by als Liste statt Text ist ein Befund", async () => {
+  const befunde = await formBefunde(
+    { "content/a.md": seite("verified:\n  - by: [human:mv]\n    at: 2026-03-02T00:00:00Z\n") },
+    "content/a.md",
+  );
+  assert.equal(befunde.length, 1);
+  assert.equal(befunde[0].regel, "verified-form");
+});
+
+test("verified-form: Pflegeseiten (index.md) werden nicht geprüft", () => {
+  assert.deepEqual(formBefunde({ "content/index.md": seite("verified: kaputt\n") }, "content/index.md"), []);
 });

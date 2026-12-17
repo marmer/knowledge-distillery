@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lies, neuesRepo, schreibe, brainCli } from "./hilfen.ts";
+import { quellenPfade } from "../src/pruefen/regeln/quellen-pfade.ts";
+import { ladeSeite } from "../src/wiki/seiten.ts";
 
 type Befund = { regel: string; datei: string; meldung: string };
 
@@ -336,4 +338,20 @@ test("verweise sollte Fragment und Abfrage abschneiden, auch bei mehreren # und 
   assert.equal(liste.length, 1, JSON.stringify(liste));
   assert.equal(liste[0].regel, "verweise");
   assert.match(liste[0].meldung, /\/fehlt\.md/);
+});
+
+test("quellen-pfade: Pflegeseite index.md mit Quelle ohne resource bleibt ohne Befund", () => {
+  const wurzel = neuesRepo({
+    "content/index.md": `---
+type: index
+title: Index
+description: Index
+sources:
+  - titel: ohne Pfad
+---
+
+Text.
+`,
+  });
+  assert.deepEqual(quellenPfade.pruefe({ wurzel, seiten: [ladeSeite(wurzel, "content/index.md")] }), []);
 });

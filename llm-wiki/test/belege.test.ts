@@ -273,3 +273,63 @@ test("woertlich sollte Text zwischen zwei Fußnoten als eigene Aussage prüfen, 
   );
   assert.match(liste[0].meldung, /99/);
 });
+
+test("woertlich sollte eine Zahl als belegt werten, wenn sie nur in der zweiten von zwei direkt folgenden Fußnoten steht", () => {
+  const belege = [
+    { id: "ws-kurz", stelle: "Abschnitt 1.1" },
+    { id: "ws-sys", stelle: "Abschnitt 2" },
+  ];
+  const kopf = "[^ws-kurz]: Workshop, Abschnitt 1.1\n[^ws-sys]: Workshop, Abschnitt 2\n";
+
+  assert.deepEqual(pruefe(belege, `Es gab 3 Systeme.[^ws-kurz][^ws-sys]\n\n${kopf}`), []);
+  const liste = pruefe(belege, `Es gab 99 Systeme.[^ws-kurz][^ws-sys]\n\n${kopf}`);
+  assert.deepEqual(
+    liste.map((b) => b.regel),
+    ["woertlich"],
+  );
+});
+
+test("woertlich sollte Leerraum zwischen zwei Fußnoten als keinen Text werten und die Fußnoten zu einer Aussage zählen", () => {
+  const belege = [
+    { id: "ws-kurz", stelle: "Abschnitt 1.1" },
+    { id: "ws-sys", stelle: "Abschnitt 2" },
+  ];
+  const kopf = "[^ws-kurz]: Workshop, Abschnitt 1.1\n[^ws-sys]: Workshop, Abschnitt 2\n";
+
+  assert.deepEqual(pruefe(belege, `Es gab 3 Systeme.[^ws-kurz] [^ws-sys]\n\n${kopf}`), []);
+});
+
+test("woertlich sollte den Kopf einer Marke nur am Anfang der Aussage als Kennung lesen, eine Marke mitten im Text prüft ihre Zahl", () => {
+  const belege = [{ id: "ws-termin", stelle: "Abschnitt 1.1" }];
+  const kopf = "[^ws-termin]: Workshop, Abschnitt 1.1\n";
+
+  const liste = pruefe(belege, `Die Lage ist klar [!unbelegt] U-3 laut Bericht.[^ws-termin]\n\n${kopf}`);
+  assert.deepEqual(
+    liste.map((b) => b.regel),
+    ["woertlich"],
+  );
+  assert.match(liste[0].meldung, /„3“/);
+});
+
+test("woertlich sollte Leerraum zwischen Marke und Kennung beliebig lang als Kopf entfernen", () => {
+  const belege = [{ id: "ws-termin", stelle: "Abschnitt 1.1" }];
+  const kopf = "[^ws-termin]: Workshop, Abschnitt 1.1\n";
+
+  assert.deepEqual(pruefe(belege, `[!unbelegt]  U-3 Es nahmen 14 Personen teil.[^ws-termin]\n\n${kopf}`), []);
+});
+
+test("woertlich sollte eine zweistellige Kennung ganz als Kopf entfernen und nicht ihre Ziffern prüfen", () => {
+  const belege = [{ id: "ws-termin", stelle: "Abschnitt 1.1" }];
+  const kopf = "[^ws-termin]: Workshop, Abschnitt 1.1\n";
+
+  assert.deepEqual(pruefe(belege, `[!unbelegt] U-12 Es nahmen 14 Personen teil.[^ws-termin]\n\n${kopf}`), []);
+});
+
+test("woertlich sollte eine Zahl direkt nach der Marke ganz prüfen, nicht die Marke als Zeichen abtrennen", () => {
+  const belege = [{ id: "ws-termin", stelle: "Abschnitt 1.1" }];
+  const kopf = "[^ws-termin]: Workshop, Abschnitt 1.1\n";
+
+  const liste = pruefe(belege, `[!unbelegt]12 Tage nach der Sitzung.[^ws-termin]\n\n${kopf}`);
+  assert.equal(liste.length, 1);
+  assert.match(liste[0].meldung, /„12“/);
+});
