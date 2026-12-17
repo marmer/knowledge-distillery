@@ -2,6 +2,11 @@
 // Zusammenführung der Stryker-Berichte aller Shards zu einer Zusammenfassung.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Abbruch } from "../src/abbruch.ts";
+import { mutation, type Umgebung } from "../src/befehle/mutation.ts";
 import { planeShards } from "../src/mutation/shards.ts";
 import { zusammenfassung, zusammenfuehren, type Bericht } from "../src/mutation/zusammenfassung.ts";
 import { planAus, zusammenfassenAus } from "../src/befehle/mutation.ts";
@@ -85,4 +90,71 @@ test("planAus: Matrix mit Shard-Nummer und Dateien relativ zur Repo-Wurzel (llm-
 
 test("zusammenfassenAus: ohne einen einzigen Bericht bricht die Zusammenfassung ab", () => {
   assert.throws(() => zusammenfassenAus([], z), /Kein Bericht/);
+});
+
+const echteZuordnung: Zuordnung = JSON.parse(
+  readFileSync(new URL("../test-stryker-mapping.json", import.meta.url), "utf8"),
+);
+
+function umgebungMit(ausgabe: string): Umgebung {
+  return {
+    ausgabe,
+    starten: () => {
+      throw new Error("Stryker darf hier nicht starten");
+    },
+    lesen: (pfad) => readFileSync(pfad, "utf8"),
+  };
+}
+
+test("--plan: schreibt die Verteilung der echten Positivliste, jede Datei genau einmal", () => {
+  const ausgabe = mkdtempSync(join(tmpdir(), "plan-"));
+  assert.equal(mutation("", ["--plan", "3"], umgebungMit(ausgabe)), 0);
+
+  const plan = JSON.parse(readFileSync(join(ausgabe, "plan.json"), "utf8")) as {
+    matrix: { nr: number; dateien: string[] }[];
+  };
+  const alle = plan.matrix.flatMap((shard) => shard.dateien).sort();
+  assert.deepEqual(
+    alle,
+    Object.keys(echteZuordnung.zuordnung)
+      .map((d) => `llm-wiki/${d}`)
+      .sort(),
+  );
+  assert.ok(plan.matrix.length <= 3);
+});
+
+test("--plan ohne gültige Anzahl bricht ab", () => {
+  assert.throws(() => mutation("", ["--plan", "0"], umgebungMit(mkdtempSync(join(tmpdir(), "plan-")))), Abbruch);
+});
+
+test("--zusammenfassen: liest die mutation.json aller Shards und schreibt die Zusammenfassung", () => {
+  const ordner = mkdtempSync(join(tmpdir(), "shards-"));
+  mkdirSync(join(ordner, "mutation-shard-1"));
+  const bericht: Bericht = {
+    files: {
+      "llm-wiki/src/wiki/zeit.ts": {
+        mutants: [
+          {
+            id: "1",
+            mutatorName: "M",
+            replacement: "r",
+            status: "Survived",
+            location: { start: { line: 3, column: 1 } },
+          },
+        ],
+      },
+    },
+  };
+  writeFileSync(join(ordner, "mutation-shard-1", "mutation.json"), JSON.stringify(bericht));
+  const ausgabe = mkdtempSync(join(tmpdir(), "zusammen-"));
+
+  assert.equal(mutation("", ["--zusammenfassen", ordner], umgebungMit(ausgabe)), 0);
+  const md = readFileSync(join(ausgabe, "zusammenfassung.md"), "utf8");
+  assert.match(md, /überlebt: 1/);
+  assert.match(md, /Tote Einträge/);
+});
+
+test("--zusammenfassen ohne einen Bericht bricht ab", () => {
+  const ordner = mkdtempSync(join(tmpdir(), "leer-"));
+  assert.throws(() => mutation("", ["--zusammenfassen", ordner], umgebungMit(ordner)), /Kein Bericht/);
 });

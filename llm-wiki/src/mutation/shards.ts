@@ -15,9 +15,9 @@ export function planeShards(quellen: Quelle[], anzahl: number): string[][] {
   }));
   const sortiert = [...quellen].sort((a, b) => b.groesse - a.groesse || a.datei.localeCompare(b.datei));
   for (const { datei, groesse } of sortiert) {
-    const ziel = shards.reduce((kleinster, shard) => (shard.summe < kleinster.summe ? shard : kleinster));
+    const ziel = shards.reduce((kleinster, shard) => (shard.summe < kleinster.summe ? shard : kleinster), shards[0]);
     ziel.dateien.push(datei);
     ziel.summe += groesse;
   }
-  return shards.map((shard) => shard.dateien.sort());
+  return shards.map((shard) => shard.dateien.toSorted((a, b) => a.localeCompare(b)));
 }
