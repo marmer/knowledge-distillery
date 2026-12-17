@@ -32,7 +32,7 @@ export function bildePakete(eintraege: PaketEintrag[]): Paket[] {
     .filter((h) => eintraege.some((e) => e.variante === h.name))
     .map((h) => {
       const mitglieder = [h, ...eintraege.filter((e) => e.variante === h.name)];
-      const beste = mitglieder.reduce((b, e) => (formatRang(e.pfad) < formatRang(b.pfad) ? e : b));
+      const beste = mitglieder.reduce((b, e) => (formatRang(e.pfad) < formatRang(b.pfad) ? e : b), h);
       return {
         haupt: h.name,
         beste: beste.name,
