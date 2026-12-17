@@ -115,7 +115,6 @@ export function waehleAus(dateien: ExterneDatei[], auswahl: string[], register: 
   return dateien.filter((d) => auswahl.some((a, i) => trifft(d, a, orte[i])));
 }
 
-/** Register-Ort zu quelle:<id> bzw. extern:…; undefined für eine Auswahl nach Ort im Ordner. */
 /** Schrägstriche am Ende abschneiden (wie /\/+$/), ohne Regex: die Regex wäre bei langen Folgen quadratisch. */
 function ohneEndSchraegstriche(text: string): string {
   let ende = text.length;
@@ -123,6 +122,7 @@ function ohneEndSchraegstriche(text: string): string {
   return text.slice(0, ende);
 }
 
+/** Register-Ort zu quelle:<id> bzw. extern:…; undefined für eine Auswahl nach Ort im Ordner. */
 function registerOrt(auswahl: string, register: Register): string | undefined {
   if (istExtern(auswahl)) return auswahl;
   if (!auswahl.startsWith(QUELLE)) return undefined;

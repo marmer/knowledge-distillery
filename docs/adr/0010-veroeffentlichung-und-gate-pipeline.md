@@ -102,6 +102,6 @@ Dieser Abschnitt ergänzt die Veröffentlichung der gebauten Images; er steht be
 
 Mutation Testing (Stryker) läuft als eigener, nur meldender Workflow und ist nicht Teil von `ci-ok`; der einzige Required Check bleibt `ci-ok`. Entscheidung, Positivliste und Zwangs-Test stehen in ADR 0011.
 
-### Image-Jobs (Ticket #95)
+## Nachtrag (Ticket #95): Image-Jobs
 
 - Die Jobs `images` (ci.yml) und `publish` (publish.yml) sind wieder eingeschaltet. Die Runner sind mit einem Docker-Hub-Konto angemeldet, das Docker Hub ablehnt; deshalb meldet sich jeder Job mit Buildx-Setup vorher mit `docker logout` ab und lädt anonym (Basis-Images per Digest gepinnt). Die Anmeldung der Runner selbst bleibt unverändert (GitHub-seitig).

@@ -18,6 +18,7 @@ import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { Abbruch } from "./abbruch.ts";
 import { ENGINE } from "./wurzel.ts";
+import { ohneRandStriche } from "./striche.ts";
 
 export type BrainEintrag = { name: string; wurzel: string; gruppe?: string; port?: number; autostart?: boolean };
 export type Registry = { brains: BrainEintrag[] };
@@ -217,15 +218,6 @@ export function ladeRegistry(datei: string = registryPfad()): Registry {
  * lesenden Übersichten portal und liste. Eine vorhandene, kaputte Datei bleibt ein Abbruch. */
 export function ladeRegistryOderLeer(datei: string = registryPfad()): Registry {
   return existsSync(datei) ? ladeRegistry(datei) : { brains: [] };
-}
-
-/** Striche am Anfang und Ende abschneiden (wie /^-+|-+$/g), ohne Regex: das Endmuster wäre bei langen Strich-Folgen quadratisch. */
-function ohneRandStriche(text: string): string {
-  let anfang = 0;
-  let ende = text.length;
-  while (anfang < ende && text[anfang] === "-") anfang++;
-  while (ende > anfang && text[ende - 1] === "-") ende--;
-  return text.slice(anfang, ende);
 }
 
 /** Registry-Name aus einem Text (Titel der Oberfläche oder Ordnername): Umlaute aufgelöst, Kleinbuchstaben,
