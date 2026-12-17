@@ -45,3 +45,42 @@ test("dienst/server sollte bei einem werfenden Handler mit 500 antworten und die
     "keine Zeilenumbrüche im Log",
   );
 });
+
+function ersterTeil(port: number): Promise<{ erste: string; anfrage: ReturnType<typeof request> }> {
+  return new Promise((ok, fehl) => {
+    const anfrage = request({ host: "127.0.0.1", port, path: "/" }, (antwort) => {
+      antwort.once("data", (stueck: Buffer) => ok({ erste: stueck.toString("utf8"), anfrage }));
+    });
+    anfrage.on("error", fehl);
+    anfrage.end();
+  });
+}
+
+test("dienst/server sollte einen offenen Strom schreiben und die Abmeldung erst beim Verbindungsende melden", async (t) => {
+  let abgemeldet = false;
+  const server = httpServer(() => ({
+    status: 200,
+    kopf: { "content-type": "text/event-stream" },
+    strom: (schreibe) => {
+      schreibe("data: eins\n\n");
+      return () => {
+        abgemeldet = true;
+      };
+    },
+  }));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const port = await lauschen(server);
+
+  const { erste, anfrage } = await ersterTeil(port);
+  assert.match(erste, /eins/);
+  assert.equal(abgemeldet, false, "solange die Verbindung läuft, ist der Strom nicht abgemeldet");
+
+  anfrage.destroy();
+  const frist = Date.now() + 2000;
+  while (!abgemeldet && Date.now() < frist) await new Promise((r) => setTimeout(r, 20));
+
+  assert.equal(abgemeldet, true);
+});

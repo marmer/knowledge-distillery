@@ -388,3 +388,69 @@ test("Seiten des Proxys und durchgereichte Antworten dürfen nur im Portal gerah
     laeuft.ende();
   }
 });
+
+/** Proxy auf freiem Port mit beliebigem Laufzeit-Stub; ohne Dummy-Quartz. */
+async function proxyAuf(laufzeit: Laufzeit) {
+  const sonde = createServer();
+  const port = await lauschen(sonde);
+  await new Promise((ok) => sonde.close(ok));
+  const tor = erzeugeBrainProxy({ karte: { name: "alpha", titel: "Alpha", port }, laufzeit, portalPort: 39000 });
+  await new Promise<void>((ok) => tor.listen(port, "127.0.0.1", ok));
+  return {
+    port,
+    ende: () => {
+      tor.closeAllConnections();
+      tor.close();
+    },
+  };
+}
+
+function anfrage(port: number, pfad: string): Promise<{ status: number; text: string }> {
+  return new Promise((ok, fehl) => {
+    const r = request({ host: "127.0.0.1", port, path: pfad, headers: { host: `localhost:${port}` } }, (a) => {
+      const teile: Buffer[] = [];
+      a.on("data", (t: Buffer) => teile.push(t));
+      a.on("end", () => ok({ status: a.statusCode ?? 0, text: Buffer.concat(teile).toString() }));
+    });
+    r.on("error", fehl);
+    r.end();
+  });
+}
+
+test("Brain-Proxy sollte bei einem Brain, das laut Laufzeit läuft, aber nicht antwortet, mit 502 antworten", async (t) => {
+  const sonde = createServer();
+  const tot = await lauschen(sonde);
+  await new Promise((ok) => sonde.close(ok));
+  const { laufzeit } = laufzeitStub({ zustand: "laeuft", anschluss: { port: tot, wsPort: tot } });
+  const tor = await proxyAuf(laufzeit);
+  t.after(tor.ende);
+
+  const antwort = await anfrage(tor.port, "/seite");
+
+  assert.equal(antwort.status, 502);
+  assert.equal(antwort.text, "Brain nicht erreichbar.");
+});
+
+test("Brain-Proxy sollte bei einem Fehler in der Laufzeit mit 500 antworten und erreichbar bleiben", async (t) => {
+  const gemeldet: string[] = [];
+  t.mock.method(console, "error", (...meldung: unknown[]) => gemeldet.push(meldung.join(" ")));
+  const laufzeit: Laufzeit = {
+    ...laufzeitStub({ zustand: "laeuft" }).laufzeit,
+    momentaufnahme: () => {
+      throw new Error("Zustand kaputt");
+    },
+  };
+  const tor = await proxyAuf(laufzeit);
+  t.after(tor.ende);
+
+  const erste = await anfrage(tor.port, "/seite");
+  const zweite = await anfrage(tor.port, "/seite");
+
+  assert.equal(erste.status, 500);
+  assert.equal(erste.text, "Interner Fehler.");
+  assert.equal(zweite.status, 500);
+  assert.ok(
+    gemeldet.some((zeile) => zeile.includes("Zustand kaputt")),
+    gemeldet.join("\n"),
+  );
+});
