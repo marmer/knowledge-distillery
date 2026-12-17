@@ -14,3 +14,4 @@ Auslagerung aus der Kopfzeile `Version:` von `llm-wiki/skills/brain-ingest/SKILL
 - v36: Ein Schreiberlauf behandelt genau **ein Paket** – Quellen aus getrennten Entstehungskontexten bekommen getrennte Läufe mit frischem Kontext, auch wenn der Orchestrator sie im selben Auftrag erhalten hat (Ticket #357).
 - v35: `./brain marken-kennung` erst aufrufen, wenn die Marke im selben Lauf tatsächlich gesetzt wird – die Abfrage allein vergibt und verbrennt die Nummer (im Kaum-Paket blieb so eine reservierte W-Kennung unbenutzt).
 - v34: Die Belegprüfung (Stufe 2) deckt ausdrücklich auch `description` und Einordnungen ohne Fußnote ab.
+- v46: Website-Snapshots enthalten nur den eigentlichen Content – keine Navigation, Footer, Werbung oder Boilerplate (#156).
