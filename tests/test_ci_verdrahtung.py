@@ -23,6 +23,7 @@ CI = WORKFLOWS / "ci.yml"
 PUBLISH = WORKFLOWS / "publish.yml"
 IMAGE_SCAN = WORKFLOWS / "image-scan.yml"
 WERKZEUG_ACTION = ROOT / ".github" / "actions" / "werkzeug-image" / "action.yml"
+WOCHENLAUF = WORKFLOWS / "mutation-wochenlauf.yml"
 TICKET = "#95"
 
 
@@ -121,3 +122,21 @@ def test_werkzeug_image_meldet_sich_bei_docker_hub_ab_bevor_buildx_startet():
     zeilen = _zeilen(WERKZEUG_ACTION)
     stelle = next(i for i, z in enumerate(zeilen) if "docker logout" in z)
     assert TICKET in "\n".join(zeilen[max(0, stelle - 6) : stelle])
+
+
+def test_wochenlauf_teilt_in_shards_und_fasst_zusammen():
+    # Ticket #45: ein Job lief über das Zeitlimit; die Positivliste läuft als Matrix, die Berichte werden zusammengeführt.
+    jobs = _lade(WOCHENLAUF)["jobs"]
+
+    assert set(jobs) == {"planen", "shards", "zusammenfassen"}
+    assert jobs["shards"]["needs"] == "planen"
+    assert jobs["shards"]["strategy"]["fail-fast"] is False
+    assert jobs["shards"]["timeout-minutes"] == 120
+    assert jobs["zusammenfassen"]["needs"] == ["planen", "shards"]
+    assert "always()" in jobs["zusammenfassen"]["if"]
+
+
+def test_wochenlauf_ist_nicht_Teil_von_ci_ok():
+    needs = _lade(CI)["jobs"]["ci-ok"].get("needs", [])
+
+    assert not any("mutation" in n for n in needs)

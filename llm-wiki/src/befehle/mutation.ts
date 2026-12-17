@@ -4,13 +4,16 @@
 // Ergebnis: .brain/mutation/bericht.html, mutation.json und zusammenfassung.md (überlebende Mutanten; im Wochenlauf
 // tote Einträge). Der Befehl endet mit 0, sobald Stryker gelaufen ist, auch bei überlebenden Mutanten; ein Fehler im
 // Lauf selbst (z. B. rote Tests) bricht ab.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// Für den Wochenlauf in Shards: --plan <n> schreibt die Verteilung der Positivliste (.brain/mutation/plan.json), und
+// --zusammenfassen <ordner> führt die mutation.json-Berichte aller Shards zu einer Zusammenfassung zusammen.
+import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { Abbruch } from "../abbruch.ts";
 import { type Zuordnung } from "../mutation/zuordnung.ts";
-import { type Bericht, zusammenfassung } from "../mutation/zusammenfassung.ts";
+import { planeShards } from "../mutation/shards.ts";
+import { type Bericht, zusammenfassung, zusammenfuehren } from "../mutation/zusammenfassung.ts";
 
 /** Unterbau (llm-wiki/) und Repo-Wurzel, zu der er gehört (dort liegt der Ordner .brain/ für die Ausgabe). */
 const UNTERBAU = resolve(import.meta.dirname, "../..");
@@ -19,6 +22,9 @@ const AUFRUF = "Aufruf: ./brain mutation (--wochen | --aus <datei> | <datei>…)
 const LLM_WIKI = "llm-wiki/";
 
 export type Auswahl = { quellen: string[]; wochen: boolean; inkrementell: boolean };
+
+/** Der Plan für den Wochenlauf (siehe planAus). */
+export type Plan = { matrix: { nr: number; dateien: string[] }[] };
 
 /** Was der Befehl von außen braucht; im Betrieb Stryker und das Ausgabe-Verzeichnis, in Tests Ersatzteile. */
 export type Umgebung = {
@@ -111,5 +117,42 @@ const STANDARD: Umgebung = {
 
 export function mutation(_wurzel: string, argumente: string[], umgebung: Umgebung = STANDARD): number {
   const z = JSON.parse(umgebung.lesen(join(UNTERBAU, "test-stryker-mapping.json"))) as Zuordnung;
+  if (argumente[0] === "--plan") return planen(Number(argumente[1]), z, umgebung);
+  if (argumente[0] === "--zusammenfassen" && argumente.length === 2)
+    return zusammenfassenOrdner(argumente[1], z, umgebung);
   return ausfuehren(auswahlAus(argumente, z, umgebung.lesen), z, umgebung);
+}
+
+/** Der Plan für den Wochenlauf: die Positivliste auf höchstens `anzahl` Shards verteilt, je Shard die Dateien. */
+export function planAus(z: Zuordnung, anzahl: number, groesse: (pfad: string) => number): Plan {
+  const quellen = Object.keys(z.zuordnung).map((datei) => ({ datei, groesse: groesse(datei) }));
+  const shards = planeShards(quellen, anzahl);
+  return { matrix: shards.map((dateien, i) => ({ nr: i + 1, dateien: dateien.map((d) => `${LLM_WIKI}${d}`) })) };
+}
+
+/** Die Zusammenfassung über alle Shards; im Wochenlauf mit toten Einträgen. */
+export function zusammenfassenAus(berichte: Bericht[], z: Zuordnung): string {
+  if (berichte.length === 0) throw new Abbruch("Kein Bericht (mutation.json) der Shards gefunden.");
+  return zusammenfassung(zusammenfuehren(berichte), z, { wochen: true });
+}
+
+function planen(anzahl: number, z: Zuordnung, umgebung: Umgebung): number {
+  if (!Number.isInteger(anzahl) || anzahl < 1) throw new Abbruch(AUFRUF);
+  const plan = planAus(z, anzahl, (pfad) => statSync(join(UNTERBAU, pfad)).size);
+  mkdirSync(umgebung.ausgabe, { recursive: true });
+  writeFileSync(join(umgebung.ausgabe, "plan.json"), `${JSON.stringify(plan, null, 2)}\n`);
+  console.log(JSON.stringify(plan));
+  return 0;
+}
+
+function zusammenfassenOrdner(ordner: string, z: Zuordnung, umgebung: Umgebung): number {
+  const berichte = readdirSync(ordner, { recursive: true })
+    .map(String)
+    .filter((pfad) => basename(pfad) === "mutation.json")
+    .map((pfad) => JSON.parse(readFileSync(join(ordner, pfad), "utf8")) as Bericht);
+  const md = zusammenfassenAus(berichte, z);
+  mkdirSync(umgebung.ausgabe, { recursive: true });
+  writeFileSync(join(umgebung.ausgabe, "zusammenfassung.md"), `${md}\n`);
+  console.log(md);
+  return 0;
 }
