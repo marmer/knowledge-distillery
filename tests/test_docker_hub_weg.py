@@ -6,7 +6,8 @@ Spiegel mirror.gcr.io. Die Tests halten fest:
 - Reihenfolge: 1. Anmeldung des Runners, 2. Spiegel, 3. docker logout und anonym;
 - ein Ersatzweg gibt eine Warnung mit Grund aus (kein stilles Grün);
 - die Schalter (ERZWUNGEN=mirror|logout) überspringen die vorigen Wege, prüfen den gewählten aber;
-- die Ausgaben für Buildx (Spiegel als Builder-Image und buildkitd-Konfiguration) und QEMU stimmen.
+- die Ausgaben für Buildx (Spiegel als Builder-Image und buildkitd-Konfiguration) stimmen und QEMU ist
+  nicht mehr dabei (ADR 0010, Nachtrag Ticket #86).
 """
 
 from __future__ import annotations
@@ -31,8 +32,6 @@ PUBLISH = ROOT / ".github" / "workflows" / "publish.yml"
 HUB_PROBE = "docker.io/library/alpine@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2"
 SPIEGEL_PROBE = "mirror.gcr.io/library/alpine@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2"
 SPIEGEL_BUILDKIT = "mirror.gcr.io/moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c"
-SPIEGEL_QEMU = "mirror.gcr.io/tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0"
-STANDARD_QEMU = "docker.io/tonistiigi/binfmt:latest"
 
 # Gefälschter docker: protokolliert jeden Aufruf; Pulls gelingen oder scheitern je nach Umgebungsvariable.
 # Docker Hub hat zwei Zustände (mit Anmeldung des Runners, nach docker logout); der Spiegel hat einen.
@@ -201,22 +200,27 @@ def test_unbekannter_schalter_bricht_ab(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("erzwungen", "hub", "spiegel", "weg", "buildkit", "qemu"),
+    ("erzwungen", "hub", "spiegel", "weg", "buildkit"),
     [
-        ("", "ok", "ok", "runner", "", STANDARD_QEMU),
-        ("", "fehler", "ok", "mirror", f"image={SPIEGEL_BUILDKIT}", SPIEGEL_QEMU),
-        ("mirror", "ok", "ok", "mirror", f"image={SPIEGEL_BUILDKIT}", SPIEGEL_QEMU),
+        ("", "ok", "ok", "runner", ""),
+        ("", "fehler", "ok", "mirror", f"image={SPIEGEL_BUILDKIT}"),
+        ("mirror", "ok", "ok", "mirror", f"image={SPIEGEL_BUILDKIT}"),
     ],
 )
-def test_ausgaben_fuer_buildx_und_qemu_folgen_dem_weg(
-    tmp_path: Path, erzwungen: str, hub: str, spiegel: str, weg: str, buildkit: str, qemu: str
+def test_ausgaben_fuer_buildx_folgen_dem_weg(
+    tmp_path: Path, erzwungen: str, hub: str, spiegel: str, weg: str, buildkit: str
 ) -> None:
     lauf = _lauf(tmp_path, erzwungen=erzwungen, hub=hub, spiegel=spiegel)
 
     assert lauf.returncode == 0, lauf.stderr
     assert lauf.ausgaben["weg"] == weg
     assert lauf.ausgaben["buildkit_opts"] == buildkit
-    assert lauf.ausgaben["qemu_image"] == qemu
+
+
+def test_keine_qemu_ausgabe_mehr_seit_die_veroeffentlichung_nur_amd64_baut() -> None:
+    # ADR 0010, Nachtrag Ticket #86: QEMU (binfmt-Image) war nur für den arm64-Build der Veröffentlichung nötig.
+    assert "qemu_image" not in ACTION_YML.read_text(encoding="utf-8")
+    assert "qemu" not in SKRIPT.read_text(encoding="utf-8").lower()
 
 
 def test_die_probe_zieht_nur_digest_gepinnte_referenzen(tmp_path: Path) -> None:

@@ -12,7 +12,7 @@
 #              vorigen Wege; er wird trotzdem geprüft, und ein Fehlschlag bricht ab.
 #   DOCKER     Docker-Befehl (Standard: docker; die Tests setzen einen Ersatz).
 #   GITHUB_OUTPUT  Ausgabedatei des Laufs (ohne Angabe: stdout).
-# Ausgaben: weg (runner|mirror|logout), buildkit_opts (leer außer bei mirror), qemu_image.
+# Ausgaben: weg (runner|mirror|logout), buildkit_opts (leer außer bei mirror).
 set -euo pipefail
 
 DOCKER="${DOCKER:-docker}"
@@ -21,9 +21,6 @@ HUB_PROBE="docker.io/library/alpine@sha256:469c9ea410b9215eaee7976ba6c0639039b44
 SPIEGEL_PROBE="mirror.gcr.io/library/alpine@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2"
 # moby/buildkit:buildx-stable-1, Digest zum Zeitpunkt des Pins; bei einem Wechsel hier und in ADR 0010 nachziehen.
 SPIEGEL_BUILDKIT="mirror.gcr.io/moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c"
-# tonistiigi/binfmt:latest, Digest zum Zeitpunkt des Pins.
-SPIEGEL_QEMU="mirror.gcr.io/tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0"
-STANDARD_QEMU="docker.io/tonistiigi/binfmt:latest"
 
 PROBE_GRUND=""
 
@@ -103,8 +100,6 @@ echo "::notice::Docker-Hub-Weg: $weg"
 setze_ausgabe weg "$weg"
 if [ "$weg" = mirror ]; then
   setze_ausgabe buildkit_opts "image=$SPIEGEL_BUILDKIT"
-  setze_ausgabe qemu_image "$SPIEGEL_QEMU"
 else
   setze_ausgabe buildkit_opts ""
-  setze_ausgabe qemu_image "$STANDARD_QEMU"
 fi

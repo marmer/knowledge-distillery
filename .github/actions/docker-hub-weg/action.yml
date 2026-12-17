@@ -15,9 +15,6 @@ outputs:
   weg:
     description: "Gewählter Weg: runner, mirror oder logout"
     value: ${{ steps.weg.outputs.weg }}
-  qemu_image:
-    description: "Binfmt-Image für docker/setup-qemu-action (Spiegel oder Standard)"
-    value: ${{ steps.weg.outputs.qemu_image }}
 runs:
   using: composite
   steps:
