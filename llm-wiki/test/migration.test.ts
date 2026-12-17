@@ -338,3 +338,26 @@ test("migrieren: ein Brain in einem Unterordner eines Git-Repos → abgelehnt, n
   assert.deepEqual(baum(unter), vorher);
   assert.equal(anzahlCommits(repo), commits);
 });
+
+test("migrieren: scheitert nach dem Schreiben der Stubs, bleibt die fremde Datei im Stub-Ordner, fällt nur der neue Stub weg", () => {
+  const brain = fixtureBrain(BRAIN_FORMAT_1);
+  // AGENTS.md als Ordner: der Schritt liest sie nach den Stubs und scheitert dort (EISDIR).
+  rmSync(join(brain, "AGENTS.md"));
+  mkdirSync(join(brain, "AGENTS.md"));
+  writeFileSync(join(brain, "AGENTS.md", "notiz.md"), "x\n");
+  // Eigener Skill im Stub-Ordner, ignoriert (Wirkung wie ein eigener Eintrag der .gitignore): er bleibt beim Rückbau.
+  writeFileSync(join(brain, ".gitignore"), `${readFileSync(join(brain, ".gitignore"), "utf8")}.agents/skills/eigen/\n`);
+  mkdirSync(join(brain, ".agents", "skills", "eigen"), { recursive: true });
+  writeFileSync(join(brain, ".agents", "skills", "eigen", "SKILL.md"), "eigen\n");
+  assert.equal(git(brain, "init", "--quiet", "--initial-branch=main").code, 0);
+  assert.equal(git(brain, "add", "-A").code, 0);
+  assert.equal(git(brain, "commit", "--quiet", "-m", "Ausgangsstand").code, 0);
+
+  const r = brainCli(brain, "migrieren");
+
+  assert.equal(r.code, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /Migration fehlgeschlagen.*EISDIR/);
+  assert.equal(lies(brain, ".agents/skills/eigen/SKILL.md"), "eigen\n");
+  assert.deepEqual(readdirSync(join(brain, ".agents", "skills")), ["eigen"]);
+  assert.equal(git(brain, "status", "--porcelain", "--", ".", ":!.brain").stdout, "");
+});
