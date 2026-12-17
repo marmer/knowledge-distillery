@@ -4,10 +4,10 @@
 import { extname } from "node:path";
 
 /**
- * Rangfolge der Formate, bestes zuerst. Ein neues lesbares Format (z. B. AZW3, MOBI) wird hier
+ * Rangfolge der Formate, bestes zuerst. Ein neues lesbares Format wird hier
  * an der passenden Stelle eingefügt; unbekannte Endungen haben den niedrigsten Rang.
  */
-export const FORMAT_RANGFOLGE: readonly string[] = [".epub", ".pdf", ".docx"];
+export const FORMAT_RANGFOLGE: readonly string[] = [".epub", ".azw3", ".mobi", ".pdf", ".docx"];
 
 /** Rang einer Datei: kleiner ist besser; unbekannte Endungen stehen hinter allen bekannten. */
 export function formatRang(pfad: string): number {

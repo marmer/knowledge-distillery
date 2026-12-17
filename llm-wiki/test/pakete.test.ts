@@ -24,9 +24,11 @@ function dateien(namen: string[]): Record<string, string> {
 
 const paketRepo = (zeilen: string[]) => neuesRepo({ ".local/externe-quellen.txt": `${zeilen.join("\n")}\n` });
 
-test("Rangfolge: EPUB vor PDF vor DOCX, unbekannte Endungen zuletzt", () => {
+test("Rangfolge: EPUB vor AZW3 vor MOBI vor PDF vor DOCX, unbekannte Endungen zuletzt", () => {
   const rang = (n: string) => formatRang(n);
-  assert.ok(rang("a.epub") < rang("a.PDF"));
+  assert.ok(rang("a.epub") < rang("a.azw3"));
+  assert.ok(rang("a.azw3") < rang("a.MOBI"));
+  assert.ok(rang("a.mobi") < rang("a.PDF"));
   assert.ok(rang("a.pdf") < rang("a.docx"));
   assert.ok(rang("a.docx") < rang("a.xyz"));
   assert.equal(rang("a.xyz"), rang("ohne-endung"));
@@ -63,6 +65,32 @@ test("Paket: Hauptdatei EPUB gewinnt gegen PDF und DOCX; Varianten erscheinen ni
   assert.deepEqual(
     ergebnis.map((e) => e.pfad),
     ["extern:b"],
+  );
+});
+
+test("Paket: AZW3 gewinnt gegen MOBI und PDF, EPUB gewinnt gegen AZW3", () => {
+  const p = dateien(["k.pdf", "k.mobi", "k.azw3", "k.epub"]);
+  const ohneEpub = paketRepo([
+    `k ${p["k.pdf"]}`,
+    `k-mobi variante-von:k ${p["k.mobi"]}`,
+    `k-azw3 variante-von:k ${p["k.azw3"]}`,
+  ]);
+  const mitEpub = paketRepo([
+    `k ${p["k.azw3"]}`,
+    `k-epub variante-von:k ${p["k.epub"]}`,
+    `k-mobi variante-von:k ${p["k.mobi"]}`,
+  ]);
+
+  const ohne = brainCliJson<Eintrag[]>(ohneEpub, "fassungen", "--extern");
+  const mit = brainCliJson<Eintrag[]>(mitEpub, "fassungen", "--extern");
+
+  assert.deepEqual(
+    ohne.map((e) => e.pfad),
+    ["extern:k-azw3"],
+  );
+  assert.deepEqual(
+    mit.map((e) => e.pfad),
+    ["extern:k-epub"],
   );
 });
 
