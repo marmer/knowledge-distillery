@@ -1,8 +1,10 @@
 // Regel zeitstempel-zukunft: generated.at und verified[].at dürfen nicht nach dem Prüfzeitpunkt liegen
 // (geschätzte Zeiten fallen so auf). Eine Toleranz von fünf Minuten fängt Uhrabweichungen ab.
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { neuesRepo, brainCli } from "./hilfen.ts";
+import { zeitstempelZukunft } from "../src/pruefen/regeln/zeitstempel-zukunft.ts";
+import { ladeSeite } from "../src/wiki/seiten.ts";
 
 type Befund = { regel: string; datei: string; meldung: string };
 
@@ -67,4 +69,31 @@ test("zeitstempel-zukunft sollte eine Seite ohne Frontmatter nicht melden, ohne 
 
 test("zeitstempel-zukunft sollte einen leeren Eintrag in verified übergehen, statt abzubrechen", () => {
   assert.deepEqual(befunde("2026-01-01T00:00:00Z", "verified:\n  -\n"), []);
+});
+
+test("zeitstempel-zukunft: genau fünf Minuten voraus ist noch tolerant, bei generated.at und bei verified.at", () => {
+  const jetzt = Date.parse("2026-03-01T10:00:00Z");
+  const repo = neuesRepo({
+    "content/begriff.md": `---
+type: fachbegriff
+title: Begriff
+description: Ein Begriff
+sources: []
+generated:
+  by: test/0
+  at: 2026-03-01T10:05:00Z
+verified:
+  - by: human:mv
+    at: 2026-03-01T10:05:00Z
+---
+
+Text.
+`,
+  });
+  mock.method(Date, "now", () => jetzt);
+  try {
+    assert.deepEqual(zeitstempelZukunft.pruefe({ wurzel: repo, seiten: [ladeSeite(repo, "content/begriff.md")] }), []);
+  } finally {
+    mock.restoreAll();
+  }
 });

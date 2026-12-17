@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lies, neuesRepo, brainCli, brainCliJson } from "./hilfen.ts";
+import { mitStufenfeld, vertrauensstufe } from "../src/wiki/vertrauen.ts";
+import { ladeSeite } from "../src/wiki/seiten.ts";
 
 type Kennzahlen = { vertrauensstufen: { ungeprueft: number; maschinell: number; menschlich: number; gesamt: number } };
 
@@ -86,4 +88,43 @@ test("aufbereiten sollte bei kaputtem Frontmatter kein Stufenfeld eintragen, bei
 
   assert.equal(lies(repo, "content/komponenten/kaputt.md"), kaputt);
   assert.match(lies(repo, "content/komponenten/gut.md"), /^vertrauensstufe: ungeprüft$/m);
+});
+
+test("vertrauensstufe: aktueller Eintrag ohne by zählt als maschinell, ohne abzubrechen", () => {
+  assert.equal(
+    vertrauensstufe({ generated: { at: "2026-03-01T00:00:00Z" }, verified: [{ at: "2026-03-02T00:00:00Z" }] }),
+    "maschinell",
+  );
+});
+
+test("mitStufenfeld: eingerückte Zeile im Frontmatter ist kein Abschluss, das Stufenfeld steht vor dem echten Abschluss", () => {
+  const text = `---
+type: fachbegriff
+title: Begriff
+description: |
+  Zeile
+  ---
+  Weiter
+generated:
+  by: test/0
+  at: 2026-03-01T00:00:00Z
+---
+
+Text.
+`;
+  const repo = neuesRepo({ "content/begriff.md": text });
+  assert.equal(
+    mitStufenfeld(ladeSeite(repo, "content/begriff.md")),
+    text.replace("\n---\n\nText.", "\nvertrauensstufe: ungeprüft\n---\n\nText."),
+  );
+});
+
+test("mitStufenfeld: Leerraum hinter der öffnenden Trennlinie ist ein Frontmatter", () => {
+  const text =
+    "--- \ntype: fachbegriff\ntitle: Begriff\ngenerated:\n  by: test/0\n  at: 2026-03-01T00:00:00Z\n---\n\nText.\n";
+  const repo = neuesRepo({ "content/begriff.md": text });
+  assert.equal(
+    mitStufenfeld(ladeSeite(repo, "content/begriff.md")),
+    text.replace("\n---\n\nText.", "\nvertrauensstufe: ungeprüft\n---\n\nText."),
+  );
 });
