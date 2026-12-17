@@ -188,3 +188,33 @@ test("hinweis bildlastig sollte bei einer ungültigen Transkriptionsablage die F
   assert.match(liste[0].meldung, /Folie 2/);
   assert.doesNotMatch(liste[0].meldung, /Folie 1/);
 });
+
+test("transkription sollte für eine Fassung ohne Transkriptionsbedarf (Markdown) mit klarer Meldung abbrechen", () => {
+  const repo = neuesRepo({ "raw/notiz.md": "# Notiz\n\nText.\n", "t.md": "[Stelle: Folie 1]\n\nText\n" });
+  const fassung = brainCliJson<{ fassung: string }[]>(repo, "fassungen")[0].fassung;
+
+  const r = brainCli(repo, "transkription", fassung, "t.md");
+
+  assert.notEqual(r.code, 0);
+  assert.match(r.stderr, /braucht keine Transkription/);
+});
+
+test("transkription sollte bei einer unzulässigen neuen Fassung die bisherige Transkription unverändert lassen", () => {
+  const repo = neuesRepo({
+    "raw/vortrag.pptx": pptx([
+      { titel: "Ist", texte: [LANG] },
+      { titel: "Architektur", bild: true },
+    ]),
+    "t.md": "[Stelle: Folie 2]\n\nOracle Forms\n",
+    "neu.md": "[Stelle: Folie 9]\n\nNicht vorhanden\n",
+  });
+  const fassung = fassungVon(repo);
+  const ablage = fassung.replace(/\.pptx$/, ".transkription.md");
+  assert.equal(brainCli(repo, "transkription", fassung, "t.md").code, 0);
+  const vorher = lies(repo, ablage);
+
+  const r = brainCli(repo, "transkription", fassung, "neu.md");
+
+  assert.notEqual(r.code, 0);
+  assert.equal(lies(repo, ablage), vorher);
+});

@@ -127,3 +127,15 @@ test("ausMergeRequests sollte den Ticketzusatz am Titelende entfernen, mit oder 
     ["Mit Leerraum", "Ohne Leerraum"],
   );
 });
+
+test("pruefen meldet eine nicht lesbare changelog-daten.json als Befund changelog-aktuell, statt abzustürzen", () => {
+  const brain = neuesRepo({ "changelog-daten.json": "{ kein JSON" });
+
+  const r = brainCli(brain, "pruefen");
+
+  const befunde = JSON.parse(r.stdout) as { regel: string; meldung: string }[];
+  assert.deepEqual(
+    befunde.filter((b) => b.regel === "changelog-aktuell").map((b) => b.meldung),
+    ["changelog-daten.json ist kein gültiges JSON"],
+  );
+});

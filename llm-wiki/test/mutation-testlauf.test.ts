@@ -1,6 +1,7 @@
 // Command-Runner von Stryker (ADR 0011, Ticket #45): je Mutante die Tests der einen abweichenden Quelldatei.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -114,4 +115,15 @@ test("kommando: ohne Original Exit 2; mit Original läuft die Auswahl im Arbeits
   } finally {
     if (kontext !== undefined) process.env.NODE_TEST_CONTEXT = kontext;
   }
+});
+
+test("testlauf sollte als Programm ohne BRAIN_MUTATION_ORIGINAL mit Exit 2 und klarer Meldung abbrechen", () => {
+  const umgebung = { ...process.env };
+  delete umgebung.BRAIN_MUTATION_ORIGINAL;
+  const skript = new URL("../src/mutation/testlauf.ts", import.meta.url).pathname;
+
+  const r = spawnSync(process.execPath, [skript], { env: umgebung, encoding: "utf8" });
+
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /BRAIN_MUTATION_ORIGINAL fehlt/);
 });

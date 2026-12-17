@@ -195,3 +195,14 @@ test("ui lehnt ungültige Registry-Einträge ab: doppelter Name, relative Wurzel
   assert.match(ui(registryDatei([{ name: "x", wurzel: "relativ" }]), "x").stderr, /absolut/);
   assert.match(ui(registryDatei([{ name: "Gross Name", wurzel: w }]), "x").stderr, /Name/);
 });
+
+test("ui lehnt ein Brain mit ungültiger Oberflächenangabe mit Feldnamen ab", () => {
+  const wurzel = fixtureBrain();
+  writeFileSync(join(wurzel, "brain-konfig.json"), '{"format": 2, "oberflaeche": {"port": "viel"}}');
+  const datei = registryDatei([{ name: "neu", wurzel }]);
+
+  const r = ui(datei, "neu");
+
+  assert.equal(r.code, 1, r.stderr);
+  assert.match(r.stderr, /Brain neu: .*port/);
+});

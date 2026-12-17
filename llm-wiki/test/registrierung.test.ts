@@ -3,7 +3,16 @@
 // eine eigene Registry-Datei (BRAIN_REGISTRY); Erwartungen sind Literale aus dem Ticket.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -226,4 +235,33 @@ test("Hilfe nennt liste und --name", () => {
   const r = spawnSync(join(ENGINE, "brain"), ["--help"], { encoding: "utf8" });
   assert.match(r.stdout, /^ {2}liste /m);
   assert.match(r.stdout, /anlegen <zielpfad> \[--engine-quelle <git-url>\] \[--name <name>\]/);
+});
+
+test("einrichten ohne Titel und ohne Name im Ordnernamen → Abbruch mit Hinweis auf --name, Registry bleibt unangetastet", () => {
+  const registry = registryNeu();
+  const wurzel = join(temp("brain-namenlos-"), "---");
+  renameSync(neuesRepo(), wurzel);
+  copyFileSync(LAUNCHER, join(wurzel, "brain"));
+  chmodSync(join(wurzel, "brain"), 0o755);
+
+  const r = einrichten(wurzel, registry);
+
+  assert.equal(r.code, 2, r.stderr);
+  assert.match(r.stderr, /--name/);
+  assert.equal(existsSync(registry), false);
+});
+
+test("liste --json zeigt ein Brain mit ungültiger Oberflächenangabe als abgelehnt, mit Feldnamen und Format", () => {
+  const wurzel = fixtureBrain();
+  writeFileSync(join(wurzel, "brain-konfig.json"), '{"format": 2, "oberflaeche": {"port": "viel"}}');
+  const registry = registryNeu();
+  writeFileSync(registry, JSON.stringify({ brains: [{ name: "neu", wurzel }] }));
+
+  const r = brainCliEnv(neuesRepo(), { BRAIN_REGISTRY: registry }, "liste", "--json");
+
+  assert.equal(r.code, 0, r.stderr);
+  const [zeile] = JSON.parse(r.stdout) as { name: string; format?: number; hinweis?: string }[];
+  assert.equal(zeile.name, "neu");
+  assert.equal(zeile.format, 2);
+  assert.match(zeile.hinweis ?? "", /abgelehnt: .*port/);
 });
