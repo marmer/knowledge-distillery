@@ -343,3 +343,99 @@ test("woertlich sollte eine Zahl direkt nach der Marke ganz prüfen, nicht die M
   assert.equal(liste.length, 1);
   assert.match(liste[0].meldung, /„12“/);
 });
+
+test("woertlich sollte eine Fußnote mit Großbuchstaben in der Kennung über ihre Schreibweise finden und den Wert melden", async () => {
+  const liste = await pruefe(
+    [{ id: "WS-1", stelle: "Abschnitt 2" }],
+    "Es gibt 99 Systeme.[^WS-1]\n\n[^WS-1]: Workshop, Abschnitt 2\n",
+  );
+
+  const wortlaut = liste.filter((b) => b.regel === "woertlich");
+  assert.equal(wortlaut.length, 1, JSON.stringify(liste));
+  assert.match(wortlaut[0].meldung, /WS-1/);
+  assert.match(wortlaut[0].meldung, /„99“/);
+});
+
+test("woertlich sollte eine Aussage mit einer Fußnote ohne Quelleneintrag prüfen und die belegte Stelle nennen", async () => {
+  const liste = await pruefe(
+    [{ id: "ws-1", stelle: "Abschnitt 2" }],
+    "Es gibt 99 Systeme.[^ws-1][^ws-ohne]\n\n[^ws-1]: Workshop, Abschnitt 2\n[^ws-ohne]: Ohne Quelle\n",
+  );
+
+  const wortlaut = liste.filter((b) => b.regel === "woertlich");
+  assert.equal(wortlaut.length, 1, JSON.stringify(liste));
+  assert.match(wortlaut[0].meldung, /\(Abschnitt 2\)/);
+});
+
+test("woertlich sollte eine Zahl im Code-Abschnitt einer Aussage prüfen", async () => {
+  const belege = [{ id: "ws-1", stelle: "Abschnitt 2" }];
+  const kopf = "[^ws-1]: Workshop, Abschnitt 2\n";
+
+  assert.deepEqual(await pruefe(belege, `Es gibt \`3\` Systeme.[^ws-1]\n\n${kopf}`), []);
+  const liste = await pruefe(belege, `Es gibt \`99\` Systeme.[^ws-1]\n\n${kopf}`);
+  assert.deepEqual(
+    liste.map((b) => b.regel),
+    ["woertlich"],
+    JSON.stringify(liste),
+  );
+  assert.match(liste[0].meldung, /„99“/);
+});
+
+test("woertlich sollte eine Aussage mit Bild oder hartem Zeilenumbruch ohne Abbruch prüfen", async () => {
+  const belege = [{ id: "ws-1", stelle: "Abschnitt 2" }];
+  const kopf = "[^ws-1]: Workshop, Abschnitt 2\n";
+
+  const bild = await pruefe(belege, `Es gibt 3 Systeme ![Plan](plan.png) hier.[^ws-1]\n\n${kopf}`);
+  const umbruch = await pruefe(belege, `Es gibt 3\\\nSysteme.[^ws-1]\n\n${kopf}`);
+  assert.deepEqual(
+    bild.filter((b) => b.regel === "woertlich"),
+    [],
+    JSON.stringify(bild),
+  );
+  assert.deepEqual(
+    umbruch.filter((b) => b.regel === "woertlich"),
+    [],
+    JSON.stringify(umbruch),
+  );
+});
+
+test("woertlich sollte die Seiten index.md und log.md nicht prüfen", async () => {
+  const repo = neuesRepo({
+    [FASSUNG]: QUELLE,
+    "content/index.md": seite(
+      [{ id: "ws-1", stelle: "Abschnitt 2" }],
+      "Es gibt 99 Systeme.[^ws-1]\n\n[^ws-1]: Workshop, Abschnitt 2\n",
+    ),
+  });
+  aufbereiten(repo, []);
+
+  const befunde = await werteAus(
+    repo,
+    [],
+    REGELN.map((regel) => (wiki) => regel.pruefe(wiki)),
+  );
+  assert.deepEqual(
+    befunde.filter((b) => b.regel === "woertlich"),
+    [],
+    JSON.stringify(befunde),
+  );
+});
+
+test("woertlich sollte eine Seite ohne Frontmatter ohne Befund übergehen, ohne abzubrechen", async () => {
+  const repo = neuesRepo({
+    [FASSUNG]: QUELLE,
+    "content/ohne.md": "Es gibt 99 Systeme.[^ws-1]\n\n[^ws-1]: Workshop, Abschnitt 2\n",
+  });
+  aufbereiten(repo, []);
+
+  const befunde = await werteAus(
+    repo,
+    [],
+    REGELN.map((regel) => (wiki) => regel.pruefe(wiki)),
+  );
+  assert.deepEqual(
+    befunde.filter((b) => b.regel === "woertlich"),
+    [],
+    JSON.stringify(befunde),
+  );
+});
