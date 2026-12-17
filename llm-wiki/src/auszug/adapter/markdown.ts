@@ -30,8 +30,9 @@ const NUMMER = /^(\d+(?:\.\d+)*)\.?\s+(\S.*)$/;
  * mindestens eine Überschrift nummeriert ist. Unnummerierte Überschriften tragen dann die Nummer des
  * nächsthöheren nummerierten Abschnitts plus Zählung (`Abschnitt 3 / 2`, darunter `3 / 2.1`); vor der
  * ersten Nummer gilt der Vorspann `0` als Hauptnummer (`Abschnitt 0 / 1`). Sonst zählt der Adapter wie bei Markdown.
+ * `art` ist die Stellenart in der Marke (EPUB: `Kapitel`).
  */
-export function gliedere(text: string, nummerAusText: boolean): string {
+export function gliedere(text: string, nummerAusText: boolean, art = "Abschnitt"): string {
   const baum = unified().use(remarkParse).use(remarkGfm).use(remarkFrontmatter, ["yaml"]).parse(text);
 
   // Überschriften der obersten Ebene (nicht in Code, Listen oder Zitaten)
@@ -52,7 +53,7 @@ export function gliedere(text: string, nummerAusText: boolean): string {
   const ersteBeginn = ueberschriften[0]?.beginn ?? text.length;
   const vorspann = text.slice(0, ersteBeginn);
   if (vorspann.trim() !== "" || ueberschriften.length === 0) {
-    teile.push(`${stellenmarke("Abschnitt", "0")}\n\n${vorspann.trim()}\n`);
+    teile.push(`${stellenmarke(art, "0")}\n\n${vorspann.trim()}\n`);
   }
 
   // Zähler je Ebene, relativ zur flachsten vorkommenden Überschrift
@@ -84,16 +85,16 @@ export function gliedere(text: string, nummerAusText: boolean): string {
         for (let e = 0; e < unterEbene; e++) z[e] ??= 0;
         z[unterEbene] = (z[unterEbene] ?? 0) + 1;
         const kennung = `${nummer} / ${z.join(".")}`;
-        teile.push(`${stellenmarke("Abschnitt", kennung, u.titel)}\n\n${abschnitt}\n`);
+        teile.push(`${stellenmarke(art, kennung, u.titel)}\n\n${abschnitt}\n`);
         return;
       }
-      teile.push(`${stellenmarke("Abschnitt", eigeneNummer[1], eigeneNummer[2])}\n\n${abschnitt}\n`);
+      teile.push(`${stellenmarke(art, eigeneNummer[1], eigeneNummer[2])}\n\n${abschnitt}\n`);
       return;
     }
     zaehler.length = ebene + 1;
     for (let e = 0; e < ebene; e++) zaehler[e] ??= 0;
     zaehler[ebene] = (zaehler[ebene] ?? 0) + 1;
-    teile.push(`${stellenmarke("Abschnitt", zaehler.join("."), u.titel)}\n\n${abschnitt}\n`);
+    teile.push(`${stellenmarke(art, zaehler.join("."), u.titel)}\n\n${abschnitt}\n`);
   });
 
   return teile.join("\n");
