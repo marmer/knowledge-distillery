@@ -5,13 +5,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { AKTUELLE_FORMAT_VERSION } from "../src/brain.ts";
+import { migrieren } from "../src/befehle/migrieren.ts";
 import { format1Nach2 } from "../src/migration/format-1-nach-2.ts";
 import { baum, BRAIN_FORMAT_1, FIXTURES, fixtureBrain } from "./fixture-brain.ts";
 import { BRAIN_CLI, gibtEs, lies, schreibe, brainCli } from "./hilfen.ts";
 
+const BRAIN_FORMAT_1_PFAD = join(FIXTURES, BRAIN_FORMAT_1);
 const FORMAT_2 = join(FIXTURES, "brain-format-2");
 const FORMAT_2_LEER = join(FIXTURES, "brain-format-2-leer");
 
@@ -321,4 +323,18 @@ test("format1Nach2 sollte x-wiki- nur am Zeilenanfang umbenennen, auch nach Einz
     lies(wurzel, "content/quellen/einzug.md"),
     "---\ntype: quelle\n  x-brain-einzug: a\n- x-brain-liste: b\nmitte x-wiki-mitte: c\n- x-brain-\n---\n",
   );
+});
+
+test("migrieren: ein Brain in einem Unterordner eines Git-Repos → abgelehnt, nichts verändert", () => {
+  const repo = brainRepo(BRAIN_FORMAT_1);
+  const unter = join(repo, "unterordner");
+  mkdirSync(unter);
+  cpSync(BRAIN_FORMAT_1_PFAD, unter, { recursive: true, verbatimSymlinks: true });
+  const vorher = baum(unter);
+  const commits = anzahlCommits(repo);
+
+  assert.throws(() => migrieren(unter, []), /nicht die Wurzel eines Git-Repos/);
+
+  assert.deepEqual(baum(unter), vorher);
+  assert.equal(anzahlCommits(repo), commits);
 });
