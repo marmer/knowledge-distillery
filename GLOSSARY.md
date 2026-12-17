@@ -226,6 +226,20 @@ _Avoid_: Reviewer, Tester
 Die Regel, dass **Prüfer** und **Schreiber** verschiedene Instanzen sind: Wer prüft, schreibt nicht; wer schreibt, prüft nicht selbst.
 _Avoid_: Selbstprüfung, Peer-Review
 
+### Testqualität
+
+**Positivliste**:
+Die Bereiche des Unterbaus, die Mutation Testing unterliegen (Prüfregeln, Hinweisregeln, Datums- und Stufenlogik im Wiki-Modul); jede Quelldatei dort ist entweder einer Testzuordnung zugeordnet oder mit Begründung ausgeschlossen.
+_Avoid_: Whitelist, Abdeckungsliste, Scope
+
+**Quelle→Test-Zuordnung**:
+Die Angabe in `llm-wiki/test-stryker-mapping.json`, welche Testdateien eine Quelldatei der **Positivliste** prüfen; nur diese Tests laufen, wenn Stryker die Datei mutiert.
+_Avoid_: Mapping (allein), Testauswahl, Coverage
+
+**Wochenlauf**:
+Der sonntägliche Lauf des Mutation Testings über die ganze **Positivliste**; er meldet überlebende Mutanten und tote Einträge der Zuordnung, blockiert aber nie.
+_Avoid_: Nachtlauf, Nightly, Vollprüfung
+
 ### Abläufe
 
 **Ingest**:

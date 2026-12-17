@@ -1,0 +1,42 @@
+# Mutation Testing: nur meldend, Positivliste, kein Gate-Teil (ergänzt ADR 0010 und ADR 0005)
+
+Dieser ADR ergänzt ADR 0010 (Gate-Pipeline) um ein Werkzeug, das die CI nie blockiert. ADR 0010 bleibt als Verlauf stehen; der Required Check `ci-ok` bleibt unverändert.
+
+## Kontext
+
+Die Tests prüfen, ob Code tut, was er soll; sie zeigen nicht, ob sie jede Abweichung bemerken würden. Ein erkundender Pilot mit Stryker (Ticket #35) hat in den Prüfregeln und Hinweisregeln echte Testlücken gefunden (etwa Pfade ohne Negativfall, Toleranzen bei Zeitstempeln ohne Test). Er hat aber auch gezeigt, wo Mutation Testing nicht taugt: Laufzeit-, Dienst-, Prozess- und Docker-Code brauchen über zwei Minuten je Testlauf und hängen oft.
+
+Stryker hat keinen Runner für `node --test`. Der Command-Runner geht, kennt aber keine Testzuordnung je Mutante (`perTest`), also läuft je Mutante die Vollsuite oder eine Teilmenge, die man pflegen muss.
+
+## Entscheidung
+
+1. **Nur meldend, nie Teil von `ci-ok`.** Mutation Testing blockiert nichts. Überlebende Mutanten stehen in der Job-Zusammenfassung (Datei, Zeile, Mutation); Stryker-Berichte (JSON und HTML) liegen als Artifact vor. Keine GitHub-Annotations, keine Score-Schwelle: `thresholds.break` ist `null`. Eine Schwelle ist ein eigener späterer Schritt.
+2. **Positivliste statt Gesamtcode.** Mutiert werden nur Bereiche mit schneller, rein logischer Testbasis: die Prüfregeln (`llm-wiki/src/pruefen`), die Hinweisregeln (`llm-wiki/src/hinweise`) und die Datums- und Stufenlogik im Wiki-Modul (`verfall`, `vertrauen`, `zeit`, `abloesung`, `ziel-stand`). Prozess-, Docker- und Darstellungscode bleibt draußen. Neue Bereiche kommen erst nach einer Probemessung zu Laufzeit und Ausbeute hinzu (Leitplanke; das Quellenregister entscheidet #35b nach einer Probemessung).
+3. **Zuordnung in einer eigenen Datei.** `llm-wiki/test-stryker-mapping.json` enthält die Positivliste (`bereiche`), die Quelle→Test-Zuordnung (`zuordnung`) und die Ausschlüsse mit Ein-Zeiler-Begründung (`ausgeschlossen`). Die Stryker-Konfiguration (`llm-wiki/stryker.config.mjs`) bleibt dünn: Sie liest daraus, welche Dateien mutiert werden.
+4. **Zwangs-Test in `./brain test`.** `llm-wiki/test/mutation-zuordnung.test.ts` verlangt, dass jede `.ts`-Datei in den Positivlisten-Bereichen entschieden ist (aufgenommen mit vorhandenen Testdateien, oder ausgeschlossen mit Begründung). Eine neue Datei oder ein Umbau, der eine Datei verschiebt, macht den Test rot, bevor eine Lücke unbemerkt bleibt.
+5. **Command-Runner wählt die Tests je Mutante.** `llm-wiki/src/mutation/testlauf.ts` vergleicht die Sandbox-Kopie des Unterbaus mit dem Original: Die eine abweichende Quelldatei bestimmt die Testdateien. Der Trockenlauf (ohne Abweichung) prüft die Tests der gewählten Quellen; Stryker verlangt, dass sie grün sind.
+6. **Befehl `./brain mutation`.** Der Lauf startet über den Launcher im Werkzeug-Image (Stryker und `ps` sind dort). Er hat drei Auswahlen: `--wochen` (ganze Positivliste), `--aus <datei>` (die Liste der geänderten Dateien aus `git diff --name-only`; der PR-Job schreibt sie selbst, der Befehl ruft git nicht auf) und `<datei>…`. `--inkrementell` nutzt den Stand des letzten Laufs unter `.brain/mutation`. Der Befehl ist kein Scan-Adapter nach ADR 0010 Entscheidung 5: Er führt Tests aus, ruft keinen Dienst auf und braucht keine Zugangsdaten.
+7. **Zwei Workflows.** `mutation.yml` läuft im Pull Request nur bei Änderungen an Positivlisten-Dateien, der Zuordnung oder der Konfiguration (`paths`), mutiert nur die geänderten Dateien und nutzt den Cache `.brain/mutation/incremental.json`. `mutation-wochenlauf.yml` läuft sonntags und per Hand über die ganze Positivliste; im Wochenlauf meldet `./brain mutation --wochen` zusätzlich tote Einträge der Zuordnung (0 Mutanten: verwaiste oder falsche Zuordnung). Beide Workflows sind nicht Teil von `ci-ok`, pinnen Actions per SHA und haben nur `contents: read`.
+8. **Rauschen mindern.** Der Mutator `StringLiteral` ist ausgeschlossen, weil er Meldungstexte und Regelnamen verändert; im Pilot galten 11 der 43 überlebenden Mutanten als Rauschen. Ausgeschlossene Mutanten zählen in der Zusammenfassung nicht.
+9. **Werkzeug-Image mit `procps`.** Stryker braucht `ps`, um Prozessbäume zu beenden und Timeouts zu erkennen; ohne `ps` meldet es Timeouts unter Last als erkannt. Stryker bleibt im Laufzeit-Image (es ist keine Testabhängigkeit wie TypeScript), TypeScript bleibt draußen.
+10. **Zwei technische Umgehungen, mit Begründung.** (a) `tsconfigFile` zeigt auf einen nicht vorhandenen Namen: Stryker schreibt die tsconfig nur um, wenn sie `extends` oder `references` hat, und dafür lädt es die TypeScript-JS-API, die TypeScript 7 nicht mehr bietet. (b) `ignorePatterns` schließt die Verzeichnis-Symlinks der Skill-Stubs in den Fixtures aus, weil Stryker sie nicht kopieren kann; die eine Datei, die darauf zugreift (`skill-stubs.ts`), ist deshalb ausgeschlossen (mit Begründung in der Zuordnung).
+
+## Erwogene Alternativen
+
+- **Stryker mit `perTest`-Zuordnung über Coverage:** nicht verfügbar für `node --test` (kein Runner); ein eigener Coverage-Weg wäre mehr Unterbau als der Nutzen.
+- **Alle Tests je Mutante:** verworfen. Die Vollsuite braucht rund 111 Sekunden je Mutante, die Teilmenge 16 bis 30 Sekunden (Pilot).
+- **Mutation Testing als Gate (Score-Schwelle):** verworfen für den Start. Erst eine Messreihe zeigt, welche Schwelle trägt; sonst blockiert ein Rauschwert den Merge.
+- **Eigene Skripte in der Pipeline statt `./brain mutation`:** verworfen. Die Logik läge neben den Tests und könnte von ihnen abweichen (ADR 0010, Entscheidung 2).
+
+## Wartungspunkte
+
+- **Positivliste erweitern** nur nach einer Probemessung (Laufzeit und Ausbeute); neue Dateien verlangen eine Zuordnung oder einen begründeten Ausschluss, der Zwangs-Test erzwingt das.
+- **Tote Einträge** (Wochenlauf) sind Mappings, deren Testdateien nichts mehr prüfen: Zuordnung korrigieren oder die Datei ausschließen.
+- **Stryker-Version** exakt gepinnt (Lockfile). Ein Versionssprung prüft die Zuordnung und die beiden Umgehungen aus Entscheidung 10 neu (TypeScript-7-API, Verzeichnis-Symlinks).
+- **Laufzeitwerte** des Wochenlaufs und des PR-Laufs stehen im Ticket #45 (gemessen auf dem Runner, nicht lokal).
+
+## Folgen
+
+- Eine Mutation, die kein Test abfängt, erscheint als Überlebender, ohne den Merge zu verhindern. Die Pflege entscheidet, ob ein Test nachkommt.
+- Der PR-Lauf kostet nur bei Änderungen an der Positivliste Zeit; der Wochenlauf fängt Drift ohne Änderung ab.
+- Die Entscheidung „Kein Gate“ gilt, bis eine Schwelle in einem eigenen Schritt beschlossen wird (#35b).
