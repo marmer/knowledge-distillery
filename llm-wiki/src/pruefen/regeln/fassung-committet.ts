@@ -18,23 +18,31 @@ export const fassungCommittet: Regel = {
     if (untracked.status !== 0) return [];
     const offen = new Set(untracked.stdout.split("\0").filter(Boolean));
     if (offen.size === 0) return [];
-    const befunde: Befund[] = [];
+    const seitenJeFassung = new Map<string, Set<string>>();
     for (const seite of seiten.filter(istInhaltsseite)) {
       const sources = seite.frontmatter?.sources;
       if (!Array.isArray(sources)) continue; // meldet die Regel frontmatter
-      sources.forEach((quelle, i) => {
+      for (const quelle of sources) {
         const resource = (quelle as { resource?: unknown } | null)?.resource;
-        if (typeof resource !== "string" || MIT_SCHEMA.test(resource)) return;
+        if (typeof resource !== "string" || MIT_SCHEMA.test(resource)) continue;
         const pfad = resource.replace(/^\/+/, "");
-        if (offen.has(pfad)) {
-          befunde.push({
-            regel: "fassung-committet",
-            datei: seite.datei,
-            meldung: `sources[${i}].resource ist nicht versioniert (untracked): ${pfad}; mit git add aufnehmen und committen`,
-          });
-        }
-      });
+        if (!offen.has(pfad)) continue;
+        const betroffen = seitenJeFassung.get(pfad) ?? new Set<string>();
+        betroffen.add(seite.datei);
+        seitenJeFassung.set(pfad, betroffen);
+      }
     }
+    // Ein Befund je Fassung, nicht je Beleg: ein Buch erzeugte sonst hunderte gleichlautende Befunde.
+    const befunde: Befund[] = [...seitenJeFassung].map(([pfad, betroffen]) => {
+      const namen = [...betroffen];
+      const zeigen = namen.slice(0, 3).join(", ");
+      const rest = namen.length > 3 ? ` und ${namen.length - 3} weitere` : "";
+      return {
+        regel: "fassung-committet",
+        datei: pfad,
+        meldung: `Fassung ist nicht versioniert (untracked), genannt in ${namen.length} Seite(n) (${zeigen}${rest}); mit git add aufnehmen und committen`,
+      };
+    });
     return befunde;
   },
 };
