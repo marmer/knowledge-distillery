@@ -28,6 +28,14 @@ _Avoid_: ID (allein), Dateiname, Pfad
 Ein durch seine Prüfsumme bestimmter, unveränderlicher Stand einer **Quelle**; jede erkannte Änderung erzeugt eine neue **Fassung**, ältere bleiben erhalten.
 _Avoid_: Version, Revision, Snapshot
 
+**Format-Paket**:
+Mehrere Dateien desselben Werks in verschiedenen Formaten (etwa EPUB und PDF), die die **Kuratierenden** lokal zusammenfassen: Eine **Hauptdatei** steht für das Werk, jede weitere Datei ist eine **Variante**. Nur die am besten lesbare Datei ist **Quelle**; die übrigen werden nie als eigene Quelle erfasst. Nicht zu verwechseln mit dem **Paket** (Menge von Quellen eines Ingest-Laufs).
+_Avoid_: Paket (allein), Formatgruppe
+
+**Auszugskopf**:
+Die Kopfzeilen am Anfang des Auszugs einer **Fassung** mit Titel, Autor und Sprache aus den Metadaten des Dokuments, soweit es sie nennt; Quellen- und Personenseiten belegen diese Angaben daraus.
+_Avoid_: Metadatenblock, Header
+
 **Rohquelle**:
 Die abgelegte Kopie einer **Fassung**, die nur gelesen und nie verändert wird und auf die **Wiki**-Seiten als Beleg verweisen.
 _Avoid_: Raw-Datei, Original

@@ -197,6 +197,21 @@ test("auszug einer DRM-geschützten EPUB → klare Meldung, Schriftverschleierun
   assert.equal(ok.code, 0, ok.stderr);
 });
 
+test("auszug einer EPUB mit nicht lesbarer encryption.xml → wie geschützt/kaputt (Exit 3), nichts angelegt", () => {
+  const repo = neuesRepo({
+    "raw/x.epub": epub({
+      kapitel: [{ datei: "a.xhtml", html: "<p>Text.</p>" }],
+      zusatz: { "META-INF/encryption.xml": "das ist kein XML" },
+    }),
+  });
+
+  const r = brainCli(repo, "auszug", fassungVon(repo));
+
+  assert.equal(r.code, 3);
+  assert.equal(r.stdout, "");
+  assert.match(r.stderr, /encryption\.xml/);
+});
+
 test("auszug einer EPUB ohne Paketdokument oder ohne Text → klare Meldung", () => {
   const ohneContainer = neuesRepo({ "raw/a.epub": zipOhneContainer() });
   const ohneText = neuesRepo({ "raw/b.epub": epub({ kapitel: [{ datei: "a.xhtml", html: "" }] }) });

@@ -92,7 +92,11 @@ async function oeffneBuch(inhalt: Buffer): Promise<Buch> {
 
   const verschluesselung = await text("META-INF/encryption.xml");
   if (verschluesselung !== null) {
-    const verfahren = alle(xml(verschluesselung), "EncryptionMethod").map((e) => e.getAttribute("Algorithm") ?? "");
+    const verschluesselungsBaum = xml(verschluesselung);
+    if (!verschluesselungsBaum) {
+      throw kaputt("META-INF/encryption.xml ist nicht lesbar; ob die Datei geschützt ist, lässt sich nicht beurteilen");
+    }
+    const verfahren = alle(verschluesselungsBaum, "EncryptionMethod").map((e) => e.getAttribute("Algorithm") ?? "");
     if (verfahren.some((v) => !SCHRIFT_VERSCHLEIERUNG.some((s) => v.endsWith(s)))) {
       throw new Abbruch(
         "EPUB-Datei ist durch DRM geschützt und nicht lesbar; die Engine entfernt kein DRM. Eine Fassung ohne Kopierschutz verwenden.",

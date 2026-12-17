@@ -84,10 +84,15 @@ function pruefeVarianten(eintraege: Eintrag[]): void {
   });
 }
 
-/** Alle Dateien der externen Einträge, nur gelesen. Versteckte Dateien und Office-Sperrdateien (~$…) fallen weg. */
-export function externeDateien(wurzel: string): ExterneDatei[] {
+/**
+ * Alle Dateien der externen Einträge, nur gelesen. Versteckte Dateien und Office-Sperrdateien (~$…) fallen weg.
+ * Varianten eines Format-Pakets fallen ebenfalls weg, außer sie sind schon Quelle im Register: Eine erfasste
+ * Datei bleibt erreichbar, damit Änderungen am Original weiter auffallen.
+ */
+export function externeDateien(wurzel: string, register: Register): ExterneDatei[] {
   const gefunden: ExterneDatei[] = [];
   const eintraege = ladeEintraege(wurzel);
+  const erfasst = new Set(register.quellen.map((q) => q.pfad));
   const keineQuelle = new Set(bildePakete(eintraege).flatMap((p) => p.varianten));
   for (const { name, pfad } of eintraege) {
     if (!existsSync(pfad))
@@ -98,7 +103,7 @@ export function externeDateien(wurzel: string): ExterneDatei[] {
         1,
       );
     if (statSync(pfad).isFile()) {
-      if (keineQuelle.has(name)) continue;
+      if (keineQuelle.has(name) && !erfasst.has(externerOrt(name))) continue;
       gefunden.push({ pfad: externerOrt(name), name, original: pfad, ort: name });
       continue;
     }
