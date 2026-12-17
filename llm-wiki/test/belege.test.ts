@@ -242,3 +242,34 @@ test("woertlich sollte eine Belegstelle, die sich nicht lesen lässt, nicht als 
     JSON.stringify(liste),
   );
 });
+
+test("woertlich sollte eine Zahl als belegt werten, wenn sie in einer von zwei direkt folgenden Fußnoten steht, und sonst melden", () => {
+  const belege = [
+    { id: "ws-1", stelle: "Abschnitt 1.1" },
+    { id: "ws-2", stelle: "Abschnitt 2" },
+  ];
+  const kopf = "[^ws-1]: Workshop, Abschnitt 1.1\n[^ws-2]: Workshop, Abschnitt 2\n";
+
+  assert.deepEqual(pruefe(belege, `Es gab 3 Systeme.[^ws-1][^ws-2]\n\n${kopf}`), []);
+  const liste = pruefe(belege, `Es gab 99 Systeme.[^ws-1][^ws-2]\n\n${kopf}`);
+  assert.deepEqual(
+    liste.map((b) => b.regel),
+    ["woertlich"],
+  );
+});
+
+test("woertlich sollte Text zwischen zwei Fußnoten als eigene Aussage prüfen, die Zahl danach gegen ihre Stelle", () => {
+  const belege = [
+    { id: "ws-1", stelle: "Abschnitt 1.1" },
+    { id: "ws-2", stelle: "Abschnitt 2" },
+  ];
+  const kopf = "[^ws-1]: Workshop, Abschnitt 1.1\n[^ws-2]: Workshop, Abschnitt 2\n";
+
+  const liste = pruefe(belege, `Es nahmen 14 Personen teil.[^ws-1] Es gibt 99 Systeme.[^ws-2]\n\n${kopf}`);
+
+  assert.deepEqual(
+    liste.map((b) => b.regel),
+    ["woertlich"],
+  );
+  assert.match(liste[0].meldung, /99/);
+});

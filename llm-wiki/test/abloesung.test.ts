@@ -80,3 +80,31 @@ test("hinweise: Inhaltsseite verweist auf ersetzte Seite → Hinweis verweis-auf
   assert.deepEqual(dateien(liste), ["content/nutzer.md"]);
   assert.match(liste[0].meldung, /neu\.md/);
 });
+
+test("hinweise: eine Inhaltsseite ohne Frontmatter bricht nicht ab", () => {
+  const liste = lauf("hinweise", {
+    "content/ohne.md": "Nur Text.\n",
+    "content/alt.md": seite("status: deprecated\nsuperseded_by: /neu.md\n"),
+    "content/neu.md": seite(""),
+  });
+
+  assert.deepEqual(regeln(liste, "abgeloest-ohne-nachfolger"), []);
+});
+
+test("hinweise: deprecated mit leerem oder nur aus Leerraum bestehendem superseded_by → Hinweis abgeloest-ohne-nachfolger", () => {
+  for (const zeile of ["superseded_by:\n", 'superseded_by: "  "\n']) {
+    const liste = lauf("hinweise", { "content/alt.md": seite(`status: deprecated\n${zeile}`) });
+
+    assert.deepEqual(dateien(regeln(liste, "abgeloest-ohne-nachfolger")), ["content/alt.md"], zeile);
+  }
+});
+
+test("hinweise: eine ersetzte Seite gilt nicht als Verweisquelle, auch wenn sie auf eine andere ersetzte Seite zeigt", () => {
+  const liste = lauf("hinweise", {
+    "content/alt.md": seite("status: deprecated\nsuperseded_by: /neu.md\n", "Siehe [alt2](/alt2.md)."),
+    "content/alt2.md": seite("status: deprecated\nsuperseded_by: /neu.md\n"),
+    "content/neu.md": seite(""),
+  });
+
+  assert.deepEqual(regeln(liste, "verweis-auf-abgeloeste"), []);
+});
