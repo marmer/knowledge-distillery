@@ -8,8 +8,8 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
-import type { Befund, Regel } from "../regel.ts";
-import { ladeStellen, textDerStelle } from "../../auszug/stellen.ts";
+import { type Befund, type Regel, laufVon } from "../regel.ts";
+import { type Laufspeicher, ladeStellen, textDerStelle } from "../../auszug/stellen.ts";
 import { type Seite, istInhaltsseite } from "../../wiki/seiten.ts";
 import { type Beleg, belegeAufFassungen } from "../../wiki/belege.ts";
 
@@ -35,20 +35,22 @@ type Aussage = { text: string; labels: string[] };
 
 export const woertlich: Regel = {
   name: "woertlich",
-  async pruefe({ wurzel, seiten }) {
+  async pruefe(wiki) {
+    const { wurzel, seiten } = wiki;
+    const lauf = laufVon(wiki);
     const befunde: Befund[] = [];
     for (const seite of seiten.filter(istInhaltsseite)) {
-      befunde.push(...(await pruefeSeite(wurzel, seite)));
+      befunde.push(...(await pruefeSeite(wurzel, lauf, seite)));
     }
     return befunde;
   },
 };
 
-async function pruefeSeite(wurzel: string, seite: Seite): Promise<Befund[]> {
+async function pruefeSeite(wurzel: string, lauf: Laufspeicher, seite: Seite): Promise<Befund[]> {
   const belege = new Map<string, Beleg>(belegeAufFassungen(wurzel, seite.frontmatter?.sources).map((b) => [b.id, b]));
   const befunde: Befund[] = [];
   for (const aussage of aussagen(seite.baum)) {
-    const stellen = await stellenDerAussage(wurzel, aussage, belege);
+    const stellen = await stellenDerAussage(lauf, aussage, belege);
     if (stellen.length === 0) continue;
     for (const wert of werte(aussage.text)) {
       if (stellen.some((s) => enthaelt(s, wert))) continue;
@@ -59,20 +61,37 @@ async function pruefeSeite(wurzel: string, seite: Seite): Promise<Befund[]> {
 }
 
 /** Klartext der belegten Stellen einer Aussage; Stellen, die sich nicht lesen lassen, meldet die Regel stellen. */
-async function stellenDerAussage(wurzel: string, aussage: Aussage, belege: Map<string, Beleg>): Promise<string[]> {
+async function stellenDerAussage(lauf: Laufspeicher, aussage: Aussage, belege: Map<string, Beleg>): Promise<string[]> {
   const stellen: string[] = [];
   for (const label of aussage.labels) {
     const beleg = belege.get(label);
     if (!beleg?.stelle) continue; // meldet fussnoten bzw. stellen
-    const text = await klartextDerBelegstelle(wurzel, beleg.resource, beleg.stelle);
+    const text = await klartextDerBelegstelle(lauf, beleg.resource, beleg.stelle);
     if (text !== null) stellen.push(text);
   }
   return stellen;
 }
 
-async function klartextDerBelegstelle(wurzel: string, resource: string, stelle: string): Promise<string | null> {
+/** Klartext je belegter Stelle und Lauf: die Stelle wird je Aussage wieder gebraucht, der Parse ist teuer. */
+const klartextJeLauf = new WeakMap<Laufspeicher, Map<string, string | null>>();
+
+async function klartextDerBelegstelle(lauf: Laufspeicher, resource: string, stelle: string): Promise<string | null> {
+  if (!klartextJeLauf.has(lauf)) klartextJeLauf.set(lauf, new Map());
+  const zwischen = klartextJeLauf.get(lauf)!;
+  const schluessel = [lauf.wurzel, resource, lauf.excelZeilen, stelle].join("\0");
+  if (zwischen.has(schluessel)) return zwischen.get(schluessel) ?? null;
+  const text = await klartextOhneZwischenspeicher(lauf, resource, stelle);
+  zwischen.set(schluessel, text);
+  return text;
+}
+
+async function klartextOhneZwischenspeicher(
+  lauf: Laufspeicher,
+  resource: string,
+  stelle: string,
+): Promise<string | null> {
   try {
-    const text = textDerStelle(await ladeStellen(wurzel, resource), stelle);
+    const text = textDerStelle(await ladeStellen(lauf, resource), stelle);
     return text === null ? null : klartext(text);
   } catch {
     return null; // meldet stellen

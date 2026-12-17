@@ -17,19 +17,35 @@ export function quelleDerFassung(resource: string): string | null {
   return teile[praefix.length];
 }
 
-const zwischenspeicher = new Map<string, Promise<Stelle[]>>();
+/**
+ * Zwischenspeicher eines Prüflaufs (`./brain pruefen`, `./brain hinweise`): Auszüge je Fassung und Ziel. Er gilt nur
+ * für diesen Lauf (Wiki.lauf), damit ein späterer Lauf nach einer Änderung nicht mit alten Stellen arbeitet.
+ */
+export type Laufspeicher = {
+  wurzel: string;
+  /** Grenze für „großes Blatt“ von der Ziel-Seite; zielabhängige Adapter (Excel) erzeugen je Grenze einen anderen Auszug */
+  excelZeilen: number;
+  stellen: Map<string, Promise<Stelle[]>>;
+};
 
-/** Stellen des Auszugs einer Fassung (erzeugt den Auszug bei Bedarf); wirft Abbruch ohne Adapter. */
-export function ladeStellen(wurzel: string, resource: string): Promise<Stelle[]> {
+export function neuerLaufspeicher(wurzel: string, excelZeilen: number): Laufspeicher {
+  return { wurzel, excelZeilen, stellen: new Map() };
+}
+
+/**
+ * Stellen des Auszugs einer Fassung (erzeugt den Auszug bei Bedarf, je Lauf nur einmal); wirft Abbruch ohne Adapter.
+ * Der Schlüssel nennt alle Eingaben des Auszugs: Wurzel, Fassung und Ziel.
+ */
+export function ladeStellen(lauf: Laufspeicher, resource: string): Promise<Stelle[]> {
   const datei = resource.replace(/^\/+/, "");
-  const schluessel = `${wurzel}\0${datei}`;
-  let stellen = zwischenspeicher.get(schluessel);
+  const schluessel = [lauf.wurzel, datei, lauf.excelZeilen].join("\0");
+  let stellen = lauf.stellen.get(schluessel);
   if (!stellen) {
     stellen = (async () => {
-      const auszug = await erzeugeAuszug(wurzel, quelleDerFassung(datei)!, datei);
-      return zerlege(readFileSync(absolut(wurzel, auszug), "utf8"));
+      const auszug = await erzeugeAuszug(lauf.wurzel, quelleDerFassung(datei)!, datei, lauf.excelZeilen);
+      return zerlege(readFileSync(absolut(lauf.wurzel, auszug), "utf8"));
     })();
-    zwischenspeicher.set(schluessel, stellen);
+    lauf.stellen.set(schluessel, stellen);
   }
   return stellen;
 }

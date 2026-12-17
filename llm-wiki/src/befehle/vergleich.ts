@@ -3,10 +3,12 @@
 // Ohne Fassungen vergleicht es die beiden neuesten Fassungen der Quelle.
 import { Abbruch } from "../abbruch.ts";
 import {
+  type Laufspeicher,
   type Stelle,
   blattDesBereichs,
   ersteStelle,
   ladeStellen,
+  neuerLaufspeicher,
   stellenDesBlatts,
   marke,
   quelleDerFassung,
@@ -14,6 +16,7 @@ import {
 import { parseStellenangabe } from "../auszug/stellenangabe.ts";
 import { belegeAufFassungen } from "../wiki/belege.ts";
 import { type Fassung, type Quelle, ladeRegister } from "../quellen/register.ts";
+import { excelZeilen } from "../wiki/excel-zeilen.ts";
 import { istInhaltsseite, ladeSeiten } from "../wiki/seiten.ts";
 
 /** Status einer Stelle im Vergleich (das Schema beschreibt jeden). */
@@ -33,14 +36,15 @@ type StellenUnterschied = {
 
 export async function vergleich(wurzel: string, argumente: string[]): Promise<number> {
   const { quelle, alt, neu } = waehle(wurzel, argumente);
-  const [alte, neue] = await Promise.all([ladeStellen(wurzel, alt.datei), ladeStellen(wurzel, neu.datei)]);
+  const lauf = neuerLaufspeicher(wurzel, excelZeilen(ladeSeiten(wurzel)));
+  const [alte, neue] = await Promise.all([ladeStellen(lauf, alt.datei), ladeStellen(lauf, neu.datei)]);
   const { paare, entfernt } = paareStellen(alte, neue);
 
   const { stellen, unveraendert } = stellenUnterschiede(neue, paare);
   for (const a of entfernt)
     stellen.push({ stelle: marke(a), status: "entfernt", entfernt: zeilen(a), hinzugefuegt: [] });
 
-  const seiten = await betroffeneSeiten(wurzel, quelle, neu, neue);
+  const seiten = await betroffeneSeiten(wurzel, lauf, quelle, neu, neue);
   console.log(
     JSON.stringify(
       { quelle: quelle.id, vorige: alt.datei, fassung: neu.datei, unveraendert, stellen, seiten },
@@ -102,14 +106,14 @@ type BelegErgebnis = Pick<BelegStatus, "status" | "neueStelle">;
  * mehr (entfernt)? Eine Seite ist betroffen, sobald ein Beleg geändert oder entfernt ist; unveränderte und verschobene
  * Belege auf die alte Fassung bleiben gültig (Fassungen sind unveränderlich).
  */
-async function betroffeneSeiten(wurzel: string, quelle: Quelle, neu: Fassung, neue: Stelle[]) {
+async function betroffeneSeiten(wurzel: string, lauf: Laufspeicher, quelle: Quelle, neu: Fassung, neue: Stelle[]) {
   const ergebnis: { seite: string; betroffen: boolean; belege: BelegStatus[] }[] = [];
   for (const seite of ladeSeiten(wurzel).filter(istInhaltsseite)) {
     const belege: BelegStatus[] = [];
     for (const b of belegeAufFassungen(wurzel, seite.frontmatter?.sources)) {
       const resource = b.resource.replace(/^\/+/, "");
       if (quelleDerFassung(resource) !== quelle.id || resource === neu.datei || !b.stelle) continue;
-      belege.push({ id: b.id, resource, stelle: b.stelle, ...(await belegStatus(wurzel, resource, b.stelle, neue)) });
+      belege.push({ id: b.id, resource, stelle: b.stelle, ...(await belegStatus(lauf, resource, b.stelle, neue)) });
     }
     if (belege.length)
       ergebnis.push({
@@ -121,8 +125,13 @@ async function betroffeneSeiten(wurzel: string, quelle: Quelle, neu: Fassung, ne
   return ergebnis;
 }
 
-async function belegStatus(wurzel: string, resource: string, angabe: string, neue: Stelle[]): Promise<BelegErgebnis> {
-  const alte = await ladeStellen(wurzel, resource);
+async function belegStatus(
+  lauf: Laufspeicher,
+  resource: string,
+  angabe: string,
+  neue: Stelle[],
+): Promise<BelegErgebnis> {
+  const alte = await ladeStellen(lauf, resource);
   const gesucht = parseStellenangabe(angabe);
   const gemeint = ersteStelle(alte, angabe);
   // `Blatt X` (oder alt `Blatt <n>`) auf ein großes Blatt meint alle seine Zeilenbereiche, nicht nur den ersten.
