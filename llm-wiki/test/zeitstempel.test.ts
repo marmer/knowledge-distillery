@@ -42,3 +42,29 @@ test("verified.at in der Zukunft → ein Befund; Zeiten in der Vergangenheit →
   assert.deepEqual(befunde("2026-01-01T00:00:00Z", "verified:\n  - by: human:mm\n    at: 2026-01-02T00:00:00Z\n"), []);
   assert.deepEqual(befunde(inStunden(-1)), []);
 });
+
+const inMinuten = (m: number) => new Date(Date.now() + m * 60_000).toISOString().replace(/\.\d+Z$/, "Z");
+
+test("zeitstempel-zukunft sollte einen Zeitpunkt bis fünf Minuten voraus nicht melden, einen weiter voraus schon", () => {
+  const knapp = befunde(inMinuten(2));
+  const weit = befunde(inMinuten(10));
+
+  assert.deepEqual(knapp, []);
+  assert.equal(weit.length, 1);
+});
+
+test("zeitstempel-zukunft sollte eine Seite ohne Frontmatter nicht melden, ohne abzubrechen", () => {
+  const repo = neuesRepo({ "content/notiz.md": "# Nur Text\n" });
+  assert.equal(brainCli(repo, "aufbereiten").code, 0);
+
+  const liste = JSON.parse(brainCli(repo, "pruefen").stdout) as Befund[];
+
+  assert.deepEqual(
+    liste.filter((b) => b.regel === "zeitstempel-zukunft"),
+    [],
+  );
+});
+
+test("zeitstempel-zukunft sollte einen leeren Eintrag in verified übergehen, statt abzubrechen", () => {
+  assert.deepEqual(befunde("2026-01-01T00:00:00Z", "verified:\n  -\n"), []);
+});

@@ -101,6 +101,57 @@ test("fehlender sources-Pfad → genau ein Befund", () => {
   assert.match(liste[0].meldung, /raw\/fassungen\/q\/fehlt\.md/);
 });
 
+test("quellen-pfade sollte eine URL als Quelle nicht als fehlende Datei melden", () => {
+  const repo = gueltigesWiki();
+  schreibe(repo, { "content/quellen/beispiel.md": seite({ resource: "https://example.org/quelle" }) });
+
+  const { befunde: liste } = befunde(repo);
+
+  assert.deepEqual(
+    liste.filter((b) => b.regel === "quellen-pfade"),
+    [],
+  );
+});
+
+test("quellen-pfade sollte eine Quelle mit leerer resource melden, ohne abzubrechen", () => {
+  const repo = gueltigesWiki();
+  schreibe(repo, { "content/quellen/beispiel.md": seite({ resource: '" "' }) });
+
+  const { befunde: liste } = befunde(repo);
+
+  assert.deepEqual(
+    liste.map((b) => [b.regel, b.meldung]),
+    [["quellen-pfade", "sources[0] ohne resource"]],
+  );
+});
+
+test("quellen-pfade sollte einen Quelleneintrag ohne Inhalt melden, ohne abzubrechen", () => {
+  const repo = gueltigesWiki();
+  schreibe(repo, {
+    "content/quellen/beispiel.md":
+      "---\ntype: quelle\ntitle: Beispiel\ndescription: Eine Beispielseite\nsources:\n  -\ngenerated:\n  by: test/0\n  at: 2026-01-01T00:00:00Z\n---\n\nText.\n",
+  });
+
+  const { befunde: liste } = befunde(repo);
+
+  assert.deepEqual(
+    liste.map((b) => [b.regel, b.meldung]),
+    [["quellen-pfade", "sources[0] ohne resource"]],
+  );
+});
+
+test("quellen-pfade sollte einen lokalen Pfad mit Doppelpunkt ohne Datei melden, weil er kein Schema hat", () => {
+  const repo = gueltigesWiki();
+  schreibe(repo, { "content/quellen/beispiel.md": seite({ resource: "raw/fassungen/q/teil:2.md" }) });
+
+  const { befunde: liste } = befunde(repo);
+
+  assert.deepEqual(
+    liste.map((b) => b.regel),
+    ["quellen-pfade"],
+  );
+});
+
 test("neue Seite ohne erneutes Aufbereiten → Befund veralteter Index", () => {
   const repo = gueltigesWiki();
   schreibe(repo, { "content/quellen/zweite.md": seite() });

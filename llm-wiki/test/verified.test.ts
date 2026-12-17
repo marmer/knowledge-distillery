@@ -66,3 +66,16 @@ test("verified ist keine Liste → ein Befund verified-form", () => {
     ["verified-form"],
   );
 });
+
+test("verified-form sollte das Kürzel nur mit Buchstaben, Ziffern und . _ - als gültig annehmen", () => {
+  for (const by of ["human:ab1", "human:k.l-m_n"])
+    assert.deepEqual(befunde(`verified:\n  - by: ${by}\n    at: 2026-03-02T00:00:00Z\n`), [], by);
+  for (const by of ["xhuman:ab", "human:ab zusatz", "human:ab!"]) {
+    const liste = befunde(`verified:\n  - by: ${by}\n    at: 2026-03-02T00:00:00Z\n`);
+    assert.deepEqual(
+      liste.map((b) => b.regel),
+      ["verified-form"],
+      by,
+    );
+  }
+});
