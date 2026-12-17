@@ -47,6 +47,7 @@
     "src/hinweise/diagramm-ohne-tabelle.ts": ["test/diagramm-ohne-tabelle.test.ts"],
     "src/hinweise/herkunft-nicht-aufloesbar.ts": ["test/herkunft.test.ts", "test/kennung.test.ts"],
     "src/hinweise/herkunft-unbekannt.ts": ["test/herkunft.test.ts"],
+    "src/hinweise/paket.ts": ["test/pakete.test.ts"],
     "src/hinweise/stale-after.ts": ["test/verfallsdatum.test.ts"],
     "src/hinweise/verwaist.ts": ["test/hinweise.test.ts"],
     "src/hinweise/ziel-stand-veraltet.ts": ["test/hinweise.test.ts"],

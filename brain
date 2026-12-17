@@ -323,7 +323,7 @@ fi
 tty=()
 [ -t 0 ] && [ -t 1 ] && tty=(--tty --interactive)
 
-# Externe Quellen (.local/externe-quellen.txt, Zeilen „<name> <absoluter Pfad>“) nur bei
+# Externe Quellen (.local/externe-quellen.txt, Zeilen „<name> [variante-von:<name>] <absoluter Pfad>“) nur bei
 # --extern einhängen: schreibgeschützt (:ro) und unter demselben Pfad wie auf dem Rechner.
 # Fehlt ein Pfad, bricht das Skript ab, bevor Docker ihn als leeren Ordner anlegen könnte.
 extern=()
@@ -337,6 +337,16 @@ if [[ " $* " == *" --extern "* ]] && [ -f "${BRAIN_WURZEL:-$repo}/.local/externe
     pfad="${zeile#"$name"}"
     pfad="${pfad#"${pfad%%[![:space:]]*}"}"
     pfad="${pfad%"${pfad##*[![:space:]]}"}"
+    # Format-Paket: „<name> variante-von:<name> <Pfad>“; das Kennzeichen gehört nicht zum Pfad.
+    if [[ "$pfad" == variante-von:* ]]; then
+      rest="${pfad#variante-von:}"
+      if [[ "$rest" == *[[:space:]]* ]]; then
+        pfad="${rest#*[[:space:]]}"
+        pfad="${pfad#"${pfad%%[![:space:]]*}"}"
+      else
+        pfad=""
+      fi
+    fi
     if [ "${pfad:0:1}" != "/" ] || [[ "$pfad" == *:* ]]; then
       echo "Fehler: .local/externe-quellen.txt, Zeile $nr: erwartet „<name> <absoluter Pfad>“ (ohne „:“)." >&2
       exit 2
