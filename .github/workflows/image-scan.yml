@@ -68,8 +68,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Vorübergehend (Ticket #95): Die Runner sind mit einem Docker-Hub-Konto angemeldet, das Docker Hub
-      # ablehnt. Die Abmeldung lässt die Pulls anonym laufen (Buildx-Bootstrap, Basis-Images). Rückbau laut #95.
+      # Die Runner sind mit einem Docker-Hub-Konto angemeldet, das Docker Hub ablehnt (Ticket #95). Die
+      # Abmeldung lässt die Pulls anonym laufen (Buildx-Bootstrap, Basis-Images).
       - name: Docker-Hub-Anmeldung der Runner lösen (#95)
         shell: bash
         run: docker logout

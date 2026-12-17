@@ -32,9 +32,6 @@ env:
 
 jobs:
   publish:
-    # Vorübergehend abgeschaltet (Ticket #95): die Runner können sich bei Docker Hub nicht anmelden.
-    # Rückbau laut #95: die Zeile if: false entfernen.
-    if: false
     name: publish (${{ matrix.image }})
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -73,6 +70,12 @@ jobs:
           esac
           echo "image=$image" >> "$GITHUB_OUTPUT"
           echo "tags=$tags" >> "$GITHUB_OUTPUT"
+      # Die Runner sind mit einem Docker-Hub-Konto angemeldet, das Docker Hub ablehnt (Ticket #95). Die
+      # Abmeldung lässt die Pulls anonym laufen (QEMU-Binfmt, Buildx-Bootstrap, Basis-Images); GHCR
+      # meldet sich unten separat an.
+      - name: Docker-Hub-Anmeldung der Runner lösen
+        shell: bash
+        run: docker logout
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Anmeldung an GHCR

@@ -86,11 +86,9 @@ jobs:
         run: ./brain test --host
 
   images:
-    # Vorübergehend abgeschaltet (Ticket #95): die Runner können sich bei Docker Hub nicht anmelden.
-    # Rückbau laut #95: if: needs.changes.outputs.voll == 'true' wiederherstellen.
     name: images (${{ matrix.image }})
     needs: [changes]
-    if: false
+    if: needs.changes.outputs.voll == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -101,6 +99,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Die Runner sind mit einem Docker-Hub-Konto angemeldet, das Docker Hub ablehnt (Ticket #95). Die
+      # Abmeldung lässt die Pulls anonym laufen (Buildx-Bootstrap, Basis-Images).
+      - name: Docker-Hub-Anmeldung der Runner lösen
+        shell: bash
+        run: docker logout
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Image bauen (kein Push)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -130,7 +133,6 @@ jobs:
     name: image-scan
     # Trivy und Syft in eigener Datei (image-scan.yml), hier eingehängt, damit ci-ok sie abdeckt.
     # Bei Doku-only-Pull Requests übersprungen (Ticket #29): der eigenständige Wochenlauf bleibt voll.
-    # Der Scan bleibt aktiv; image-scan.yml meldet sich vor Buildx bei Docker Hub ab (Ticket #95).
     needs: [changes]
     if: needs.changes.outputs.voll == 'true'
     uses: ./.github/workflows/image-scan.yml
