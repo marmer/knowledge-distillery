@@ -30,14 +30,7 @@
     "src/pruefen/regeln/verified-form.ts": ["test/verified.test.ts"],
     "src/pruefen/regeln/verified-veraltet.ts": ["test/verified.test.ts"],
     "src/pruefen/regeln/verweise.ts": ["test/pruefen.test.ts"],
-    "src/pruefen/regeln/woertlich.ts": [
-      "test/belege.test.ts",
-      "test/bild.test.ts",
-      "test/excel-stellen.test.ts",
-      "test/miro-svg.test.ts",
-      "test/seiten-transkription.test.ts",
-      "test/pruefen-lauf.test.ts"
-    ],
+    "src/pruefen/regeln/woertlich.ts": ["test/belege.test.ts", "test/pruefen-lauf.test.ts"],
     "src/pruefen/regeln/zeitstempel-zukunft.ts": ["test/zeitstempel.test.ts"],
     "src/pruefen/regeln/ziel-stand-vermerk.ts": ["test/nach-ingest.test.ts"],
     "src/hinweise/abloesung.ts": ["test/ersetzt-anzeige.test.ts", "test/pruefkorb.test.ts", "test/abloesung.test.ts"],
