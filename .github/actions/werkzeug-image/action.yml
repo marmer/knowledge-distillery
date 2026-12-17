@@ -14,8 +14,8 @@ runs:
         stand=$(cd llm-wiki && cat Dockerfile package.json package-lock.json | sha256sum | cut -c1-12)
         echo "werkzeug=llm-wiki-werkzeug:$stand" >> "$GITHUB_OUTPUT"
         echo "test=llm-wiki-werkzeug-test:$stand" >> "$GITHUB_OUTPUT"
-    # Vorübergehend (Ticket #95): Die Runner sind mit einem Docker-Hub-Konto angemeldet, das Docker Hub
-    # ablehnt. Die Abmeldung lässt die Pulls anonym laufen (Buildx-Bootstrap, Basis-Images). Rückbau laut #95.
+    # Die Runner sind mit einem Docker-Hub-Konto angemeldet, das Docker Hub ablehnt (Ticket #95). Die
+    # Abmeldung lässt die Pulls anonym laufen (Buildx-Bootstrap, Basis-Images).
     - name: Docker-Hub-Anmeldung der Runner lösen (#95)
       shell: bash
       run: docker logout

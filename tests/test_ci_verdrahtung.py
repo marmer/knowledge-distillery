@@ -1,12 +1,12 @@
 """Verdrahtung der Gate-Pipeline (Ticket #95, Spec #20).
 
-Vorübergehend sind der Bau-Job images (ci.yml) und der Publish-Job (publish.yml) abgeschaltet, weil die
-Runner sich bei Docker Hub nicht anmelden können. image-scan bleibt aktiv: der Scan ist ein Sicherheits-Gate
-und läuft ohne Docker-Hub-Anmeldung. Diese Tests halten fest:
-- die Abschaltung ist markiert und verweist auf #95 (der Rückbau steht im Ticket);
-- image-scan bleibt aktiv und meldet sich vor Buildx bei Docker Hub ab;
-- ci-ok nimmt übersprungene Jobs an, lässt aber echte Fehler rot werden;
-- der Schritt docker logout läuft vor Buildx, damit tests, host und sonar anonym ziehen.
+Die Image-Jobs sind wieder eingeschaltet: images (ci.yml) baut die Images ohne Push, publish (publish.yml)
+veröffentlicht sie nach GHCR. Die Runner sind mit einem Docker-Hub-Konto angemeldet, das Docker Hub ablehnt
+(`incorrect username or password`, `toomanyrequests`). Deshalb meldet sich jeder Job, der Buildx einrichtet
+oder Basis-Images zieht, vorher mit `docker logout` ab und lädt anonym. Diese Tests halten fest:
+- images und publish sind eingeschaltet (keine Abschaltung mit if: false), images mit dem Änderungs-Gating;
+- jeder Job mit Buildx meldet sich vor dem Buildx-Setup bei Docker Hub ab;
+- ci-ok nimmt übersprungene Jobs an, lässt aber echte Fehler rot werden.
 """
 
 from __future__ import annotations
@@ -24,15 +24,10 @@ PUBLISH = WORKFLOWS / "publish.yml"
 IMAGE_SCAN = WORKFLOWS / "image-scan.yml"
 WERKZEUG_ACTION = ROOT / ".github" / "actions" / "werkzeug-image" / "action.yml"
 WOCHENLAUF = WORKFLOWS / "mutation-wochenlauf.yml"
-TICKET = "#95"
 
 
 def _lade(pfad):
     return yaml.safe_load(pfad.read_text(encoding="utf-8"))
-
-
-def _zeilen(pfad) -> list[str]:
-    return pfad.read_text(encoding="utf-8").splitlines()
 
 
 def _ci_ok_skript() -> str:
@@ -50,17 +45,27 @@ def _ergebnis_von_ci_ok(ergebnisse: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-@pytest.mark.parametrize(("pfad", "job"), [(CI, "images"), (PUBLISH, "publish")])
-def test_abgeschaltete_image_jobs_sind_mit_ticket_markiert(pfad, job):
-    zeilen = _zeilen(pfad)
-    kopf = next(i for i, z in enumerate(zeilen) if z.startswith(f"  {job}:"))
-    bedingung = next(i for i in range(kopf, len(zeilen)) if zeilen[i].strip().startswith("if:"))
+def test_images_und_publish_sind_eingeschaltet():
+    jobs_ci = _lade(CI)["jobs"]
+    jobs_publish = _lade(PUBLISH)["jobs"]
 
-    assert _lade(pfad)["jobs"][job].get("if") is False, (
-        f"{job} ist nicht mit if: false abgeschaltet"
-    )
-    kommentar = "\n".join(zeilen[kopf:bedingung])
-    assert TICKET in kommentar, f"Kommentar oberhalb von {job} nennt das Ticket {TICKET} nicht"
+    assert jobs_ci["images"].get("if") == "needs.changes.outputs.voll == 'true'"
+    assert "if" not in jobs_publish["publish"], "publish darf keine Abschaltung mehr tragen"
+
+
+def _logout_vor_buildx(datei, schritte) -> None:
+    logout = next(i for i, s in enumerate(schritte) if "docker logout" in s.get("run", ""))
+    buildx = next(i for i, s in enumerate(schritte) if "setup-buildx-action" in s.get("uses", ""))
+
+    assert logout < buildx, f"docker logout muss in {datei.name} vor dem Buildx-Setup laufen"
+
+
+def test_images_meldet_sich_vor_buildx_bei_docker_hub_ab():
+    _logout_vor_buildx(CI, _lade(CI)["jobs"]["images"]["steps"])
+
+
+def test_publish_meldet_sich_vor_buildx_bei_docker_hub_ab():
+    _logout_vor_buildx(PUBLISH, _lade(PUBLISH)["jobs"]["publish"]["steps"])
 
 
 def test_ci_ok_hat_die_image_jobs_weiterhin_als_abhaengigkeit():
@@ -76,14 +81,7 @@ def test_image_scan_bleibt_aktiv_und_ist_nicht_abgeschaltet():
 
 
 def test_image_scan_meldet_sich_vor_buildx_bei_docker_hub_ab():
-    schritte = _lade(IMAGE_SCAN)["jobs"]["images"]["steps"]
-    logout = next(i for i, s in enumerate(schritte) if "docker logout" in s.get("run", ""))
-    buildx = next(i for i, s in enumerate(schritte) if "setup-buildx-action" in s.get("uses", ""))
-
-    assert logout < buildx
-    zeilen = _zeilen(IMAGE_SCAN)
-    stelle = next(i for i, z in enumerate(zeilen) if "docker logout" in z)
-    assert TICKET in "\n".join(zeilen[max(0, stelle - 6) : stelle])
+    _logout_vor_buildx(IMAGE_SCAN, _lade(IMAGE_SCAN)["jobs"]["images"]["steps"])
 
 
 @pytest.mark.parametrize(
@@ -114,14 +112,7 @@ def test_ci_ok_laesst_echte_fehler_rot_werden(ergebnisse):
 
 
 def test_werkzeug_image_meldet_sich_bei_docker_hub_ab_bevor_buildx_startet():
-    schritte = _lade(WERKZEUG_ACTION)["runs"]["steps"]
-    logout = next(i for i, s in enumerate(schritte) if "docker logout" in s.get("run", ""))
-    buildx = next(i for i, s in enumerate(schritte) if "setup-buildx-action" in s.get("uses", ""))
-
-    assert logout < buildx
-    zeilen = _zeilen(WERKZEUG_ACTION)
-    stelle = next(i for i, z in enumerate(zeilen) if "docker logout" in z)
-    assert TICKET in "\n".join(zeilen[max(0, stelle - 6) : stelle])
+    _logout_vor_buildx(WERKZEUG_ACTION, _lade(WERKZEUG_ACTION)["runs"]["steps"])
 
 
 def test_wochenlauf_teilt_in_shards_und_fasst_zusammen():
