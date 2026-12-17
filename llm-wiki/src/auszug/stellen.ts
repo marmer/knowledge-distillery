@@ -89,6 +89,15 @@ export function stelleMitUnterstellen(stellen: Stelle[], angabe: string): Stelle
   );
 }
 
+/** Nur die Stelle `angabe` selbst (bei einem großen Excel-Blatt ihre Zeilenbereiche), ohne Unterstellen; null, wenn es sie nicht gibt. */
+export function stelleOhneUnterstellen(stellen: Stelle[], angabe: string): Stelle[] | null {
+  const auswahl = stelleMitUnterstellen(stellen, angabe);
+  if (!auswahl) return null;
+  const kennung = auswahl[0].kennung;
+  const blatt = blattDesBereichs(kennung) ?? kennung;
+  return auswahl.filter((s) => s.kennung === kennung || blattDesBereichs(s.kennung) === blatt);
+}
+
 /**
  * Die Stelle, die `angabe` meint (bei einem großen Excel-Blatt der erste Zeilenbereich); null, wenn es sie nicht gibt.
  */

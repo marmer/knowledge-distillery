@@ -1,27 +1,36 @@
 // ./brain auszug <fassung|quelle>: Markdown-Auszug mit Stellenmarken, einmal je Fassung erzeugt.
 // Gibt den Pfad des Auszugs aus (relativ zur Wurzel).
 // Für große Quellen (abschnittsweise lesen): `--stellen` gibt die Stellenliste mit der Größe je Stelle
-// als JSON aus, `--stelle <stelle>` nur den Text einer Stelle samt Unterstellen und ihren Marken.
+// als JSON aus, `--stelle <stelle>` nur den Text einer Stelle samt Unterstellen und ihren Marken
+// (mit `--ohne-unterstellen` nur der eigene Text der Stelle bis zur nächsten Marke).
 import { readFileSync } from "node:fs";
 import { Abbruch } from "../abbruch.ts";
 import { absolut } from "../wurzel.ts";
 import { aehnlichMeldung, aehnliche } from "../auszug/aehnlich.ts";
 import { erzeugeAuszug } from "../auszug/erzeugen.ts";
 import { bildlastigOffen } from "../auszug/bildlastig.ts";
-import { markeVon, stelleMitUnterstellen, zerlege } from "../auszug/stellen.ts";
+import { markeVon, stelleMitUnterstellen, stelleOhneUnterstellen, zerlege } from "../auszug/stellen.ts";
 import { type Fassung, type Quelle, ladeRegister, letzteFassung } from "../quellen/register.ts";
 
-const AUFRUF = "Aufruf: ./brain auszug <fassung|quelle> [--stellen | --stelle <stelle>]";
+const AUFRUF = "Aufruf: ./brain auszug <fassung|quelle> [--stellen | --stelle <stelle> [--ohne-unterstellen]]";
+
+type Aufruf = { angabe: string; schalter?: string; stelle?: string; ohneUnter: boolean };
+
+/** Prüft die Argumente: `<fassung>`, dazu `--stellen` oder `--stelle <stelle> [--ohne-unterstellen]`. */
+function liesAufruf(argumente: string[]): Aufruf {
+  const [angabe, schalter, stelle, ...rest] = argumente;
+  const ohneUnter = schalter === "--stelle" && rest.length === 1 && rest[0] === "--ohne-unterstellen";
+  const restOk = rest.length === 0 || ohneUnter;
+  const schalterOk =
+    schalter === undefined ||
+    (schalter === "--stellen" && stelle === undefined) ||
+    (schalter === "--stelle" && !!stelle);
+  if (angabe === undefined || !restOk || !schalterOk) throw new Abbruch(AUFRUF);
+  return { angabe, schalter, stelle, ohneUnter };
+}
 
 export async function auszug(wurzel: string, argumente: string[]): Promise<number> {
-  const [angabe, schalter, stelle, ...rest] = argumente;
-  const gueltig =
-    angabe !== undefined &&
-    rest.length === 0 &&
-    (schalter === undefined ||
-      (schalter === "--stellen" && stelle === undefined) ||
-      (schalter === "--stelle" && !!stelle));
-  if (!gueltig) throw new Abbruch(AUFRUF);
+  const { angabe, schalter, stelle, ohneUnter } = liesAufruf(argumente);
   const { quelle, fassung } = finde(wurzel, angabe);
 
   const ziel = await erzeugeAuszug(wurzel, quelle.id, fassung.datei);
@@ -50,8 +59,8 @@ export async function auszug(wurzel: string, argumente: string[]): Promise<numbe
     melde();
     return 0;
   }
-  if (schalter === "--stelle") {
-    const auswahl = stelleMitUnterstellen(zerlege(text), stelle);
+  if (schalter === "--stelle" && stelle) {
+    const auswahl = (ohneUnter ? stelleOhneUnterstellen : stelleMitUnterstellen)(zerlege(text), stelle);
     if (!auswahl) {
       throw new Abbruch(
         `Stelle „${stelle}“ fehlt im Auszug ${ziel}. Vorhandene Stellen: ./brain auszug ${angabe} --stellen`,

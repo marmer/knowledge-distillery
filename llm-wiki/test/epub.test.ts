@@ -65,6 +65,16 @@ test("auszug einer EPUB sollte bei einer Kapitelstelle ihre Unterkapitel umfasse
   assert.doesNotMatch(unter, /Text A1\./);
 });
 
+test("auszug einer EPUB mit --ohne-unterstellen → nur eigener Text des Kapitels", () => {
+  const repo = neuesRepo({ "raw/buch.epub": VERSCHACHTELT });
+
+  const eigen = auszug(repo, "--stelle", "Kapitel 1", "--ohne-unterstellen").stdout;
+
+  assert.match(eigen, /Text A\./);
+  assert.doesNotMatch(eigen, /Text A1\.|Text A2\./);
+  assert.deepEqual(marken(eigen), ["[Stelle: Kapitel 1 – Einstieg]"]);
+});
+
 test("auszug einer EPUB sollte ein EPUB2-Inhaltsverzeichnis (NCX) lesen", () => {
   const repo = neuesRepo({
     "raw/alt.epub": epub({
