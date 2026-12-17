@@ -9,7 +9,7 @@ import { Abbruch } from "../src/abbruch.ts";
 import { mutation, type Umgebung } from "../src/befehle/mutation.ts";
 import { planeShards } from "../src/mutation/shards.ts";
 import { zusammenfassung, zusammenfuehren, type Bericht } from "../src/mutation/zusammenfassung.ts";
-import { planAus, zusammenfassenAus } from "../src/befehle/mutation.ts";
+import { planAus, planAusDateien, zusammenfassenAus } from "../src/befehle/mutation.ts";
 import type { Zuordnung } from "../src/mutation/zuordnung.ts";
 
 test("planeShards: jede Quelle genau einmal, Größen gleichmäßig verteilt", () => {
@@ -86,6 +86,42 @@ test("planAus: Matrix mit Shard-Nummer und Dateien relativ zur Repo-Wurzel (llm-
       { nr: 2, dateien: ["llm-wiki/src/b.ts"] },
     ],
   });
+});
+
+test("planAusDateien: je gewählter Datei ein Matrix-Eintrag, Trennung kommagetrennt oder zeilenweise", () => {
+  const plan = planAusDateien(z, "src/a.ts,\nsrc/b.ts\n");
+  assert.deepEqual(plan, {
+    matrix: [
+      { nr: 1, dateien: ["llm-wiki/src/a.ts"] },
+      { nr: 2, dateien: ["llm-wiki/src/b.ts"] },
+    ],
+  });
+});
+
+test("planAusDateien: doppelte Nennungen ergeben nur einen Eintrag", () => {
+  const plan = planAusDateien(z, "src/a.ts, src/a.ts");
+  assert.deepEqual(plan, { matrix: [{ nr: 1, dateien: ["llm-wiki/src/a.ts"] }] });
+});
+
+test("planAusDateien: eine Datei außerhalb der Positivliste bricht ab, auch wenn andere stimmen", () => {
+  assert.throws(() => planAusDateien(z, "src/a.ts,src/fehlt.ts"), /Nicht in der Positivliste.*src\/fehlt\.ts/);
+});
+
+test("planAusDateien: Pfade mit Dateisystem-Sprüngen oder Shell-Zeichen sind keine Positivliste", () => {
+  for (const eingabe of ["../etc/passwd", "src/a.ts;rm -rf /", "$(id)", "/src/a.ts", "src/a.ts\u0000"]) {
+    assert.throws(() => planAusDateien(z, eingabe), Abbruch, eingabe);
+  }
+});
+
+test("planAusDateien: leere Eingabe bricht ab, statt ohne Dateien zu planen", () => {
+  assert.throws(() => planAusDateien(z, " , \n"), Abbruch);
+});
+
+test("zusammenfassenAus gezielt: nur die gemessenen Dateien, keine toten Einträge für die übrige Positivliste", () => {
+  const md = zusammenfassenAus([bericht({ "llm-wiki/src/a.ts": ["Survived"] })], z, { wochen: false });
+
+  assert.match(md, /überlebt: 1/);
+  assert.doesNotMatch(md, /Tote Einträge/);
 });
 
 test("zusammenfassenAus: ohne einen einzigen Bericht bricht die Zusammenfassung ab", () => {

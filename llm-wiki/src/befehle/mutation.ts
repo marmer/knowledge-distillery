@@ -118,8 +118,9 @@ const STANDARD: Umgebung = {
 export function mutation(_wurzel: string, argumente: string[], umgebung: Umgebung = STANDARD): number {
   const z = JSON.parse(umgebung.lesen(join(UNTERBAU, "test-stryker-mapping.json"))) as Zuordnung;
   if (argumente[0] === "--plan") return planen(Number(argumente[1]), z, umgebung);
-  if (argumente[0] === "--zusammenfassen" && argumente.length === 2)
-    return zusammenfassenOrdner(argumente[1], z, umgebung);
+  if (argumente[0] === "--plan-dateien" && argumente.length === 2) return planenDateien(argumente[1], z, umgebung);
+  if (argumente[0] === "--zusammenfassen" && (argumente.length === 2 || argumente.length === 3))
+    return zusammenfassenOrdner(argumente[1], argumente[2] === "--gezielt", z, umgebung);
   return ausfuehren(auswahlAus(argumente, z, umgebung.lesen), z, umgebung);
 }
 
@@ -130,27 +131,71 @@ export function planAus(z: Zuordnung, anzahl: number, groesse: (pfad: string) =>
   return { matrix: shards.map((dateien, i) => ({ nr: i + 1, dateien: dateien.map((d) => `${LLM_WIKI}${d}`) })) };
 }
 
-/** Die Zusammenfassung über alle Shards; im Wochenlauf mit toten Einträgen. */
-export function zusammenfassenAus(berichte: Bericht[], z: Zuordnung): string {
-  if (berichte.length === 0) throw new Abbruch("Kein Bericht (mutation.json) der Shards gefunden.");
-  return zusammenfassung(zusammenfuehren(berichte), z, { wochen: true });
+/**
+ * Der Plan für einen gezielten Lauf (Eingabe der Handauslösung): je genannter Datei ein Matrix-Eintrag. Trennung
+ * kommagetrennt oder zeilenweise, Leerraum am Rand zählt nicht; jede Datei muss in der Positivliste stehen.
+ */
+export function planAusDateien(z: Zuordnung, eingabe: string): Plan {
+  const dateien = [
+    ...new Set(
+      eingabe
+        .split(/[,\n]/)
+        .map((d) => d.trim())
+        .filter((d) => d !== ""),
+    ),
+  ];
+  if (dateien.length === 0) throw new Abbruch(`Keine Datei genannt.\n${AUFRUF}`);
+  const unbekannt = dateien.find((d) => !Object.hasOwn(z.zuordnung, d));
+  if (unbekannt !== undefined) {
+    throw new Abbruch(`Nicht in der Positivliste (test-stryker-mapping.json): ${unbekannt}\n${AUFRUF}`);
+  }
+  return { matrix: dateien.map((datei, i) => ({ nr: i + 1, dateien: [`${LLM_WIKI}${datei}`] })) };
 }
 
-function planen(anzahl: number, z: Zuordnung, umgebung: Umgebung): number {
-  if (!Number.isInteger(anzahl) || anzahl < 1) throw new Abbruch(AUFRUF);
-  const plan = planAus(z, anzahl, (pfad) => statSync(join(UNTERBAU, pfad)).size);
+/**
+ * Die Zusammenfassung über alle Shards. Im Wochenlauf (wochen) mit toten Einträgen; im gezielten Lauf nur die
+ * gemessenen Dateien, weil die übrige Positivliste dort nicht gemessen wurde.
+ */
+export function zusammenfassenAus(
+  berichte: Bericht[],
+  z: Zuordnung,
+  { wochen }: { wochen: boolean } = { wochen: true },
+): string {
+  if (berichte.length === 0) throw new Abbruch("Kein Bericht (mutation.json) der Shards gefunden.");
+  return zusammenfassung(zusammenfuehren(berichte), z, { wochen });
+}
+
+function schreibePlan(plan: Plan, umgebung: Umgebung): number {
   mkdirSync(umgebung.ausgabe, { recursive: true });
   writeFileSync(join(umgebung.ausgabe, "plan.json"), `${JSON.stringify(plan, null, 2)}\n`);
   console.log(JSON.stringify(plan));
   return 0;
 }
 
-function zusammenfassenOrdner(ordner: string, z: Zuordnung, umgebung: Umgebung): number {
+function planen(anzahl: number, z: Zuordnung, umgebung: Umgebung): number {
+  if (!Number.isInteger(anzahl) || anzahl < 1) throw new Abbruch(AUFRUF);
+  return schreibePlan(
+    planAus(z, anzahl, (pfad) => statSync(join(UNTERBAU, pfad)).size),
+    umgebung,
+  );
+}
+
+function planenDateien(datei: string, z: Zuordnung, umgebung: Umgebung): number {
+  let eingabe: string;
+  try {
+    eingabe = umgebung.lesen(datei);
+  } catch {
+    throw new Abbruch(`Dateiliste nicht lesbar: ${datei}\n${AUFRUF}`);
+  }
+  return schreibePlan(planAusDateien(z, eingabe), umgebung);
+}
+
+function zusammenfassenOrdner(ordner: string, gezielt: boolean, z: Zuordnung, umgebung: Umgebung): number {
   const berichte = readdirSync(ordner, { recursive: true })
     .map(String)
     .filter((pfad) => basename(pfad) === "mutation.json")
     .map((pfad) => JSON.parse(readFileSync(join(ordner, pfad), "utf8")) as Bericht);
-  const md = zusammenfassenAus(berichte, z);
+  const md = zusammenfassenAus(berichte, z, { wochen: !gezielt });
   mkdirSync(umgebung.ausgabe, { recursive: true });
   writeFileSync(join(umgebung.ausgabe, "zusammenfassung.md"), `${md}\n`);
   console.log(md);

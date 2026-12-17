@@ -8,7 +8,13 @@
 name: Mutation Testing (Wochenlauf)
 
 on:
-  workflow_dispatch: # manueller Lauf (gh workflow run)
+  workflow_dispatch: # manueller Lauf (gh workflow run); mit dateien nur diese Dateien, je Datei ein Job (Ticket #121)
+    inputs:
+      dateien:
+        description: "Dateien der Positivliste relativ zu llm-wiki/, kommagetrennt oder zeilenweise (leer: ganze Positivliste)"
+        required: false
+        default: ""
+        type: string
   schedule:
     - cron: "17 3 * * 0" # sonntags 03:17 UTC
 
@@ -29,6 +35,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
+      gezielt: ${{ steps.plan.outputs.gezielt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,9 +44,19 @@ jobs:
         uses: ./.github/actions/docker-hub-weg
       - uses: ./.github/actions/werkzeug-image
       - id: plan
-        name: Positivliste auf Shards verteilen
+        name: Positivliste auf Shards verteilen, bei Eingabe je genannter Datei
+        env:
+          DATEIEN: ${{ inputs.dateien }}
         run: |
-          ./brain mutation --plan 8
+          mkdir -p .brain/mutation
+          if [ -n "$DATEIEN" ]; then
+            printf '%s' "$DATEIEN" > .brain/mutation/eingabe.txt
+            ./brain mutation --plan-dateien .brain/mutation/eingabe.txt
+            echo "gezielt=true" >> "$GITHUB_OUTPUT"
+          else
+            ./brain mutation --plan 8
+            echo "gezielt=false" >> "$GITHUB_OUTPUT"
+          fi
           echo "matrix=$(jq -c '.matrix' .brain/mutation/plan.json)" >> "$GITHUB_OUTPUT"
 
   shards:
@@ -95,7 +112,14 @@ jobs:
           pattern: mutation-shard-*
           path: .brain/mutation/shards
       - name: Zusammenfassung über alle Shards (überlebende Mutanten, tote Einträge)
-        run: ./brain mutation --zusammenfassen .brain/mutation/shards
+        env:
+          GEZIELT: ${{ needs.planen.outputs.gezielt }}
+        run: |
+          if [ "$GEZIELT" = "true" ]; then
+            ./brain mutation --zusammenfassen .brain/mutation/shards --gezielt
+          else
+            ./brain mutation --zusammenfassen .brain/mutation/shards
+          fi
       - name: In die Job-Zusammenfassung
         if: always()
         run: |
