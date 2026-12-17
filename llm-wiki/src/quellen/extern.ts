@@ -7,6 +7,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { Abbruch } from "../abbruch.ts";
 import { absolut } from "../wurzel.ts";
+import { bildePakete } from "./pakete.ts";
 import { type Register, externerOrt, istExtern, pruefsumme } from "./register.ts";
 
 export const EXTERNE_QUELLEN = ".local/externe-quellen.txt";
@@ -22,7 +23,9 @@ export type ExterneDatei = {
   ort: string;
 };
 
-type Eintrag = { name: string; pfad: string };
+export type Eintrag = { name: string; pfad: string; variante?: string };
+
+const VARIANTE = "variante-von:";
 
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -37,25 +40,56 @@ export function ladeEintraege(wurzel: string): Eintrag[] {
       if (text === "" || text.startsWith("#")) return;
       const leer = text.search(/\s/);
       const name = leer < 0 ? text : text.slice(0, leer);
-      const pfad = leer < 0 ? "" : text.slice(leer).trim();
+      let pfad = leer < 0 ? "" : text.slice(leer).trim();
+      let variante: string | undefined;
+      if (pfad.startsWith(VARIANTE)) {
+        const ende = pfad.search(/\s/);
+        variante = pfad.slice(VARIANTE.length, ende < 0 ? undefined : ende);
+        pfad = ende < 0 ? "" : pfad.slice(ende).trim();
+      }
       if (!NAME.test(name) || !isAbsolute(pfad)) {
         throw new Abbruch(
-          `${EXTERNE_QUELLEN}, Zeile ${i + 1}: erwartet „<name> <absoluter Pfad>“, name aus a-z, 0-9 und „-“.`,
+          `${EXTERNE_QUELLEN}, Zeile ${i + 1}: erwartet „<name> [variante-von:<name>] <absoluter Pfad>“, name aus a-z, 0-9 und „-“.`,
           2,
         );
       }
       if (eintraege.some((e) => e.name === name)) {
         throw new Abbruch(`${EXTERNE_QUELLEN}, Zeile ${i + 1}: Name „${name}“ ist doppelt.`, 2);
       }
-      eintraege.push({ name, pfad });
+      eintraege.push({ name, pfad, ...(variante === undefined ? {} : { variante }) });
     });
+  pruefeVarianten(eintraege);
   return eintraege;
+}
+
+/** Varianten: Der Haupteintrag muss vorher stehen, keine Variante sein; beide müssen Dateien sein (kein Ordner). */
+function pruefeVarianten(eintraege: Eintrag[]): void {
+  eintraege.forEach((e, i) => {
+    if (e.variante === undefined) return;
+    const haupt = eintraege.slice(0, i).find((h) => h.name === e.variante);
+    if (!haupt || haupt.variante !== undefined) {
+      throw new Abbruch(
+        `${EXTERNE_QUELLEN}: „${e.name}“ ist Variante von „${e.variante}“; der Haupteintrag muss weiter oben stehen und selbst keine Variante sein.`,
+        2,
+      );
+    }
+    for (const x of [e, haupt]) {
+      if (existsSync(x.pfad) && !statSync(x.pfad).isFile()) {
+        throw new Abbruch(
+          `${EXTERNE_QUELLEN}: „${x.name}“ gehört zu einem Paket und muss eine Datei sein, kein Ordner.`,
+          2,
+        );
+      }
+    }
+  });
 }
 
 /** Alle Dateien der externen Einträge, nur gelesen. Versteckte Dateien und Office-Sperrdateien (~$…) fallen weg. */
 export function externeDateien(wurzel: string): ExterneDatei[] {
   const gefunden: ExterneDatei[] = [];
-  for (const { name, pfad } of ladeEintraege(wurzel)) {
+  const eintraege = ladeEintraege(wurzel);
+  const keineQuelle = new Set(bildePakete(eintraege).flatMap((p) => p.varianten));
+  for (const { name, pfad } of eintraege) {
     if (!existsSync(pfad))
       throw new Abbruch(
         `Externe Quelle „${name}“ (${pfad}) ist im Container nicht eingehängt. Existiert der Pfad auf dem Rechner, ` +
@@ -64,6 +98,7 @@ export function externeDateien(wurzel: string): ExterneDatei[] {
         1,
       );
     if (statSync(pfad).isFile()) {
+      if (keineQuelle.has(name)) continue;
       gefunden.push({ pfad: externerOrt(name), name, original: pfad, ort: name });
       continue;
     }

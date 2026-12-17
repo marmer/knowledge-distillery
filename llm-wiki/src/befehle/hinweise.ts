@@ -9,6 +9,7 @@ import { deckungVeraltet } from "../hinweise/deckung-veraltet.ts";
 import { diagrammOhneTabelle } from "../hinweise/diagramm-ohne-tabelle.ts";
 import { herkunftNichtAufloesbar } from "../hinweise/herkunft-nicht-aufloesbar.ts";
 import { herkunftUnbekannt } from "../hinweise/herkunft-unbekannt.ts";
+import { paketBesteNichtIngestiert, varianteOhneHauptdatei } from "../hinweise/paket.ts";
 import { staleAfter } from "../hinweise/stale-after.ts";
 import { verwaist } from "../hinweise/verwaist.ts";
 import { zielStandVeraltet } from "../hinweise/ziel-stand-veraltet.ts";
@@ -21,6 +22,8 @@ const HINWEISSUCHEN: Hinweissuche[] = [
   deckungVeraltet,
   herkunftUnbekannt,
   herkunftNichtAufloesbar,
+  varianteOhneHauptdatei,
+  paketBesteNichtIngestiert,
   zielStandVeraltet,
   bildlastig,
   diagrammOhneTabelle,
