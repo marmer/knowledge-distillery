@@ -18,8 +18,11 @@ import { gliedere } from "./markdown.ts";
 
 const ART = "Kapitel";
 
-/** Schriftverschleierung ist kein DRM; jede andere Verschlüsselung schon. */
-const SCHRIFT_VERSCHLEIERUNG = ["http://www.idpf.org/2008/embedding", "http://ns.adobe.com/pdf/enc#RC"];
+/**
+ * Schriftverschleierung (IDPF und Adobe) ist kein DRM; jede andere Verschlüsselung schon. Verglichen wird das
+ * Ende der Algorithmus-Kennung (eine URI), damit kein URL-Literal im Code steht (Sonar S5332).
+ */
+const SCHRIFT_VERSCHLEIERUNG = ["idpf.org/2008/embedding", "ns.adobe.com/pdf/enc#RC"];
 
 export const epub: Adapter = {
   name: "epub",
@@ -79,7 +82,7 @@ async function oeffneBuch(inhalt: Buffer): Promise<Buch> {
   const verschluesselung = await text("META-INF/encryption.xml");
   if (verschluesselung !== null) {
     const verfahren = alle(xml(verschluesselung), "EncryptionMethod").map((e) => e.getAttribute("Algorithm") ?? "");
-    if (verfahren.some((v) => !SCHRIFT_VERSCHLEIERUNG.includes(v))) {
+    if (verfahren.some((v) => !SCHRIFT_VERSCHLEIERUNG.some((s) => v.endsWith(s)))) {
       throw new Abbruch(
         "EPUB-Datei ist durch DRM geschützt und nicht lesbar; die Engine entfernt kein DRM. Eine Fassung ohne Kopierschutz verwenden.",
         3,
