@@ -8,13 +8,14 @@ import { altPfad, istStandard, ladeRegistryOderLeer, registryPfad } from "../reg
 
 type Zeile = { name: string; wurzel: string; titel?: string; port?: number; format?: number; hinweis?: string };
 
-export function liste(_wurzel: string, argumente: string[]): number {
+/** `alt`: Ort der Registry aus der Zeit vor ADR 0008 (Standard: im Engine-Klon); Tests nennen einen eigenen Ort. */
+export function liste(_wurzel: string, argumente: string[], alt: string = altPfad()): number {
   const json = argumente.includes("--json");
   if (argumente.some((a) => a !== "--json")) throw new Abbruch("Aufruf: ./brain liste [--json]");
 
-  if (istStandard() && !existsSync(registryPfad()) && existsSync(altPfad())) {
+  if (istStandard() && !existsSync(registryPfad()) && existsSync(alt)) {
     console.error(
-      `Hinweis: Registry am bisherigen Ort ${altPfad()} gefunden. ./brain einrichten im Brain-Ordner übernimmt sie nach ${registryPfad()} (ADR 0008).`,
+      `Hinweis: Registry am bisherigen Ort ${alt} gefunden. ./brain einrichten im Brain-Ordner übernimmt sie nach ${registryPfad()} (ADR 0008).`,
     );
   }
   const zeilen = ladeRegistryOderLeer().brains.map((eintrag): Zeile => {

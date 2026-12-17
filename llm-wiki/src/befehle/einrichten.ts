@@ -13,7 +13,8 @@ import { ENGINE } from "../wurzel.ts";
 export const ENGINE_DATEI = ".brain/engine.yaml";
 const IGNORIERT = ".brain/";
 
-export function einrichten(wurzel: string, argumente: string[]): number {
+/** `alt`: Ort der Registry aus der Zeit vor ADR 0008 (Standard: im Engine-Klon); Tests nennen einen eigenen Ort. */
+export function einrichten(wurzel: string, argumente: string[], alt?: string): number {
   const aufruf = "Aufruf: ./brain einrichten [--name <name>] [--port <port>] (über den Launcher des Brains)";
   const werte: Record<string, string> = {};
   for (let i = 0; i < argumente.length; i += 2) {
@@ -25,7 +26,7 @@ export function einrichten(wurzel: string, argumente: string[]): number {
   const portWunsch = werte["--port"] === undefined ? undefined : portArgument(werte["--port"]);
   const brain = oeffne(wurzel, "schreiben");
   if ("grund" in brain) throw new Abbruch(`Brain abgelehnt: ${brain.grund}`, 1);
-  registriere(wurzel, werte["--name"], true, undefined, portWunsch); // belegter Name oder kaputte Registry: vor dem Einrichten ablehnen
+  registriere(wurzel, werte["--name"], true, alt, portWunsch); // belegter Name oder kaputte Registry: vor dem Einrichten ablehnen
 
   mkdirSync(join(wurzel, ".brain"), { recursive: true });
   writeFileSync(join(wurzel, ENGINE_DATEI), `typ: pfad\npfad: ${ENGINE}\n`);
@@ -40,7 +41,7 @@ export function einrichten(wurzel: string, argumente: string[]): number {
   console.log(
     `Eingerichtet: Engine ${ENGINE}; Stubs geschrieben: ${stubs.geschrieben.length}, unverändert: ${stubs.unveraendert.length}.`,
   );
-  const registry = registriere(wurzel, werte["--name"], false, undefined, portWunsch);
+  const registry = registriere(wurzel, werte["--name"], false, alt, portWunsch);
   if (registry.portHinweis) console.log(registry.portHinweis);
   if (registry.uebernommen) {
     console.log(
