@@ -140,7 +140,28 @@ def test_ci_ok_laesst_echte_fehler_rot_werden(ergebnisse):
     assert r.returncode != 0
 
 
-BAUT_IMAGES = ("build-push-action", "werkzeug-image", "setup-qemu-action")
+BAUT_IMAGES = ("build-push-action", "werkzeug-image")
+
+
+def test_veroeffentlichung_baut_nur_linux_amd64_ohne_qemu():
+    # ADR 0010, Nachtrag Ticket #86: arm64 wird vorerst nicht angeboten; die Veröffentlichung baut nur linux/amd64.
+    schritte = _lade(PUBLISH)["jobs"]["publish"]["steps"]
+
+    assert not any("setup-qemu-action" in s.get("uses", "") for s in schritte), "kein QEMU mehr"
+    baut = [s for s in schritte if "build-push-action" in s.get("uses", "")]
+    assert [s["with"]["platforms"] for s in baut] == ["linux/amd64"]
+
+
+def test_kein_arm64_und_kein_qemu_in_workflows_und_aktionen():
+    dateien = [*WORKFLOWS.glob("*.yml"), *(ROOT / ".github" / "actions").glob("*/*")]
+    for datei in dateien:
+        text = datei.read_text(encoding="utf-8")
+        assert "linux/arm64" not in text, (
+            f"{datei.name}: arm64 ist nicht mehr Teil der Veröffentlichung"
+        )
+        assert "setup-qemu" not in text, (
+            f"{datei.name}: QEMU ist nicht mehr Teil der Veröffentlichung"
+        )
 
 
 def test_jeder_job_der_images_baut_waehlt_den_docker_hub_weg_vorher():

@@ -1,6 +1,7 @@
 # Image-Veröffentlichung (Ticket #31, ADR 0010 „Ergänzung: Image-Veröffentlichung auf GHCR“):
-# baut beide Images (llm-wiki = Werkzeug-Image von ./brain, brain-ui = Oberfläche) für
-# linux/amd64 und linux/arm64, veröffentlicht sie in die GitHub Container Registry (GHCR),
+# baut beide Images (llm-wiki = Werkzeug-Image von ./brain, brain-ui = Oberfläche) nur für
+# linux/amd64 (ADR 0010, Nachtrag Ticket #86: arm64 wird vorerst nicht angeboten, ohne QEMU),
+# veröffentlicht sie in die GitHub Container Registry (GHCR),
 # signiert sie mit cosign (keyless, GitHub-OIDC) und bescheinigt sie (Build-Provenance und
 # CycloneDX-SBOM, an das Image-Digest gebunden; Syft wie in image-scan.yml).
 # Veröffentlichung nur aus main (push), aus Release-Tags (release) und per Hand
@@ -83,21 +84,18 @@ jobs:
         uses: ./.github/actions/docker-hub-weg
         with:
           erzwungen: ${{ inputs.erzwungen }}
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-        with:
-          image: ${{ steps.hub.outputs.qemu_image }}
       - name: Anmeldung an GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Image bauen und veröffentlichen (linux/amd64, linux/arm64)
+      - name: Image bauen und veröffentlichen (linux/amd64)
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.image }}
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: true
           tags: ${{ steps.ziel.outputs.tags }}
           cache-from: type=gha,scope=${{ matrix.image }}

@@ -186,6 +186,7 @@ Alle Werkzeuge laufen über `./brain` im Container; beim ersten Aufruf wird das 
 ```
 
 - **Container** (ADR 0005): TypeScript läuft direkt mit Node. `./brain test` und `./brain typecheck` nehmen das Image `llm-wiki-werkzeug-test` (Stufe `test`, mit TypeScript), alle übrigen Befehle das schlankere Laufzeit-Image `llm-wiki-werkzeug` (Stufe `werkzeug`, ohne TypeScript; Veröffentlichung und Scan). Das Tag hängt nur an `Dockerfile`, `package.json` und Lockfile; der Quellcode wird eingehängt, nicht kopiert.
+- **Plattformen** (ADR 0010, Nachtrag Ticket #86): Die veröffentlichten Images in GHCR gibt es nur für `linux/amd64`. Auf arm64-Rechnern (z. B. Apple Silicon) baut `./brain` das Werkzeug-Image lokal und nativ; ein Pull des veröffentlichten Images läuft dort nur mit Emulation (QEMU/binfmt, bei Docker Desktop eingebaut).
 - **Eine Nahtstelle** (ADR 0002): Skills und Tests rufen Werkzeuglogik nur über `./brain` auf. Daneben sind nur `git` und `date -u` direkt erlaubt.
 - **Abgeleitete Seiten** (ADR 0004): `index.md` (bei großen Bereichen auch die Unter-Indizes) und `pruefkorb.md` erzeugt `./brain aufbereiten`; `pruefen` meldet, wenn sie veraltet sind.
 

@@ -48,7 +48,7 @@ Dieser Abschnitt ergänzt die Veröffentlichung der gebauten Images; er steht be
 - **Nur GHCR, ein Namensschema.** Beide Images (`llm-wiki` = Werkzeug-Image von `./brain`, `brain-ui` = Oberfläche) werden in die GitHub Container Registry veröffentlicht: `ghcr.io/marmer/knowledge-distillery/<image>`. Das Repo-Stück entspricht `GITHUB_REPOSITORY` (in Kleinbuchstaben), das Image-Stück dem Ordnernamen des Dockerfiles. Docker Hub bleibt weg: Es gibt keine Docker-Hub-Zugangsdaten für dieses Repo, und ein zweites Registry-Abbild ohne Consumer kostet nur Pflege und Zugangsverwaltung. GHCR bringt die nötige Anbindung ohnehin mit: Anmeldung über das `GITHUB_TOKEN` des Laufs, cosign keyless über GitHub-OIDC, Attestationen über die GitHub-API.
 - **Eigener Workflow `.github/workflows/publish.yml`, nicht Teil von `ci-ok`.** Trigger: `push` auf `main` (das Mergeen ist über `ci-ok` bereits geprüft, die Veröffentlichung folgt dem Merge), `release: published` und `workflow_dispatch`. Bewusst kein `pull_request`-Trigger: Pull Requests (auch aus Forks) veröffentlichen nie. Der Workflow erbt die Pins der übrigen Pipeline (Checkout, BuildKit, Build-Push) und prüft die Images nicht neu — das übernimmt `image-scan`.
 - **Tagging.** Jede Veröffentlichung erhält den vollständigen Commit-SHA (unveränderliche Referenz, wie im `images`-Job von `ci.yml`). Dazu ein Weiter-Tag: ein Push auf `main` setzt `latest`; ein Release (`release: published`) setzt zusätzlich seinen Release-Tag (`latest` folgt `main`, nicht Releases). Ein `workflow_dispatch`-Lauf erhält nur `test-<run_id>` (nie `latest`, nie den SHA) und dient zum Testen des Workflows; die Test-Tags werden danach gelöscht (siehe Wartungspunkte).
-- **Multi-Arch: `linux/amd64` und `linux/arm64`.** Ein buildx-Lauf pro Image baut beide Architekturen (QEMU auf dem Standard-Runner; beide Images basieren auf `node:26.14.0-slim`, das multi-arch vorliegt). Die Laufzeit misst der erste Veröffentlichungslauf auf `main` (QEMU-Emulation von `linux/arm64` ist der Kostenfaktor) und bleibt im Rahmen des 90-Minuten-Timeouts des Jobs. Bewusst keine nativen ARM-Runner: Sie würden die Prüfung auf zwei Läufe plus Manifest-Zusammenführung spalten und die Pipeline von der Runner-Verfügbarkeit abhängig machen; QEMU kostet Laufzeit, hält aber einen Lauf und ein Tag-Schema pro Image.
+- **Multi-Arch: `linux/amd64` und `linux/arm64`.** *(Geändert durch Nachtrag Ticket #86: die Veröffentlichung baut nur noch `linux/amd64`, ohne QEMU.)* Ein buildx-Lauf pro Image baut beide Architekturen (QEMU auf dem Standard-Runner; beide Images basieren auf `node:26.14.0-slim`, das multi-arch vorliegt). Die Laufzeit misst der erste Veröffentlichungslauf auf `main` (QEMU-Emulation von `linux/arm64` ist der Kostenfaktor) und bleibt im Rahmen des 90-Minuten-Timeouts des Jobs. Bewusst keine nativen ARM-Runner: Sie würden die Prüfung auf zwei Läufe plus Manifest-Zusammenführung spalten und die Pipeline von der Runner-Verfügbarkeit abhängig machen; QEMU kostet Laufzeit, hält aber einen Lauf und ein Tag-Schema pro Image.
 - **Signatur und Attestationen je Image.** Die Signatur erzeugt `cosign sign` (keyless, OIDC-Issuer `https://token.actions.githubusercontent.com`, Eintrag im Rekor-Transparency-Log) auf das Digest der Manifest-Liste. Zwei Attestationen werden an dasselbe Image-Digest gebunden und in GHCR abgelegt (`push-to-registry`): die Build-Provenance (SLSA, `actions/attest-build-provenance`) und die CycloneDX-SBOM (`actions/attest` mit `sbom-path`). Die SBOM erzeugt Syft direkt gegen die Registry-Referenz (Multi-Arch lässt sich nicht in den lokalen Daemon laden), mit demselben gepinnten Syft-Image wie `image-scan.yml`; sie liegt zusätzlich als Artefakt vor (90 Tage auf `main`, sonst 7). Verifikation: `cosign verify` und `cosign verify-attestation` gegen das Image-Digest (Befehle im Workflow-Kommentar und im README).
 - **Badges: Navigation und Status, keine Größen- oder Versions-Badges.** Das README verlinkt je Image die GHCR-Package-Seite (dort stehen Versionen und Größen) und zeigt den Status des Veröffentlichungs-Workflows auf `main`. Dynamische Badge-Dienste (shields.io) haben keine GHCR-Anbindung, die GitHub-Packages-API verlangt auch für öffentliche Pakete ein Token, und eine selbst aktualisierte Badge-Datei würde einen zweiten Repo- oder Gist-Unterbau nötig machen — für dieses Repo nicht gerechtfertigt. Der Teil „Image-Größe“ ist damit bewusst nicht als Badge, sondern als Link darstellbar.
 - **Rechte und Concurrency.** Job-Rechte: `contents: read`, `packages: write` (Push von Image, Signatur und Attestationen), `id-token: write` (keyless), `attestations: write` (GitHub-Attestations-API). `concurrency` gruppiert nach Workflow und Ref, `cancel-in-progress: false`: Ein Veröffentlichungslauf wird mitten im Push nicht unterbrochen (sonst tags ohne Signatur), überholte Läufe warten.
@@ -62,7 +62,7 @@ Dieser Abschnitt ergänzt die Veröffentlichung der gebauten Images; er steht be
 ### Erwogene Alternativen
 
 - **Docker Hub zusätzlich:** verworfen (keine Zugangsdaten; kein Consumer; doppelte Pflege).
-- **Nur `linux/amd64`:** verworfen. Die Basis-Images sind multi-arch, der Build mit QEMU funktioniert; die Laufzeit (im ersten Lauf gemessen) bleibt im Rahmen.
+- **Nur `linux/amd64`:** zunächst verworfen (Basis-Images sind multi-arch, der Build mit QEMU schien machbar). *Durch Nachtrag Ticket #86 gewählt; siehe dort.*
 - **buildx-eigene `provenance`/`sbom`-Attestationen beim Build:** verworfen. Sie hingen an BuildKit und wären ohne GitHub-OIDC-Signatur nur schwer zu verifizieren; die Attestationen über `actions/attest` sind keyless signiert und mit `cosign verify-attestation` prüfbar.
 - **Größen-/Versions-Badge über selbst gepflegte Badge-JSON:** verworfen (Zweitrepo/Gist-Unterbau, Push-Schutz auf `main`; siehe Entscheidung oben).
 
@@ -118,7 +118,7 @@ Mutation Testing (Stryker) läuft als eigener, nur meldender Workflow und ist ni
 
 ### Wartungspunkte
 
-- **Digests pflegen:** Probe (`alpine:3.23`), Builder-Image (`moby/buildkit:buildx-stable-1`) und QEMU-Image (`tonistiigi/binfmt:latest`) sind gepinnt. Bei einem Wechsel `waehle-weg.sh` und diesen Abschnitt gemeinsam ändern; die Tests prüfen nur das Format.
+- **Digests pflegen:** Probe (`alpine:3.23`) und Builder-Image (`moby/buildkit:buildx-stable-1`) sind gepinnt (das QEMU-Image entfiel mit Nachtrag Ticket #86). Bei einem Wechsel `waehle-weg.sh` und diesen Abschnitt gemeinsam ändern; die Tests prüfen nur das Format.
 - **Anmeldung der Runner:** Sie bleibt bestehen. Ob sie ganz entfällt, ist eine Entscheidung des Eigentümers (Rückbau-Punkt 4 aus Ticket #95). Solange Docker Hub sie ablehnt, zieht der Weg 2 bzw. 3, mit Warnung in jedem Lauf.
 - **Plain `docker pull`/`docker run` von Docker-Hub-Images:** Der Spiegelweg leitet nur Buildx und `docker build` um. Ein neuer Job mit reinem `docker run` eines Docker-Hub-Images braucht eine eigene Prüfung (oder den Weg 3).
 
@@ -132,3 +132,27 @@ Mutation Testing (Stryker) läuft als eigener, nur meldender Workflow und ist ni
 
 - Der Spiegel `mirror.gcr.io` wird Teil der Lieferkette der Images (Basis-Images per Digest, anonym gezogen); der Digest der Basis-Images bleibt die Prüfgrundlage.
 - Jeder Lauf nennt seinen Weg im Log (`::notice::Docker-Hub-Weg: …`); ein Ersatzweg ist im Lauf als Warnung sichtbar.
+
+## Nachtrag (Ticket #86): Veröffentlichung nur für linux/amd64
+
+Dieser Nachtrag ändert die Entscheidung „Multi-Arch: `linux/amd64` und `linux/arm64`“ aus der Ergänzung zu Ticket #31 (dort als geändert gekennzeichnet). Alle übrigen Entscheidungen dieses ADR bleiben.
+
+### Entscheidung
+
+- **Nur `linux/amd64`.** `publish.yml` baut beide Images nur für `linux/amd64`. Es gibt keinen QEMU-Schritt mehr (kein `docker/setup-qemu-action`, keine binfmt-Ausgabe der Aktion `docker-hub-weg`).
+- **arm64 wird vorerst nicht angeboten.** Anlass ist der Befund aus Ticket #86: Der arm64-Schritt unter QEMU brach in zwei von zehn real gelaufenen Läufen mit SIGILL (Exit 132) ab, bei unverändertem Dockerfile. Eine Wiederholung als Lösung kommt nicht in Frage; die Entscheidung trifft der Eigentümer.
+
+### Folgen
+
+- **Für ARM-Nutzer (Apple Silicon, ARM-Server):** Das veröffentlichte Image gibt es nur als amd64. Ein `docker pull` auf arm64 findet ohne Emulation kein passendes Image. Mit Emulation (QEMU/binfmt, bei Docker Desktop eingebaut) läuft das amd64-Image, aber langsamer.
+- **`./brain` baut lokal:** Das Werkzeug-Image entsteht beim ersten Aufruf aus dem Dockerfile. Auf arm64 baut es nativ, weil das Basis-Image `node:26.14.0-slim` multi-arch ist. Das ist der Weg für ARM-Rechner ohne Emulation.
+- **Keine Abhängigkeit von arm64 im Repo:** Geprüft in Ticket #86 (`brain`, `startBrainUI.sh`, Compose-Datei und Dockerfiles): keine `--platform`-Angaben, keine architekturabhängigen Downloads, keine Abhängigkeit von einem arm64-Image.
+- **Wieder aufnehmen nur per eigenem Ticket.** Der naheliegende Weg wäre ein nativer Runner `ubuntu-24.04-arm` je Architektur mit Zusammenführung der Manifest-Liste; Signatur und Attestationen würden dann am Index-Digest hängen. Das ist nicht entschieden.
+- **Digest-Pflege:** Das QEMU-Image (`tonistiigi/binfmt`) entfällt als gepinnter Wert.
+
+### Erwogene Alternativen
+
+- **arm64 unter QEMU beibehalten und Fehlschläge wiederholen:** verworfen. Der Fehler ist nicht zuverlässig reproduzierbar und Wiederholungen wären keine Ursache-Behebung.
+- **Nur den Node-Schritt nativ holen (`npm ci --cpu=arm64` in einer Build-Stufe):** nicht gewählt. Die übrigen Node-Schritte blieben unter QEMU, der Befund bliebe also im Kern bestehen.
+- **Native arm64-Runner jetzt:** vom Eigentümer zurückgestellt; nicht Teil dieses Nachtrags.
+
