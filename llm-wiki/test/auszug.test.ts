@@ -520,3 +520,21 @@ test("auszug --stelle mit unbekannter Stelle → klare Meldung mit Verweis auf -
   assert.match(r.stderr, /Abschnitt 9/);
   assert.match(r.stderr, /--stellen/);
 });
+
+test("auszug --stelle --ohne-unterstellen → nur eigener Text der Stelle; ohne Option wie bisher", () => {
+  const repo = neuesRepo({ "raw/workshop.md": QUELLE });
+  brainCliJson(repo, "fassungen");
+
+  const r = brainCli(repo, "auszug", "workshop", "--stelle", "Abschnitt 1", "--ohne-unterstellen");
+
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(r.stdout.match(/^\[Stelle: .*\]$/gm), ["[Stelle: Abschnitt 1 – Workshop]"]);
+  assert.doesNotMatch(r.stdout, /Ziel A|Am 3\. März/);
+  const mit = brainCli(repo, "auszug", "workshop", "--stelle", "Abschnitt 1");
+  assert.equal(mit.stdout.match(/^\[Stelle: .*\]$/gm)?.length, 3);
+  const unbekannt = brainCli(repo, "auszug", "workshop", "--stelle", "Abschnitt 9", "--ohne-unterstellen");
+  assert.notEqual(unbekannt.code, 0);
+  const falsch = brainCli(repo, "auszug", "workshop", "--stellen", "--ohne-unterstellen");
+  assert.notEqual(falsch.code, 0);
+  assert.match(falsch.stderr, /Aufruf/);
+});

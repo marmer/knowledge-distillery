@@ -1,23 +1,25 @@
 // ./brain auszug <fassung|quelle>: Markdown-Auszug mit Stellenmarken, einmal je Fassung erzeugt.
 // Gibt den Pfad des Auszugs aus (relativ zur Wurzel).
 // Für große Quellen (abschnittsweise lesen): `--stellen` gibt die Stellenliste mit der Größe je Stelle
-// als JSON aus, `--stelle <stelle>` nur den Text einer Stelle samt Unterstellen und ihren Marken.
+// als JSON aus, `--stelle <stelle>` nur den Text einer Stelle samt Unterstellen und ihren Marken
+// (mit `--ohne-unterstellen` nur der eigene Text der Stelle bis zur nächsten Marke).
 import { readFileSync } from "node:fs";
 import { Abbruch } from "../abbruch.ts";
 import { absolut } from "../wurzel.ts";
 import { aehnlichMeldung, aehnliche } from "../auszug/aehnlich.ts";
 import { erzeugeAuszug } from "../auszug/erzeugen.ts";
 import { bildlastigOffen } from "../auszug/bildlastig.ts";
-import { markeVon, stelleMitUnterstellen, zerlege } from "../auszug/stellen.ts";
+import { markeVon, stelleMitUnterstellen, stelleOhneUnterstellen, zerlege } from "../auszug/stellen.ts";
 import { type Fassung, type Quelle, ladeRegister, letzteFassung } from "../quellen/register.ts";
 
-const AUFRUF = "Aufruf: ./brain auszug <fassung|quelle> [--stellen | --stelle <stelle>]";
+const AUFRUF = "Aufruf: ./brain auszug <fassung|quelle> [--stellen | --stelle <stelle> [--ohne-unterstellen]]";
 
 export async function auszug(wurzel: string, argumente: string[]): Promise<number> {
   const [angabe, schalter, stelle, ...rest] = argumente;
+  const ohneUnter = schalter === "--stelle" && rest.length === 1 && rest[0] === "--ohne-unterstellen";
   const gueltig =
     angabe !== undefined &&
-    rest.length === 0 &&
+    (rest.length === 0 || ohneUnter) &&
     (schalter === undefined ||
       (schalter === "--stellen" && stelle === undefined) ||
       (schalter === "--stelle" && !!stelle));
@@ -51,7 +53,7 @@ export async function auszug(wurzel: string, argumente: string[]): Promise<numbe
     return 0;
   }
   if (schalter === "--stelle") {
-    const auswahl = stelleMitUnterstellen(zerlege(text), stelle);
+    const auswahl = (ohneUnter ? stelleOhneUnterstellen : stelleMitUnterstellen)(zerlege(text), stelle);
     if (!auswahl) {
       throw new Abbruch(
         `Stelle „${stelle}“ fehlt im Auszug ${ziel}. Vorhandene Stellen: ./brain auszug ${angabe} --stellen`,
