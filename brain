@@ -109,12 +109,13 @@ gesetzt). Nur typecheck, stil, test und mutation betreffen die Engine selbst und
                        (.githooks/pre-commit) ruft es auf den gestageten Dateien auf, ./brain aktiviert
                        ihn beim ersten Aufruf im Klon selbst (core.hooksPath), Rückbau:
                        git config --unset core.hooksPath
-  mutation (--wochen | --aus <datei> | <datei>…) [--inkrementell]
+  mutation (--wochen | --aus <datei> | <datei>…) [--inkrementell [--voll]]
                        Mutation Testing mit Stryker (ADR 0011), nur meldend: mutiert die Positivliste aus
                        llm-wiki/test-stryker-mapping.json, alle (--wochen), die in der Liste <datei> genannten
                        (--aus: Zeilen wie git diff --name-only, andere zählen nicht) oder die genannten Dateien
                        (relativ zu llm-wiki/); --inkrementell nutzt die
-                       Ergebnisse des letzten Laufs unter .brain/mutation. Ergebnis: .brain/mutation/bericht.html,
+                       Ergebnisse des letzten Laufs unter .brain/mutation; --voll (mit --inkrementell) misst alle
+                       Mutanten neu und ersetzt den Zwischenstand. Ergebnis: .brain/mutation/bericht.html,
                        mutation.json und zusammenfassung.md (überlebende Mutanten; mit --wochen tote Einträge).
                        Exit-Code 0 auch bei überlebenden Mutanten; ohne geänderte Datei der Positivliste
                        läuft nichts (Exit-Code 0)

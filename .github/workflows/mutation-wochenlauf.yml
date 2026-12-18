@@ -7,6 +7,12 @@
 # und per Mail an den Eigentümer des Repos (Standard-Benachrichtigung).
 # Sperrklinke (ADR 0011, Ticket #120): der Job zusammenfassen vergleicht je Datei mit llm-wiki/mutation-basis.json und
 # meldet Rückgänge nur als Warnung (::warning::, Abschnitt in der Zusammenfassung); kein Fehler, kein Gate.
+# Zeitlimit je Datei (Ticket #168): der Shard startet jede Datei einzeln unter `timeout`. Reißt eine Datei das Limit,
+# ist sie ein Fund in der Zusammenfassung, und der Shard läuft mit der nächsten Datei weiter. Laufzeit je Datei steht
+# in laufzeit.tsv und in der Zusammenfassung.
+# Stryker-Zwischenstand (Ticket #168): sonntags läuft der Lauf inkrementell (Zwischenstand aus dem Actions-Cache je
+# Shard); am 1. eines Monats und per Handlauf mit voll=true läuft er ohne Zwischenstand (Stryker --force), damit
+# veraltete Ergebnisse nicht weitergetragen werden. Nur der volle Lauf schreibt die Basis der Sperrklinke.
 name: Mutation Testing (Wochenlauf)
 
 on:
@@ -17,8 +23,14 @@ on:
         required: false
         default: ""
         type: string
+      voll:
+        description: "Voller Lauf ohne Stryker-Zwischenstand (true); sonst inkrementell aus dem Cache"
+        required: false
+        default: false
+        type: boolean
   schedule:
-    - cron: "17 3 * * 0" # sonntags 03:17 UTC
+    - cron: "17 3 * * 0" # sonntags 03:17 UTC, inkrementell
+    - cron: "17 3 1 * *" # am 1. eines Monats 03:17 UTC, voll (ohne Zwischenstand, Ticket #168)
 
 permissions:
   contents: read
@@ -38,6 +50,7 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       gezielt: ${{ steps.plan.outputs.gezielt }}
+      inkrementell: ${{ steps.plan.outputs.inkrementell }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,6 +62,7 @@ jobs:
         name: Positivliste auf Shards verteilen, bei Eingabe je genannter Datei
         env:
           DATEIEN: ${{ inputs.dateien }}
+          VOLL: ${{ inputs.voll || (github.event_name == 'schedule' && github.event.schedule == '17 3 1 * *') }}
         run: |
           mkdir -p .brain/mutation
           if [ -n "$DATEIEN" ]; then
@@ -60,12 +74,18 @@ jobs:
             echo "gezielt=false" >> "$GITHUB_OUTPUT"
           fi
           echo "matrix=$(jq -c '.matrix' .brain/mutation/plan.json)" >> "$GITHUB_OUTPUT"
+          if [ "$VOLL" = "true" ]; then
+            echo "inkrementell=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "inkrementell=true" >> "$GITHUB_OUTPUT"
+          fi
 
   shards:
     name: shard ${{ matrix.shard.nr }}
     needs: planen
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # Je Datei ein Zeitlimit von 30 min (Ticket #168); ein Shard mit fünf Dateien an der Grenze braucht 150 min.
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
@@ -84,8 +104,65 @@ jobs:
         run: |
           mkdir -p .brain/mutation
           printf '%s' "$DATEIEN" | jq -r '.[]' > .brain/mutation/shard.txt
-      - name: Mutation Testing über den Shard (meldend)
-        run: ./brain mutation --aus .brain/mutation/shard.txt
+      # Stryker-Zwischenstand (Ticket #168): je Shard ein eigener Schlüssel, denn der Stand eines Shards enthält nur
+      # dessen Dateien. Wiederhergestellt wird der jüngste Stand mit gleicher Zuordnung, Stryker-Konfiguration und
+      # Lockfile; Quellen und Tests sind nicht Teil des Wiederherstellungs-Schlüssels, Stryker erkennt deren Änderungen
+      # selbst (Mutanten mit geänderter Stelle werden neu gemessen). Der Schlüssel zum Speichern trägt zusätzlich den
+      # Hash von Quellen und Tests, damit man ihn zuordnen kann.
+      - name: Stryker-Zwischenstand des Shards holen
+        if: needs.planen.outputs.inkrementell == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .brain/mutation/incremental.json
+          key: stryker-wochen-${{ hashFiles('llm-wiki/test-stryker-mapping.json', 'llm-wiki/stryker.config.mjs', 'llm-wiki/package-lock.json') }}-shard-${{ matrix.shard.nr }}-${{ hashFiles('llm-wiki/src/**/*.ts', 'llm-wiki/test/**/*.ts') }}-${{ github.run_id }}
+          restore-keys: stryker-wochen-${{ hashFiles('llm-wiki/test-stryker-mapping.json', 'llm-wiki/stryker.config.mjs', 'llm-wiki/package-lock.json') }}-shard-${{ matrix.shard.nr }}-
+      - name: Mutation Testing je Datei mit Zeitlimit (meldend)
+        env:
+          INKREMENTELL: ${{ needs.planen.outputs.inkrementell }}
+          ZEITLIMIT: "1800"
+        run: |
+          mkdir -p .brain/mutation/teil
+          : > .brain/mutation/laufzeit.tsv
+          if [ "$INKREMENTELL" = "true" ]; then
+            modus=(--inkrementell)
+          else
+            modus=(--inkrementell --voll)
+          fi
+          nr=0
+          while IFS= read -r eintrag; do
+            [ -n "$eintrag" ] || continue
+            nr=$((nr + 1))
+            # Die Matrix nennt Dateien mit dem Präfix llm-wiki/; ./brain mutation erwartet sie relativ dazu.
+            datei="${eintrag#llm-wiki/}"
+            teil=".brain/mutation/teil/$nr"
+            mkdir -p "$teil"
+            start=$(date +%s)
+            status=0
+            timeout --kill-after=60 "$ZEITLIMIT" ./brain mutation "${modus[@]}" "$datei" < /dev/null > "$teil/stryker.log" 2>&1 || status=$?
+            ende=$(date +%s)
+            case "$status" in
+              0) ergebnis=ok ;;
+              124 | 137) ergebnis=zeitlimit ;;
+              *) ergebnis=fehler ;;
+            esac
+            if [ "$ergebnis" != ok ]; then
+              # timeout beendet nur den Aufruf, nicht den Container des Laufs: den Rest räumen, damit er die nächste Datei nicht bremst.
+              docker ps --format '{{.ID}} {{.Image}}' | awk '/llm-wiki-werkzeug/ {print $1}' | xargs -r docker kill > /dev/null 2>&1 || true
+              echo "::warning::$datei: $ergebnis (Exit $status)"
+            fi
+            for datei_ausgabe in mutation.json zusammenfassung.md bericht.html; do
+              if [ -f ".brain/mutation/$datei_ausgabe" ]; then
+                mv ".brain/mutation/$datei_ausgabe" "$teil/$datei_ausgabe"
+              fi
+            done
+            printf '%s\t%s\t%s\t%s\n' "$datei" "$((ende - start))" "$ergebnis" "$status" >> .brain/mutation/laufzeit.tsv
+          done < .brain/mutation/shard.txt
+      - name: Stryker-Zwischenstand des Shards speichern
+        if: always() && hashFiles('.brain/mutation/incremental.json') != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .brain/mutation/incremental.json
+          key: stryker-wochen-${{ hashFiles('llm-wiki/test-stryker-mapping.json', 'llm-wiki/stryker.config.mjs', 'llm-wiki/package-lock.json') }}-shard-${{ matrix.shard.nr }}-${{ hashFiles('llm-wiki/src/**/*.ts', 'llm-wiki/test/**/*.ts') }}-${{ github.run_id }}
       - name: Bericht des Shards als Artifact
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -113,15 +190,15 @@ jobs:
         with:
           pattern: mutation-shard-*
           path: .brain/mutation/shards
-      - name: Zusammenfassung über alle Shards (überlebende Mutanten, tote Einträge)
+      - name: Zusammenfassung über alle Shards (überlebende Mutanten, tote Einträge, Laufzeiten)
         env:
           GEZIELT: ${{ needs.planen.outputs.gezielt }}
+          INKREMENTELL: ${{ needs.planen.outputs.inkrementell }}
         run: |
-          if [ "$GEZIELT" = "true" ]; then
-            ./brain mutation --zusammenfassen .brain/mutation/shards --gezielt
-          else
-            ./brain mutation --zusammenfassen .brain/mutation/shards
-          fi
+          flags=()
+          if [ "$GEZIELT" = "true" ]; then flags+=(--gezielt); fi
+          if [ "$INKREMENTELL" = "true" ]; then flags+=(--inkrementell); fi
+          ./brain mutation --zusammenfassen .brain/mutation/shards ${flags[@]+"${flags[@]}"}
       - name: In die Job-Zusammenfassung
         if: always()
         run: |
