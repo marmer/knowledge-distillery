@@ -22,6 +22,10 @@ Stryker hat keinen Runner für `node --test`. Der Command-Runner geht, kennt abe
 10. **Zwei technische Umgehungen, mit Begründung.** (a) `tsconfigFile` zeigt auf einen nicht vorhandenen Namen: Stryker schreibt die tsconfig nur um, wenn sie `extends` oder `references` hat, und dafür lädt es die TypeScript-JS-API, die TypeScript 7 nicht mehr bietet. (b) `ignorePatterns` schließt die Verzeichnis-Symlinks der Skill-Stubs in den Fixtures aus, weil Stryker sie nicht kopieren kann; die eine Datei, die darauf zugreift (`skill-stubs.ts`), ist deshalb ausgeschlossen (mit Begründung in der Zuordnung).
 11. **Parallelität.** `stryker.config.mjs` setzt `concurrency: 2` (Commit 979a903, Ticket #157). Ticket #45 nannte früher 4 Worker; dieser ADR nennt den heutigen Stand.
 
+12. **Sperrklinke statt fester Zahl (Ticket #120).** Keine Score-Schwelle, sondern eine Sperrklinke: Der Score je Datei darf gegenüber der letzten Messung nicht sinken. Die Basis ist die Messung je Datei des letzten vollen Wochenlaufs auf main, versioniert in `llm-wiki/mutation-basis.json` (je Datei `gewertet` und `erkannt`, Schlüssel relativ zu `llm-wiki/`). Der Vergleich läuft im Job `zusammenfassen` über `./brain mutation --zusammenfassen`: Jede Datei unter der Basis erscheint als `::warning::` im Log und im Abschnitt „Score unter der letzten Messung“ der Zusammenfassung, mit beiden Scores. Der Vergleich ist exakt über Ganzzahlen (erkannt/gewertet), ohne Rundung. Dateien mit weniger als 30 gewerteten Mutanten, in der Basis oder im Lauf, sind ausgenommen: Dort verschiebt eine Mutante den Score um mehr als 3 Punkte, das ist Rauschen. Nur Warnung: Der Lauf bleibt grün, `ci-ok` ist davon nicht berührt. Die Basis-Datei kommt aus dem Artifact `mutation-zusammenfassung` (`basis.json`) des vollen Wochenlaufs auf main und wird per Pull Request ersetzt. Die Latte steigt damit nur über einen nachvollziehbaren Commit.
+
+    **Warum eine versionierte Datei und kein Artifact-Vergleich:** Ein Vergleich gegen das Artifact des letzten erfolgreichen Laufs bräuchte `actions: read`, eine Suche nach der Run-ID und hat ein Ablaufdatum (30 Tage); er ließe sich nur in CI prüfen. Die Datei dagegen ist im Repo prüfbar (der Vergleich läuft mit synthetischen Daten in `./brain test`), ihre Änderung geht durch den Pull Request, und Basis und Code liegen im selben Stand. Der Preis: Die Basis wird nachgezogen, nicht automatisch. Bleibt das aus, vergleicht der Lauf gegen eine ältere Messung; die Warnung ist dann zu streng oder zu milde, nie ein Fehler.
+
 ## Erwogene Alternativen
 
 - **Stryker mit `perTest`-Zuordnung über Coverage:** nicht verfügbar für `node --test` (kein Runner); ein eigener Coverage-Weg wäre mehr Unterbau als der Nutzen.
@@ -34,6 +38,7 @@ Stryker hat keinen Runner für `node --test`. Der Command-Runner geht, kennt abe
 - **Positivliste erweitern** nur nach einer Probemessung (Laufzeit und Ausbeute); neue Dateien verlangen eine Zuordnung oder einen begründeten Ausschluss, der Zwangs-Test erzwingt das.
 - **Tote Einträge** (Wochenlauf) sind Mappings, deren Testdateien nichts mehr prüfen: Zuordnung korrigieren oder die Datei ausschließen.
 - **Stryker-Version** exakt gepinnt (Lockfile). Ein Versionssprung prüft die Zuordnung und die beiden Umgehungen aus Entscheidung 10 neu (TypeScript-7-API, Verzeichnis-Symlinks).
+- **Basis der Sperrklinke** (`llm-wiki/mutation-basis.json`) nach jedem vollen Wochenlauf auf main aus dem Artifact `mutation-zusammenfassung` per PR ersetzen (Entscheidung 12).
 - **Laufzeitwerte** des Wochenlaufs und des PR-Laufs stehen im Ticket #45 (gemessen auf dem Runner, nicht lokal).
 
 ## Folgen
@@ -41,3 +46,4 @@ Stryker hat keinen Runner für `node --test`. Der Command-Runner geht, kennt abe
 - Eine Mutation, die kein Test abfängt, erscheint als Überlebender, ohne den Merge zu verhindern. Die Pflege entscheidet, ob ein Test nachkommt.
 - Der PR-Lauf kostet nur bei Änderungen an der Positivliste Zeit; der Wochenlauf fängt Drift ohne Änderung ab.
 - Die Entscheidung „Kein Gate“ gilt, bis eine Schwelle in einem eigenen Schritt beschlossen wird (#35b).
+- Die Sperrklinke (Entscheidung 12) ist keine Schwelle: Sie meldet Rückgänge je Datei und blockiert nichts. Ein Gate bleibt Sache von #35b.

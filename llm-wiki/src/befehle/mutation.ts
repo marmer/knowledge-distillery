@@ -5,7 +5,9 @@
 // tote Einträge). Der Befehl endet mit 0, sobald Stryker gelaufen ist, auch bei überlebenden Mutanten; ein Fehler im
 // Lauf selbst (z. B. rote Tests) bricht ab.
 // Für den Wochenlauf in Shards: --plan <n> schreibt die Verteilung der Positivliste (.brain/mutation/plan.json), und
-// --zusammenfassen <ordner> führt die mutation.json-Berichte aller Shards zu einer Zusammenfassung zusammen.
+// --zusammenfassen <ordner> führt die mutation.json-Berichte aller Shards zu einer Zusammenfassung zusammen; im
+// Wochenlauf vergleicht er je Datei mit der Basis (llm-wiki/mutation-basis.json, Sperrklinke, ADR 0011 Nachtrag #120:
+// nur Warnung) und schreibt basis.json für die nächste Basis.
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -13,7 +15,8 @@ import { basename, dirname, join, resolve } from "node:path";
 import { Abbruch } from "../abbruch.ts";
 import { type Zuordnung } from "../mutation/zuordnung.ts";
 import { planeShards } from "../mutation/shards.ts";
-import { type Bericht, zusammenfassung, zusammenfuehren } from "../mutation/zusammenfassung.ts";
+import { type Bericht, messungen, zusammenfassung, zusammenfuehren } from "../mutation/zusammenfassung.ts";
+import { type Basis, type Befund, basisDatei, parseBasis, sperrklinke, warnZeilen } from "../mutation/sperrklinke.ts";
 
 /** Unterbau (llm-wiki/) und Repo-Wurzel, zu der er gehört (dort liegt der Ordner .brain/ für die Ausgabe). */
 const UNTERBAU = resolve(import.meta.dirname, "../..");
@@ -31,6 +34,8 @@ export type Umgebung = {
   ausgabe: string;
   starten: (auswahl: Auswahl) => number;
   lesen: (pfad: string) => string;
+  /** Basis-Datei der Sperrklinke; fehlt sie (Tests), gibt es keinen Vergleich. */
+  basis?: string;
 };
 
 function wochenAuswahl(rest: string[], z: Zuordnung, inkrementell: boolean): Auswahl {
@@ -113,6 +118,7 @@ const STANDARD: Umgebung = {
   ausgabe: join(QUELLE, ".brain", "mutation"),
   starten: startStryker,
   lesen: (pfad) => readFileSync(pfad, "utf8"),
+  basis: join(UNTERBAU, "mutation-basis.json"),
 };
 
 export function mutation(_wurzel: string, argumente: string[], umgebung: Umgebung = STANDARD): number {
@@ -159,10 +165,34 @@ export function planAusDateien(z: Zuordnung, eingabe: string): Plan {
 export function zusammenfassenAus(
   berichte: Bericht[],
   z: Zuordnung,
-  { wochen }: { wochen: boolean } = { wochen: true },
+  optionen?: { wochen?: boolean; basis?: Basis | null },
 ): string {
   if (berichte.length === 0) throw new Abbruch("Kein Bericht (mutation.json) der Shards gefunden.");
-  return zusammenfassung(zusammenfuehren(berichte), z, { wochen });
+  return zusammenfassung(zusammenfuehren(berichte), z, {
+    wochen: optionen?.wochen ?? true,
+    befunde: befundeAus(berichte, optionen?.basis),
+  });
+}
+
+/** Die Basis aus der Umgebung: undefined ohne Vergleich, null ohne Datei, sonst die Messungen. */
+function basisLesen(umgebung: Umgebung): Basis | null | undefined {
+  if (umgebung.basis === undefined) return undefined;
+  let text: string;
+  try {
+    text = umgebung.lesen(umgebung.basis);
+  } catch {
+    return null;
+  }
+  return parseBasis(text);
+}
+
+/**
+ * Die Befunde der Sperrklinke: undefined ohne Vergleich (keine Basis angegeben), null ohne Basis-Datei, sonst die
+ * Dateien, deren Score unter der Basis liegt.
+ */
+export function befundeAus(berichte: Bericht[], basis: Basis | null | undefined): Befund[] | null | undefined {
+  if (basis === undefined || basis === null) return basis;
+  return sperrklinke(basis, messungen(zusammenfuehren(berichte)));
 }
 
 function schreibePlan(plan: Plan, umgebung: Umgebung): number {
@@ -195,9 +225,15 @@ function zusammenfassenOrdner(ordner: string, gezielt: boolean, z: Zuordnung, um
     .map(String)
     .filter((pfad) => basename(pfad) === "mutation.json")
     .map((pfad) => JSON.parse(readFileSync(join(ordner, pfad), "utf8")) as Bericht);
-  const md = zusammenfassenAus(berichte, z, { wochen: !gezielt });
+  const basis = basisLesen(umgebung);
+  const md = zusammenfassenAus(berichte, z, { wochen: !gezielt, basis });
   mkdirSync(umgebung.ausgabe, { recursive: true });
   writeFileSync(join(umgebung.ausgabe, "zusammenfassung.md"), `${md}\n`);
+  // Die Basis für die nächste Sperrklinke kommt nur aus dem vollen Wochenlauf, nie aus einem gezielten Lauf.
+  if (!gezielt) {
+    writeFileSync(join(umgebung.ausgabe, "basis.json"), basisDatei(messungen(zusammenfuehren(berichte))));
+  }
+  for (const zeile of warnZeilen(befundeAus(berichte, basis) ?? [])) console.log(zeile);
   console.log(md);
   return 0;
 }
