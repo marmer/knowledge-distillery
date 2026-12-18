@@ -127,7 +127,7 @@ jobs:
       - name: shellcheck (Fehler brechen ab, Warnungen sind offen)
         run: |
           shellcheck --severity=error \
-            brain startBrainUI.sh dev/sicherheit.sh tests/*.sh .githooks/pre-commit .githooks/pre-push \
+            brain startBrainUI.sh dev/sicherheit.sh dev/fertig-pruefen.sh dev/brain-isoliert.sh tests/*.sh .githooks/pre-commit .githooks/pre-push \
             llm-wiki/launcher/brain beispiele/leitstand-sued/brain llm-wiki/fixtures/*/brain
 
   image-scan:
