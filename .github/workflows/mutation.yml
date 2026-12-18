@@ -1,5 +1,5 @@
 # Mutation Testing im Pull Request (Ticket #45, ADR 0011): nur meldend, nicht Teil von ci-ok.
-# Läuft nur, wenn der PR Positivlisten-Dateien, die Zuordnung oder die Stryker-Konfiguration ändert (paths-Filter).
+# Läuft nur, wenn der PR Positivlisten-Dateien ändert (paths-Filter); Zuordnung und Konfiguration allein lösen keinen Lauf aus (ADR 0011, Punkt 7).
 # Mutiert werden nur die geänderten Dateien der Positivliste (Liste aus git diff, ./brain mutation --aus), inkrementell über den
 # Cache des letzten Laufs. Überlebende Mutanten stehen in der Job-Zusammenfassung.
 name: Mutation Testing (PR)
@@ -14,8 +14,6 @@ on:
       - "llm-wiki/src/wiki/zeit.ts"
       - "llm-wiki/src/wiki/abloesung.ts"
       - "llm-wiki/src/wiki/ziel-stand.ts"
-      - "llm-wiki/test-stryker-mapping.json"
-      - "llm-wiki/stryker.config.mjs"
 
 permissions:
   contents: read
@@ -45,9 +43,11 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .brain/mutation/incremental.json
-          # Jeder Lauf speichert seinen Stand; ein Lauf nimmt den jüngsten vorhandenen.
-          key: stryker-inkrementell-${{ github.run_id }}
-          restore-keys: stryker-inkrementell-
+          # Der Stand gilt nur für dieselbe Zuordnung und Stryker-Konfiguration (Hash im Schlüssel und im Präfix):
+          # die Testauswahl je Mutante hängt an der Zuordnung, Stryker kennt sie nicht als Abhängigkeit.
+          # Jeder Lauf speichert seinen Stand; ein Lauf nimmt den jüngsten vorhandenen mit gleichem Hash.
+          key: stryker-inkrementell-${{ hashFiles('llm-wiki/test-stryker-mapping.json', 'llm-wiki/stryker.config.mjs') }}-${{ github.run_id }}
+          restore-keys: stryker-inkrementell-${{ hashFiles('llm-wiki/test-stryker-mapping.json', 'llm-wiki/stryker.config.mjs') }}-
       - name: Geänderte Dateien des Pull Requests
         env:
           BASIS_SHA: ${{ github.event.pull_request.base.sha }}

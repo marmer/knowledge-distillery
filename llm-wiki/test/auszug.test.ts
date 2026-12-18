@@ -533,8 +533,10 @@ test("auszug --stelle --ohne-unterstellen → nur eigener Text der Stelle; ohne 
   const mit = brainCli(repo, "auszug", "workshop", "--stelle", "Abschnitt 1");
   assert.equal(mit.stdout.match(/^\[Stelle: .*\]$/gm)?.length, 3);
   const unbekannt = brainCli(repo, "auszug", "workshop", "--stelle", "Abschnitt 9", "--ohne-unterstellen");
-  assert.notEqual(unbekannt.code, 0);
+  assert.equal(unbekannt.code, 2, unbekannt.stderr);
+  assert.match(unbekannt.stderr, /Stelle „Abschnitt 9“ fehlt im Auszug/);
+  assert.equal(unbekannt.stdout, "");
   const falsch = brainCli(repo, "auszug", "workshop", "--stellen", "--ohne-unterstellen");
-  assert.notEqual(falsch.code, 0);
+  assert.equal(falsch.code, 2, falsch.stderr);
   assert.match(falsch.stderr, /Aufruf/);
 });
