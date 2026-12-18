@@ -55,9 +55,9 @@ async function leseSeiten(inhalt: Buffer, mitBildern: boolean): Promise<Seite[]>
   let dokument;
   try {
     dokument = await laden.promise;
-  } catch (fehler) {
+  } catch (error) {
     await laden.destroy();
-    throw new Abbruch(`PDF-Datei nicht lesbar (${(fehler as Error).message}).`, 3);
+    throw new Abbruch(`PDF-Datei nicht lesbar (${(error as Error).message}).`, 3);
   }
   try {
     const seiten: Seite[] = [];

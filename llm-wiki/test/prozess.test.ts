@@ -59,9 +59,9 @@ function lebt(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
-  } catch (fehler) {
-    if ((fehler as NodeJS.ErrnoException).code === "ESRCH") return false;
-    throw fehler;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ESRCH") return false;
+    throw error;
   }
 }
 

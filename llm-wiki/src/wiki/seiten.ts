@@ -64,8 +64,8 @@ export function ladeSeite(wurzel: string, datei: string): Seite {
       const wert = parse(kopf.value);
       if (wert && typeof wert === "object" && !Array.isArray(wert)) seite.frontmatter = wert;
       else seite.frontmatterFehler = "Frontmatter ist kein YAML-Objekt";
-    } catch (fehler) {
-      seite.frontmatterFehler = `Frontmatter ist kein gültiges YAML: ${(fehler as Error).message.split("\n")[0]}`;
+    } catch (error) {
+      seite.frontmatterFehler = `Frontmatter ist kein gültiges YAML: ${(error as Error).message.split("\n")[0]}`;
     }
   }
   return seite;

@@ -29,8 +29,8 @@ try {
     stelleFelderEin(brain.format);
   }
   process.exitCode = await befehl(wurzel, argumente);
-} catch (fehler) {
-  if (!(fehler instanceof Abbruch)) throw fehler;
-  console.error(fehler.message);
-  process.exitCode = fehler.code;
+} catch (error) {
+  if (!(error instanceof Abbruch)) throw error;
+  console.error(error.message);
+  process.exitCode = error.code;
 }

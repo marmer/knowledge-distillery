@@ -32,13 +32,13 @@ export function liste(_wurzel: string, argumente: string[], alt: string = altPfa
     try {
       const o = mischeOberflaeche(standardOberflaeche(eintrag.name), brain.konfiguration);
       return { name: eintrag.name, wurzel: eintrag.wurzel, titel: o.titel, ...port, format: brain.format, ...mit() };
-    } catch (fehler) {
+    } catch (error) {
       return {
         name: eintrag.name,
         wurzel: eintrag.wurzel,
         ...port,
         format: brain.format,
-        ...mit(`abgelehnt: ${(fehler as Error).message}`),
+        ...mit(`abgelehnt: ${(error as Error).message}`),
       };
     }
   });

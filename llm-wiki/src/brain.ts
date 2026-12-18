@@ -46,8 +46,8 @@ export function oeffne(wurzel: string, modus: Modus): Brain | Ablehnung {
   let konfiguration: unknown;
   try {
     konfiguration = JSON.parse(readFileSync(datei, "utf8"));
-  } catch (fehler) {
-    return { art: "konfiguration", grund: `${name} ist kein gültiges JSON (${(fehler as Error).message}).` };
+  } catch (error) {
+    return { art: "konfiguration", grund: `${name} ist kein gültiges JSON (${(error as Error).message}).` };
   }
   if (typeof konfiguration !== "object" || konfiguration === null || Array.isArray(konfiguration)) {
     return { art: "konfiguration", grund: `${name} muss ein JSON-Objekt sein.` };

@@ -10,10 +10,10 @@ export function httpServer(behandle: (a: Anfrage) => Antwort): Server {
     let antwort: Antwort;
     try {
       antwort = behandle({ methode: req.method ?? "GET", pfad: req.url ?? "/", kopf });
-    } catch (fehler) {
+    } catch (error) {
       // Die Meldung kann Nutzeingaben (Pfad, Kopfzeilen) enthalten: Zeilenumbrüche streichen, damit niemand
       // Logzeilen fälschen kann (Log Injection).
-      const meldung = String((fehler as Error).message).replace(/[\r\n]+/g, " ");
+      const meldung = String((error as Error).message).replace(/[\r\n]+/g, " ");
       console.error(`Portal: unerwarteter Fehler: ${meldung}`);
       antwort = { status: 500, kopf: { "content-type": "text/plain; charset=utf-8" }, text: "Interner Fehler." };
     }

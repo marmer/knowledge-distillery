@@ -219,9 +219,9 @@ function pruefe(lauf: Lauf, kandidat: Kandidat): Eintrag | undefined {
   let inhalt: Buffer;
   try {
     inhalt = readFileSync(kandidat.quelldatei);
-  } catch (f) {
-    if (!kandidat.herkunft) throw f;
-    return eintrag(kandidat, quelle?.id ?? "", { status: "unlesbar", fehler: (f as Error).message });
+  } catch (error) {
+    if (!kandidat.herkunft) throw error;
+    return eintrag(kandidat, quelle?.id ?? "", { status: "unlesbar", fehler: (error as Error).message });
   }
   const summe = pruefsumme(inhalt);
 
@@ -320,8 +320,8 @@ function lesefehler(datei: string): string | undefined {
     fd = openSync(datei, "r");
     readSync(fd, Buffer.alloc(1), 0, 1, 0);
     return undefined;
-  } catch (f) {
-    return (f as Error).message;
+  } catch (error) {
+    return (error as Error).message;
   } finally {
     if (fd !== undefined) closeSync(fd);
   }

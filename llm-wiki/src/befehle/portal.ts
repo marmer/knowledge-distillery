@@ -48,8 +48,8 @@ export function portal(_wurzel: string, argumente: string[]): number {
     try {
       const o = mischeOberflaeche(standardOberflaeche(eintrag.name), brain.konfiguration);
       return { name: eintrag.name, titel: o.titel, port: eintrag.port, wurzel: eintrag.wurzel };
-    } catch (fehler) {
-      return { name: eintrag.name, hinweis: (fehler as Error).message };
+    } catch (error) {
+      return { name: eintrag.name, hinweis: (error as Error).message };
     }
   });
   const port = beispielPort();
