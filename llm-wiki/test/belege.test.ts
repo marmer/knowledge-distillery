@@ -475,18 +475,26 @@ test("woertlich sollte Zitate direkt nebeneinander einzeln prüfen und ein leere
   );
 });
 
-test("woertlich sollte ein Zitat mit seinem Wortlaut melden und eine Zahl darin nicht gesondert prüfen", async () => {
+test("woertlich sollte ein Zitat mit seinem Wortlaut melden, eine Ziffer an seinem Ende mitprüfen und Zahlen außerhalb weiter prüfen", async () => {
   const liste = await pruefe(
     [{ id: "ws-1", stelle: "Abschnitt 2" }],
-    "Leitsatz: „Wissen statt 99 Werkzeug“.[^ws-1]\n\n[^ws-1]: Workshop, Abschnitt 2\n",
+    "Leitsatz: „Wissen statt Werkzeug 99“ und 98 Systeme.[^ws-1]\n\n[^ws-1]: Workshop, Abschnitt 2\n",
   );
 
   assert.deepEqual(
     liste.map((b) => b.regel),
-    ["woertlich"],
+    ["woertlich", "woertlich"],
     JSON.stringify(liste),
   );
-  assert.match(liste[0].meldung, /„Wissen statt 99 Werkzeug“ steht nicht/);
+  assert.match(liste[0].meldung, /„Wissen statt Werkzeug 99“ steht nicht/);
+  assert.match(liste[1].meldung, /„98“/);
+});
+
+test("woertlich sollte zwei gerade Anführungspaare mit Text dazwischen als zwei Zitate prüfen, nicht den Text dazwischen", async () => {
+  const belege = [{ id: "ws-1", stelle: "Abschnitt 1.2" }];
+  const kopf = "[^ws-1]: Workshop, Abschnitt 1.2\n";
+
+  assert.deepEqual(await pruefe(belege, `"Wissen vor Werkzeug" und "Wissen vor Werkzeug".[^ws-1]\n\n${kopf}`), []);
 });
 
 test("woertlich sollte Zahlen aus Codeblöcken der belegten Stelle finden", async () => {
