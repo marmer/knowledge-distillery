@@ -31,7 +31,8 @@ def umgebung(tmp_path: Path) -> dict[str, str]:
     env = {
         k: v
         for k, v in os.environ.items()
-        if k not in ("BRAIN_IM_CONTAINER", "BRAIN_WURZEL", "BRAIN_KEINE_COMPLETION")
+        if k
+        not in ("BRAIN_IM_CONTAINER", "BRAIN_WURZEL", "BRAIN_KEINE_COMPLETION", "BRAIN_TEST_WORKER")
     }
     env.update(
         HOME=str(tmp_path / "home"),
