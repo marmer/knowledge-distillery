@@ -20,6 +20,7 @@ Urteilsregeln für `llm-wiki/`, `brain-ui/` und `tests/`. Was Biome, `tsc` und `
 ## Namen und Kommentare
 
 - Bezeichner, Dateinamen und Flags sind deutsch und ASCII (`oeffne`, `abloesung.ts`, `--geaendert`). Technische Fremdwörter bleiben englisch (Seam, Adapter).
+- Die Fehlervariable einer `catch`-Klausel heißt `fehler`, auch im `.catch((fehler) => …)`. Eine Sonar-Namensregel, die dafür einen anderen Namen verlangt, bleibt begründet ausgenommen (`sonar-project.properties`).
 - Ein neuer Fachbegriff steht zuerst in `GLOSSARY.md`, dann im Code.
 - Ein Kommentar nennt das Warum und verweist auf die ADR, wenn es eine gibt.
 
