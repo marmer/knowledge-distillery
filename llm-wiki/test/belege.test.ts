@@ -497,6 +497,20 @@ test("woertlich sollte zwei gerade Anführungspaare mit Text dazwischen als zwei
   assert.deepEqual(await pruefe(belege, `"Wissen vor Werkzeug" und "Wissen vor Werkzeug".[^ws-1]\n\n${kopf}`), []);
 });
 
+test("woertlich sollte eine Kennung am Anfang einer Aussage auch vor Satzzeichen als Kopf entfernen und Zahlen danach prüfen", async () => {
+  const belege = [{ id: "ws-1", stelle: "Abschnitt 1.1" }];
+  const kopf = "[^ws-1]: Workshop, Abschnitt 1.1\n";
+
+  assert.deepEqual(await pruefe(belege, `[!unbelegt] U-3. Es nahmen 14 Personen teil.[^ws-1]\n\n${kopf}`), []);
+  const liste = await pruefe(belege, `[!unbelegt] U-3,7 Es nahmen 14 Personen teil.[^ws-1]\n\n${kopf}`);
+  assert.deepEqual(
+    liste.map((b) => b.regel),
+    ["woertlich"],
+    JSON.stringify(liste),
+  );
+  assert.match(liste[0].meldung, /„7“/);
+});
+
 test("woertlich sollte Zahlen aus Codeblöcken der belegten Stelle finden", async () => {
   const fassung = "raw/fassungen/workshop/fed987cba654.md";
   const repo = neuesRepo({
