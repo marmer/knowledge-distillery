@@ -15,6 +15,12 @@
 - **Orchestrierte Arbeit (implement-spec, orchestrate, Sub-Agenten):** `docs/agents/orchestrierung.md` (Ports, Branches, Aufräumen).
 - **Neues Brain** (`./brain anlegen`, Skill `brain-anlegen`): bekommt statt dieser Datei `llm-wiki/vorlage/AGENTS.md`. Regeln zur Wiki-Arbeit dort pflegen; Entwicklerwege dieses Repos (GitHub, Entwickler-Skills) gehören nur hierher.
 
+## Für Agenten
+
+- Gh-Befehle: `gh pr edit` und `gh issue view` brechen an der Projects-classic-Abfrage ab; `gh api` nutzen (PATCH auf `repos/marmer/knowledge-distillery/pulls/N` oder `issues/N`, Lesen über `issues/N`).
+- Abschluss: Vor jedem Abschlussbericht `dev/fertig-pruefen.sh <pr> [worktree]` ausführen (PR MERGED, Worktree sauber).
+- Brain-Läufe: Tests und Experimente rufen `./brain` über `dev/brain-isoliert.sh <argumente>` auf; Registry und Docker-Container werden dabei nur gelesen.
+
 ## Agent skills
 
 ### Issue tracker
