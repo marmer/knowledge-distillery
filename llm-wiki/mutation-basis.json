@@ -1,0 +1,161 @@
+{
+  "_hinweis": "Sperrklinke Mutation Testing (ADR 0011, Ticket #120): Messung je Datei. Quelle: voller Wochenlauf auf main (Lauf 50208589920, Shards 1 bis 3 und 5 bis 8) und gezielter Lauf für die Dateien aus Shard 4 (Lauf 50224312955), weil Shard 4 im vollen Lauf das Zeitlimit riss. Neu erzeugen: ./brain mutation --zusammenfassen <ordner> (schreibt basis.json), dann per PR ersetzen.",
+  "dateien": {
+    "src/hinweise/abloesung.ts": {
+      "gewertet": 47,
+      "erkannt": 42
+    },
+    "src/hinweise/antwort-veraltet.ts": {
+      "gewertet": 34,
+      "erkannt": 25
+    },
+    "src/hinweise/bildlastig.ts": {
+      "gewertet": 10,
+      "erkannt": 3
+    },
+    "src/hinweise/deckung-veraltet.ts": {
+      "gewertet": 12,
+      "erkannt": 11
+    },
+    "src/hinweise/diagramm-ohne-tabelle.ts": {
+      "gewertet": 26,
+      "erkannt": 23
+    },
+    "src/hinweise/herkunft-nicht-aufloesbar.ts": {
+      "gewertet": 15,
+      "erkannt": 15
+    },
+    "src/hinweise/herkunft-unbekannt.ts": {
+      "gewertet": 7,
+      "erkannt": 7
+    },
+    "src/hinweise/paket.ts": {
+      "gewertet": 26,
+      "erkannt": 25
+    },
+    "src/hinweise/stale-after.ts": {
+      "gewertet": 13,
+      "erkannt": 10
+    },
+    "src/hinweise/verwaist.ts": {
+      "gewertet": 27,
+      "erkannt": 23
+    },
+    "src/hinweise/ziel-stand-veraltet.ts": {
+      "gewertet": 26,
+      "erkannt": 25
+    },
+    "src/pruefen/regel.ts": {
+      "gewertet": 2,
+      "erkannt": 1
+    },
+    "src/pruefen/regeln/abloesung-form.ts": {
+      "gewertet": 19,
+      "erkannt": 11
+    },
+    "src/pruefen/regeln/arc42-kapitel.ts": {
+      "gewertet": 47,
+      "erkannt": 46
+    },
+    "src/pruefen/regeln/beleg-fehlt.ts": {
+      "gewertet": 8,
+      "erkannt": 8
+    },
+    "src/pruefen/regeln/changelog-aktuell.ts": {
+      "gewertet": 20,
+      "erkannt": 18
+    },
+    "src/pruefen/regeln/excel-zeilen.ts": {
+      "gewertet": 11,
+      "erkannt": 10
+    },
+    "src/pruefen/regeln/frontmatter.ts": {
+      "gewertet": 44,
+      "erkannt": 37
+    },
+    "src/pruefen/regeln/fussnoten.ts": {
+      "gewertet": 37,
+      "erkannt": 32
+    },
+    "src/pruefen/regeln/index-aktuell.ts": {
+      "gewertet": 16,
+      "erkannt": 13
+    },
+    "src/pruefen/regeln/index-grenze.ts": {
+      "gewertet": 11,
+      "erkannt": 11
+    },
+    "src/pruefen/regeln/kennung-pfad.ts": {
+      "gewertet": 30,
+      "erkannt": 25
+    },
+    "src/pruefen/regeln/log-aktuell.ts": {
+      "gewertet": 22,
+      "erkannt": 16
+    },
+    "src/pruefen/regeln/marken-kennung.ts": {
+      "gewertet": 24,
+      "erkannt": 24
+    },
+    "src/pruefen/regeln/pruefkorb-aktuell.ts": {
+      "gewertet": 13,
+      "erkannt": 13
+    },
+    "src/pruefen/regeln/quellen-pfade.ts": {
+      "gewertet": 37,
+      "erkannt": 36
+    },
+    "src/pruefen/regeln/stale-after-form.ts": {
+      "gewertet": 8,
+      "erkannt": 8
+    },
+    "src/pruefen/regeln/stellen.ts": {
+      "gewertet": 22,
+      "erkannt": 21
+    },
+    "src/pruefen/regeln/verified-form.ts": {
+      "gewertet": 45,
+      "erkannt": 45
+    },
+    "src/pruefen/regeln/verified-veraltet.ts": {
+      "gewertet": 23,
+      "erkannt": 15
+    },
+    "src/pruefen/regeln/verweise.ts": {
+      "gewertet": 15,
+      "erkannt": 12
+    },
+    "src/pruefen/regeln/woertlich.ts": {
+      "gewertet": 202,
+      "erkannt": 177
+    },
+    "src/pruefen/regeln/zeitstempel-zukunft.ts": {
+      "gewertet": 25,
+      "erkannt": 25
+    },
+    "src/pruefen/regeln/ziel-stand-vermerk.ts": {
+      "gewertet": 27,
+      "erkannt": 21
+    },
+    "src/wiki/abloesung.ts": {
+      "gewertet": 93,
+      "erkannt": 87
+    },
+    "src/wiki/verfall.ts": {
+      "gewertet": 26,
+      "erkannt": 19
+    },
+    "src/wiki/vertrauen.ts": {
+      "gewertet": 80,
+      "erkannt": 71
+    },
+    "src/wiki/zeit.ts": {
+      "gewertet": 7,
+      "erkannt": 5
+    },
+    "src/wiki/ziel-stand.ts": {
+      "gewertet": 11,
+      "erkannt": 8
+    }
+  }
+}

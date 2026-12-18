@@ -5,6 +5,8 @@
 # "zusammenfassen" führt die Berichte zu einer Zusammenfassung zusammen (tote Einträge über alle Shards).
 # Messwerte und Laufzeiten je Shard: Ticket #45. Ein roter Lauf ist sichtbar unter Actions
 # und per Mail an den Eigentümer des Repos (Standard-Benachrichtigung).
+# Sperrklinke (ADR 0011, Ticket #120): der Job zusammenfassen vergleicht je Datei mit llm-wiki/mutation-basis.json und
+# meldet Rückgänge nur als Warnung (::warning::, Abschnitt in der Zusammenfassung); kein Fehler, kein Gate.
 name: Mutation Testing (Wochenlauf)
 
 on:
@@ -126,3 +128,13 @@ jobs:
           if [ -f .brain/mutation/zusammenfassung.md ]; then
             cat .brain/mutation/zusammenfassung.md >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Zusammenfassung und Basisvorschlag als Artifact (Sperrklinke, Ticket #120)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-zusammenfassung
+          path: |
+            .brain/mutation/zusammenfassung.md
+            .brain/mutation/basis.json
+          if-no-files-found: ignore
+          retention-days: 30

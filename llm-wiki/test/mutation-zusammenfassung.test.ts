@@ -1,7 +1,7 @@
 // Zusammenfassung von Mutation Testing (ADR 0011, Ticket #45): Überlebende Mutanten und tote Einträge als Markdown.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { zusammenfassung, type Bericht } from "../src/mutation/zusammenfassung.ts";
+import { messungen, zusammenfassung, type Bericht } from "../src/mutation/zusammenfassung.ts";
 import type { Zuordnung } from "../src/mutation/zuordnung.ts";
 
 const zuordnung: Zuordnung = {
@@ -82,4 +82,37 @@ test("Ein Backslash in der Ersetzung wird maskiert, damit die Zelle nicht aufbri
   };
   const md = zusammenfassung(b, zuordnung, { wochen: false });
   assert.ok(md.includes("`a\\\\\\|b`"), md);
+});
+
+test("Sperrklinke: Befunde stehen als eigener Abschnitt mit Basis und aktuellem Stand", () => {
+  const befunde = [
+    { datei: "src/wiki/zeit.ts", basis: { gewertet: 30, erkannt: 24 }, aktuell: { gewertet: 30, erkannt: 23 } },
+  ];
+  const md = zusammenfassung(bericht, zuordnung, { wochen: false, befunde });
+  assert.match(md, /### Score unter der letzten Messung/);
+  assert.match(md, /- src\/wiki\/zeit\.ts: 80,0 % \(24 von 30 erkannt\) → 76,7 % \(23 von 30 erkannt\)/);
+});
+
+test("Sperrklinke: ohne Befunde ein klarer Satz; ohne Basis der Hinweis, dass nicht verglichen wurde; ohne Vergleich kein Abschnitt", () => {
+  assert.match(
+    zusammenfassung(bericht, zuordnung, { wochen: false, befunde: [] }),
+    /Kein Score unter der letzten Messung/,
+  );
+  assert.match(zusammenfassung(bericht, zuordnung, { wochen: false, befunde: null }), /Kein Vergleich: keine Basis/);
+  assert.doesNotMatch(zusammenfassung(bericht, zuordnung, { wochen: false }), /letzten Messung/);
+});
+
+test("messungen: je Datei gewertet und erkannt; Ignorierte zählen nicht", () => {
+  const b: Bericht = {
+    files: {
+      "llm-wiki/src/wiki/zeit.ts": {
+        mutants: [
+          mutant("9", "Killed", 1),
+          mutant("10", "Survived", 2),
+          mutant("11", "Ignored", 3, "StringLiteral", '""'),
+        ],
+      },
+    },
+  };
+  assert.deepEqual(messungen(b), { "src/wiki/zeit.ts": { gewertet: 2, erkannt: 1 } });
 });

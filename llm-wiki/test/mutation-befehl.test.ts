@@ -1,7 +1,7 @@
 // ./brain mutation (ADR 0011, Ticket #45): Auswahl der zu mutierenden Dateien und der Lauf mit ersetzter Umgebung.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Abbruch } from "../src/abbruch.ts";
@@ -147,4 +147,35 @@ test("startStryker im Wochenlauf: ohne --mutate, Config der Positivliste greift"
   assert.equal(startStryker({ quellen: ["src/wiki/zeit.ts"], wochen: true, inkrementell: false }, fake), 1);
   assert.equal(args.includes("--mutate"), false);
   assert.ok(args.includes("llm-wiki/stryker.config.mjs"));
+});
+
+test("--zusammenfassen mit Basis: Score unter der letzten Messung ist eine Warnung (Exit 0), der Wochenlauf schreibt basis.json", () => {
+  const eingang = mkdtempSync(join(tmpdir(), "mutation-eingang-"));
+  mkdirSync(join(eingang, "shard-1"));
+  const status = [...Array<string>(20).fill("Killed"), ...Array<string>(10).fill("Survived")];
+  writeFileSync(
+    join(eingang, "shard-1", "mutation.json"),
+    JSON.stringify({
+      files: {
+        "llm-wiki/src/wiki/zeit.ts": {
+          mutants: status.map((s, i) => ({
+            id: `${i}`,
+            mutatorName: "EqualityOperator",
+            replacement: "!==",
+            status: s,
+            location: { start: { line: i + 1, column: 1 } },
+          })),
+        },
+      },
+    }),
+  );
+  const basisPfad = join(eingang, "basis.json");
+  writeFileSync(basisPfad, JSON.stringify({ dateien: { "src/wiki/zeit.ts": { gewertet: 30, erkannt: 24 } } }));
+  const dir = ausgabe();
+  const umgebung: Umgebung = { ausgabe: dir, starten: keinStart, lesen: nurDatei, basis: basisPfad };
+  assert.equal(mutation("/unbenutzt", ["--zusammenfassen", eingang], umgebung), 0);
+  assert.match(readFileSync(join(dir, "zusammenfassung.md"), "utf8"), /- src\/wiki\/zeit\.ts: 80,0 %/);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, "basis.json"), "utf8")).dateien, {
+    "src/wiki/zeit.ts": { gewertet: 30, erkannt: 20 },
+  });
 });

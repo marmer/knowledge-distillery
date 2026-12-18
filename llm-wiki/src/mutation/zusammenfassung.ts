@@ -1,6 +1,7 @@
 // Zusammenfassung eines Mutation-Testing-Laufs (ADR 0011, Ticket #45): überlebende Mutanten als Markdown-Tabelle
 // für die Job-Zusammenfassung, im Wochenlauf zusätzlich tote Einträge (Zuordnungen ohne Mutanten).
 import type { Zuordnung } from "./zuordnung.ts";
+import { type Basis, type Befund, MINDEST_MUTANTEN, prozent } from "./sperrklinke.ts";
 
 /** Der Teil des Stryker-JSON-Berichts, den die Zusammenfassung liest. */
 export type Bericht = {
@@ -37,6 +38,20 @@ export function zusammenfuehren(berichte: Bericht[]): Bericht {
   return { files };
 }
 
+/** Messungen je Datei (Schlüssel relativ zu llm-wiki/) aus allen wirksamen Mutanten eines Berichts. */
+export function messungen(bericht: Bericht): Basis {
+  const basis: Basis = {};
+  for (const [datei, { mutants }] of Object.entries(bericht.files)) {
+    if (!datei.startsWith(PRAEFIX)) continue;
+    const wirkend = wirksam(mutants);
+    basis[datei.slice(PRAEFIX.length)] = {
+      gewertet: wirkend.length,
+      erkannt: wirkend.filter((m) => !UEBERLEBT.has(m.status)).length,
+    };
+  }
+  return basis;
+}
+
 /** Tabellenzelle: Zeilenumbrüche und Trennzeichen entschärfen, damit jede Mutante eine Zeile bleibt. */
 function zelle(text: string): string {
   // Ein Durchlauf: Zeilenumbrüche werden Leerzeichen, Backslash und Trennzeichen werden maskiert.
@@ -44,7 +59,11 @@ function zelle(text: string): string {
 }
 
 /** Markdown: Überblick, Tabelle der Überlebenden und (nur im Wochenlauf) die toten Einträge. */
-export function zusammenfassung(bericht: Bericht, z: Zuordnung, { wochen }: { wochen: boolean }): string {
+export function zusammenfassung(
+  bericht: Bericht,
+  z: Zuordnung,
+  { wochen, befunde }: { wochen: boolean; befunde?: Befund[] | null },
+): string {
   const zeilen: string[] = ["## Mutation Testing (meldend, ADR 0011)", ""];
   let gesamt = 0;
   const ueberlebende: string[] = [];
@@ -63,6 +82,24 @@ export function zusammenfassung(bericht: Bericht, z: Zuordnung, { wochen }: { wo
     zeilen.push("Keine überlebenden Mutanten.", "");
   } else {
     zeilen.push("| Datei | Zeile | Mutation | Ersetzung |", "|---|---|---|---|", ...ueberlebende, "");
+  }
+
+  if (befunde !== undefined) {
+    zeilen.push("### Score unter der letzten Messung (Warnung, keine Schwelle)", "");
+    if (befunde === null) {
+      zeilen.push("Kein Vergleich: keine Basis (llm-wiki/mutation-basis.json).", "");
+    } else if (befunde.length === 0) {
+      zeilen.push("Kein Score unter der letzten Messung.", "");
+    } else {
+      zeilen.push(
+        ...befunde.map(
+          (b) =>
+            `- ${b.datei}: ${prozent(b.basis)} (${b.basis.erkannt} von ${b.basis.gewertet} erkannt) → ${prozent(b.aktuell)} (${b.aktuell.erkannt} von ${b.aktuell.gewertet} erkannt)`,
+        ),
+        "",
+      );
+    }
+    zeilen.push(`Dateien mit weniger als ${MINDEST_MUTANTEN} gewerteten Mutanten sind ausgenommen (Rauschen).`, "");
   }
 
   if (wochen) {
