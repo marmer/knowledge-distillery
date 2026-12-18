@@ -1,12 +1,15 @@
 # Wochenlauf des Mutation Testing (Ticket #45, ADR 0011): voller Lauf über die ganze Positivliste, nur meldend.
 # Eigener Workflow, nicht Teil von ci-ok. Ein einzelner Job reichte nicht: der erste Lauf (Run 49927935370, ein Job,
 # Limit 180 min) brach nach 2 h 55 min in der Stryker-Stufe ab. Darum teilt der Job "planen" die Positivliste auf
-# Shards (llm-wiki/src/mutation/shards.ts, nach Dateigröße), je Shard läuft ein Job mit eigenem Limit, und der Job
+# Shards (llm-wiki/src/mutation/shards.ts, nach gemessener Laufzeit je Datei, Ticket #169), je Shard läuft ein Job mit eigenem Limit, und der Job
 # "zusammenfassen" führt die Berichte zu einer Zusammenfassung zusammen (tote Einträge über alle Shards).
 # Messwerte und Laufzeiten je Shard: Ticket #45. Ein roter Lauf ist sichtbar unter Actions
 # und per Mail an den Eigentümer des Repos (Standard-Benachrichtigung).
 # Sperrklinke (ADR 0011, Ticket #120): der Job zusammenfassen vergleicht je Datei mit llm-wiki/mutation-basis.json und
 # meldet Rückgänge nur als Warnung (::warning::, Abschnitt in der Zusammenfassung); kein Fehler, kein Gate.
+# Verteilung nach Laufzeit (Ticket #169): der Job planen verteilt nach den Gewichten in llm-wiki/mutation-gewichte.json
+# (gemessene Laufzeit je Datei aus dem vollen Lauf), nicht mehr nach Dateigröße. Der volle Lauf schreibt die neuen
+# Gewichte als gewichte.json ins Artifact mutation-zusammenfassung; sie werden per PR ersetzt.
 # Zeitlimit je Datei (Ticket #168): der Shard startet jede Datei einzeln unter `timeout`. Reißt eine Datei das Limit,
 # ist sie ein Fund in der Zusammenfassung, und der Shard läuft mit der nächsten Datei weiter. Laufzeit je Datei steht
 # in laufzeit.tsv und in der Zusammenfassung.
@@ -59,7 +62,7 @@ jobs:
         uses: ./.github/actions/docker-hub-weg
       - uses: ./.github/actions/werkzeug-image
       - id: plan
-        name: Positivliste auf Shards verteilen, bei Eingabe je genannter Datei
+        name: Positivliste auf Shards verteilen (nach Laufzeit, Ticket #169), bei Eingabe je genannter Datei
         env:
           DATEIEN: ${{ inputs.dateien }}
           VOLL: ${{ inputs.voll || (github.event_name == 'schedule' && github.event.schedule == '17 3 1 * *') }}
@@ -205,7 +208,7 @@ jobs:
           if [ -f .brain/mutation/zusammenfassung.md ]; then
             cat .brain/mutation/zusammenfassung.md >> "$GITHUB_STEP_SUMMARY"
           fi
-      - name: Zusammenfassung und Basisvorschlag als Artifact (Sperrklinke, Ticket #120)
+      - name: Zusammenfassung, Basisvorschlag und Gewichte als Artifact (Sperrklinke, Ticket #120; Verteilung, Ticket #169)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -213,5 +216,6 @@ jobs:
           path: |
             .brain/mutation/zusammenfassung.md
             .brain/mutation/basis.json
+            .brain/mutation/gewichte.json
           if-no-files-found: ignore
           retention-days: 30
