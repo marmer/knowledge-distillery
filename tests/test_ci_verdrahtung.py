@@ -364,6 +364,16 @@ def test_publish_verlangt_festen_issuer_und_die_identitaet_dieses_laufs():
         assert schritt["env"]["IDENTITAET"] == "https://github.com/${{ github.workflow_ref }}"
 
 
+def test_publish_schreibt_attestationen_nicht_ins_log():
+    # Die CycloneDX-Attestation ist mehrere MB groß; ihre Ausgabe ins Log hat einen Lauf dauerhaft hängen lassen.
+    # Der Exit-Code entscheidet, nicht die Ausgabe (die Attestationen liegen in der Registry).
+    attestationen = [s for s in _pruefschritte() if "verify-attestation" in s["run"]]
+
+    assert len(attestationen) == 2
+    for schritt in attestationen:
+        assert schritt["run"].rstrip().endswith("> /dev/null"), schritt["name"]
+
+
 def test_publish_prueft_ohne_ausweg_bei_fehlschlag():
     job = _lade(PUBLISH)["jobs"]["publish"]
     schritte = job["steps"]

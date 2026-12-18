@@ -147,7 +147,8 @@ jobs:
           create-storage-record: false
       # Prüfung nach Signatur und Attestationen (ADR 0010, Ticket #127). Der Issuer ist der GitHub-OIDC-Issuer;
       # die Identität ist genau dieser Workflow an dem Ref dieses Laufs (github.workflow_ref), nicht das Repo-Präfix.
-      # Befehle für Nutzer stehen im README.
+      # Befehle für Nutzer stehen im README. Die Attestationen gehen nach /dev/null: Ihre Ausgabe (mehrere MB
+      # JSON) hat das Log des Laufs hängen lassen; der Exit-Code entscheidet.
       - name: Signatur prüfen (cosign verify, Digest)
         env:
           IMAGE: ${{ steps.ziel.outputs.image }}
@@ -168,7 +169,7 @@ jobs:
             --type https://slsa.dev/provenance/v1 \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             --certificate-identity "$IDENTITAET" \
-            "$IMAGE@$DIGEST"
+            "$IMAGE@$DIGEST" > /dev/null
       - name: SBOM-Attestation prüfen (cosign verify-attestation, CycloneDX)
         env:
           IMAGE: ${{ steps.ziel.outputs.image }}
@@ -179,4 +180,4 @@ jobs:
             --type https://cyclonedx.org/bom \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             --certificate-identity "$IDENTITAET" \
-            "$IMAGE@$DIGEST"
+            "$IMAGE@$DIGEST" > /dev/null
