@@ -3,7 +3,8 @@
 # linux/amd64 (ADR 0010, Nachtrag Ticket #86: arm64 wird vorerst nicht angeboten, ohne QEMU),
 # veröffentlicht sie in die GitHub Container Registry (GHCR),
 # signiert sie mit cosign (keyless, GitHub-OIDC) und bescheinigt sie (Build-Provenance und
-# CycloneDX-SBOM, an das Image-Digest gebunden; Syft wie in image-scan.yml).
+# CycloneDX-SBOM, an das Image-Digest gebunden; Syft wie in image-scan.yml) und prüft beides
+# danach (cosign verify, Ticket #127); ein Fehlschlag macht den Lauf rot.
 # Veröffentlichung nur aus main (push), aus Release-Tags (release) und per Hand
 # (workflow_dispatch: dort nur Test-Tags, nie latest). Bewusst kein pull_request-Trigger:
 # Pull Requests (auch aus Forks) veröffentlichen nie. Der Workflow hängt nicht an ci-ok:
@@ -144,3 +145,38 @@ jobs:
           sbom-path: ${{ runner.temp }}/sbom/sbom-${{ matrix.image }}.cdx.json
           push-to-registry: true
           create-storage-record: false
+      # Prüfung nach Signatur und Attestationen (ADR 0010, Ticket #127). Der Issuer ist der GitHub-OIDC-Issuer;
+      # die Identität ist genau dieser Workflow an dem Ref dieses Laufs (github.workflow_ref), nicht das Repo-Präfix.
+      # Befehle für Nutzer stehen im README.
+      - name: Signatur prüfen (cosign verify, Digest)
+        env:
+          IMAGE: ${{ steps.ziel.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IDENTITAET: https://github.com/${{ github.workflow_ref }}
+        run: |
+          cosign verify \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "$IDENTITAET" \
+            "$IMAGE@$DIGEST"
+      - name: Build-Provenance prüfen (cosign verify-attestation, SLSA)
+        env:
+          IMAGE: ${{ steps.ziel.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IDENTITAET: https://github.com/${{ github.workflow_ref }}
+        run: |
+          cosign verify-attestation \
+            --type https://slsa.dev/provenance/v1 \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "$IDENTITAET" \
+            "$IMAGE@$DIGEST"
+      - name: SBOM-Attestation prüfen (cosign verify-attestation, CycloneDX)
+        env:
+          IMAGE: ${{ steps.ziel.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IDENTITAET: https://github.com/${{ github.workflow_ref }}
+        run: |
+          cosign verify-attestation \
+            --type https://cyclonedx.org/bom \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "$IDENTITAET" \
+            "$IMAGE@$DIGEST"
