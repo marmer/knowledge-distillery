@@ -101,10 +101,15 @@ scan_geheimnisse() {
     gitleaks_laden "$ordner"
   fi
   # Wie in der CI: gitleaks git über die Historie, Befunde geschwärzt; .gitleaksignore gilt automatisch.
-  # Umfang wie in der CI: die Remote-Zweige und HEAD. Lokale, nicht gepushte Zweige sieht die CI nicht; ein Fund
-  # dort hätte lokal einen anderen Befund als auf dem Server.
+  # Der Umfang in der CI (CI=true, GitHub setzt es) bleibt wie bisher: alle Refs (gitleaks-Standard, kein --log-opts).
+  # Lokal sind es nur Remote-Zweige, Tags und HEAD: lokale, nicht gepushte Zweige sieht die CI nicht, und ein Fund dort
+  # wäre lokal ein anderer Befund als auf dem Server (ADR 0010, Nachtrag Ticket #32).
+  local umfang=(--log-opts="--remotes --tags HEAD")
+  if [ "${CI:-}" = "true" ]; then
+    umfang=()
+  fi
   cd "$wurzel"
-  exec "$ordner/gitleaks" git --redact --no-banner --verbose --log-opts="--remotes HEAD" .
+  exec "$ordner/gitleaks" git --redact --no-banner --verbose ${umfang[@]+"${umfang[@]}"} .
 }
 
 case "${1:-}" in

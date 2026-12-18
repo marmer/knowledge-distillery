@@ -178,7 +178,7 @@ def _gitleaks_im_cache(tmp_path: Path) -> None:
     _fake(ordner, "gitleaks", FAKE_GITLEAKS)
 
 
-def test_geheimnisse_ruft_gitleaks_ueber_die_remote_historie_mit_den_optionen_der_ci_auf(tmp_path):
+def test_geheimnisse_lokal_scannt_remote_zweige_tags_und_head(tmp_path):
     _gitleaks_im_cache(tmp_path)
 
     r = subprocess.run(
@@ -190,7 +190,24 @@ def test_geheimnisse_ruft_gitleaks_ueber_die_remote_historie_mit_den_optionen_de
     )
 
     assert r.returncode == 0, r.stderr
-    assert _aufrufe(tmp_path) == ["git --redact --no-banner --verbose --log-opts=--remotes HEAD ."]
+    assert _aufrufe(tmp_path) == [
+        "git --redact --no-banner --verbose --log-opts=--remotes --tags HEAD ."
+    ]
+
+
+def test_geheimnisse_in_der_ci_scannt_wie_bisher_alle_refs(tmp_path):
+    _gitleaks_im_cache(tmp_path)
+
+    r = subprocess.run(
+        [str(BRAIN), "sicherheit", "geheimnisse"],
+        env=_env(tmp_path, CI="true"),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert r.returncode == 0, r.stderr
+    assert _aufrufe(tmp_path) == ["git --redact --no-banner --verbose ."]
 
 
 def test_geheimnisse_reicht_einen_fund_als_exit_1_weiter(tmp_path):
