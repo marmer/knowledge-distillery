@@ -18,8 +18,8 @@ const code = text
   .filter((z) => !z.trimStart().startsWith("#"))
   .join("\n");
 
-// „test“ erledigt das Startskript selbst (Hostteil und Container-Zweig), er steht deshalb nicht in der Tabelle.
-const NUR_IM_STARTSKRIPT = ["test"];
+// „test“ und „sicherheit“ erledigt das Startskript selbst (Hostteil und Container-Zweig), sie stehen deshalb nicht in der Tabelle.
+const NUR_IM_STARTSKRIPT = ["test", "sicherheit"];
 
 test("Befehlsliste der Completion == Schlüssel der Befehlstabelle (plus test)", () => {
   const liste = /_brain_befehle="([^"]*)"/.exec(code)?.[1];

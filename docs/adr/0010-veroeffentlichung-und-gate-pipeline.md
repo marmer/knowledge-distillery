@@ -164,3 +164,27 @@ Dieser Nachtrag ändert die Entscheidung „Multi-Arch: `linux/amd64` und `linux
 - **Enge Identität.** Der Issuer ist der GitHub-OIDC-Issuer. Die Identität ist genau dieser Workflow an dem Ref des Laufs (`github.workflow_ref`), nicht das Repo-Präfix. Im Workflow gibt es keine Regexp.
 - **Volle Prädikat-URIs statt cosign-Kürzel,** damit die Zuordnung nicht von der cosign-Version abhängt.
 - **Nutzer-Befehle im README** nennen die Identität als Regexp auf `main` und Release-Tags derselben Workflow-Datei. Ein Test (`tests/test_ci_verdrahtung.py`) hält Issuer, Prädikat-Typen und Workflow-Pfad im README und im Workflow gleich.
+
+## Nachtrag (Ticket #32): lokaler Sicherheitsscan über `./brain`
+
+Dieser Nachtrag nimmt eine Ausnahme von Entscheidung 5 dieses ADR zurück („Keine neue `./brain`-Funktion für Scans“; Spec #20 hat dieselbe Regel unter „Nahtstellen“), nur für zwei Prüfungen, und lässt alles andere unverändert.
+
+### Entscheidung
+
+- **Ein Befehl für zwei Prüfungen.** `./brain sicherheit fs` führt die Ausnahmeliste (`tests/trivyignore-pruefen.py`) und Trivy auf Dateisystem und Konfiguration aus; `./brain sicherheit geheimnisse` führt gitleaks über die ganze Git-Historie aus. Die Naht liegt in `dev/sicherheit.sh`; der Befehl im Launcher `brain` läuft auf dem Rechner, wie `./brain test --host`, nicht im Container.
+- **Keine Zugangsdaten, kein Docker-Socket.** Trivy läuft als gepinnter Container ohne Socket (braucht nur Docker), gitleaks als gepinntes Binary mit geprüfter Prüfsumme unter `.brain/sicherheit`.
+- **Die CI ruft dieselbe Naht auf.** Der Job `gitleaks` (`security.yml`) ruft `./brain sicherheit geheimnisse`; der Job `dateisystem` (`image-scan.yml`) ruft die Aktion `trivy-scan` mit `fs`, und die Aktion ruft `./brain sicherheit fs --sarif …`. Die Ausnahmeprüfung steht nur noch in der Naht.
+- **Umfang des Historien-Scans wie in der CI.** gitleaks scannt die Remote-Zweige und HEAD (`--log-opts="--remotes HEAD"`), nicht alle lokalen Zweige. Lokale, nicht gepushte Zweige hätten sonst lokal einen Befund, den die CI nicht sieht.
+- **Pins an einer Stelle.** Trivy-Digest, Trivy-Gate (`TRIVY_GATE`), gitleaks-Version und -Prüfsumme stehen in `dev/sicherheit-pins.env`. Die Aktion für den Image-Scan liest sie von dort; `tests/test_sicherheit.py` hält fest, dass die Werte sonst nirgends stehen.
+- **Bleibt in der CI:** der Image-Scan (braucht gebaute Images und den Docker-Socket), die Syft-SBOMs und der SARIF-Upload in den Security-Tab. Der Befehl `fs` schreibt SARIF nur auf Anforderung (`--sarif`).
+
+### Begründung der Ausnahme
+
+Die Verwerfung in Entscheidung 5 stützte sich auf zwei Gründe: Der Launcher würde von Diensten und Zugangsdaten abhängig, und Scans im Container bräuchten Container-in-Container. Beides trifft auf `fs` und `geheimnisse` nicht zu: Sie brauchen keine Zugangsdaten und keinen Socket, und sie laufen auf dem Rechner wie `test --host`. Der Image-Scan erfüllt den Grund dagegen weiterhin, deshalb bleibt er in der CI. Das Ziel „keine zwei Wahrheiten“ (Ticket #32) ist für die beiden Prüfungen so erreicht: Lokal und in der CI läuft derselbe Code mit denselben Pins.
+
+### Folgen
+
+- Eine Änderung an Trivy, am Gate oder an gitleaks ändert `dev/sicherheit-pins.env` (eine Stelle) und wirkt lokal und in der CI gleich.
+- Lokal braucht `fs` Docker und Netz für die Trivy-Datenbank; `geheimnisse` braucht Netz nur beim ersten Lauf (Download des Binarys).
+- Der Befehl ist nur ein Dienst für Entwickler und die CI. Er ist kein neuer Weg für Scans im Container; der Launcher bleibt der Weg zu Tests und Werkzeugen.
+- Die Verwerfung „Scans als `./brain`-Befehle“ gilt für den Image-Scan weiter.

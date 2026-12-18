@@ -119,6 +119,12 @@ gesetzt). Nur typecheck, stil, test und mutation betreffen die Engine selbst und
                        mutation.json und zusammenfassung.md (überlebende Mutanten; mit --wochen tote Einträge).
                        Exit-Code 0 auch bei überlebenden Mutanten; ohne geänderte Datei der Positivliste
                        läuft nichts (Exit-Code 0)
+  sicherheit fs [--sarif <datei>] | sicherheit geheimnisse
+                       lokaler Sicherheitsscan auf dem Rechner (ADR 0010, Nachtrag Ticket #32), dieselbe Naht wie die CI,
+                       ohne Zugangsdaten und ohne Docker-Socket: fs prüft erst die Ausnahmeliste (.trivyignore.yaml), dann
+                       Trivy auf Dateisystem und Konfiguration (HIGH/CRITICAL mit Fix brechen ab; braucht Docker); mit --sarif
+                       zusätzlich der SARIF-Bericht; geheimnisse führt gitleaks über die ganze Git-Historie aus (Binary mit
+                       geprüfter Prüfsumme, Cache unter .brain/sicherheit); Exit 0 ohne Befund, 1 Fund, 2 Fehler, 3 ohne Docker
   test [--coverage]    Typecheck, Stil, dann Testsuite des Unterbaus ausführen (bei Typfehlern oder
                        Stilverstößen Abbruch); mit --coverage zusätzlich Coverage-Bericht (lcov) nach
                        .brain/coverage/node/lcov.info (ignorierter Ordner; Vertrag zu SonarCloud, ohne
@@ -144,6 +150,13 @@ case "${1:-}" in
 esac
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# sicherheit: lokaler Sicherheitsscan (ADR 0010, Nachtrag Ticket #32), läuft auf dem Rechner wie test --host und
+# ruft dieselbe Naht wie die CI (dev/sicherheit.sh); ohne Container, ohne Zugangsdaten, ohne Docker-Socket.
+if [ "${BRAIN_IM_CONTAINER:-}" != "1" ] && [ "$1" = "sicherheit" ]; then
+  shift
+  exec "$repo/dev/sicherheit.sh" "$@"
+fi
 
 # test --host: die Hosthälfte dieses Skripts erreichen die Node-Tests im Container nie; hier läuft pytest.
 if [ "${BRAIN_IM_CONTAINER:-}" != "1" ] && [ "$1" = "test" ] && [ "${2:-}" = "--host" ]; then
