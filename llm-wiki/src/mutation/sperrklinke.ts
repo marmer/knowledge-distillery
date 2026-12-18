@@ -29,7 +29,7 @@ export function prozent(m: Messung): string {
  */
 export function sperrklinke(basis: Basis, aktuell: Basis): Befund[] {
   const befunde: Befund[] = [];
-  for (const datei of Object.keys(basis).sort()) {
+  for (const datei of Object.keys(basis).sort((a, b) => a.localeCompare(b))) {
     if (!Object.hasOwn(aktuell, datei)) continue;
     const b = basis[datei];
     const a = aktuell[datei];
@@ -43,7 +43,7 @@ export function sperrklinke(basis: Basis, aktuell: Basis): Befund[] {
 export function basisDatei(basis: Basis): string {
   const dateien = Object.fromEntries(
     Object.keys(basis)
-      .sort()
+      .sort((a, b) => a.localeCompare(b))
       .map((datei) => [datei, basis[datei]]),
   );
   const inhalt = {

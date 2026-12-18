@@ -165,10 +165,13 @@ export function planAusDateien(z: Zuordnung, eingabe: string): Plan {
 export function zusammenfassenAus(
   berichte: Bericht[],
   z: Zuordnung,
-  { wochen, basis }: { wochen: boolean; basis?: Basis | null } = { wochen: true },
+  optionen?: { wochen?: boolean; basis?: Basis | null },
 ): string {
   if (berichte.length === 0) throw new Abbruch("Kein Bericht (mutation.json) der Shards gefunden.");
-  return zusammenfassung(zusammenfuehren(berichte), z, { wochen, befunde: befundeAus(berichte, basis) });
+  return zusammenfassung(zusammenfuehren(berichte), z, {
+    wochen: optionen?.wochen ?? true,
+    befunde: befundeAus(berichte, optionen?.basis),
+  });
 }
 
 /** Die Basis aus der Umgebung: undefined ohne Vergleich, null ohne Datei, sonst die Messungen. */
