@@ -77,8 +77,8 @@ async function oeffneBuch(inhalt: Buffer): Promise<Buch> {
   let paket: JSZip;
   try {
     paket = await JSZip.loadAsync(inhalt);
-  } catch (fehler) {
-    throw kaputt((fehler as Error).message);
+  } catch (error) {
+    throw kaputt((error as Error).message);
   }
   const text = async (pfad: string): Promise<string | null> => (await paket.file(pfad)?.async("string")) ?? null;
   const xml = (quelle: string): Element | null => {

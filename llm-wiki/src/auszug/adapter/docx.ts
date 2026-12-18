@@ -26,8 +26,8 @@ export const docx: Adapter = {
           { convertImage: mammoth.images.imgElement(() => Promise.resolve({ src: "" })) },
         )
       ).value;
-    } catch (fehler) {
-      throw new Abbruch(`Word-Datei nicht lesbar (${(fehler as Error).message}).`, 3);
+    } catch (error) {
+      throw new Abbruch(`Word-Datei nicht lesbar (${(error as Error).message}).`, 3);
     }
     const md = String(
       await unified()

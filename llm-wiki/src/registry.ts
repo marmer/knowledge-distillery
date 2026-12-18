@@ -123,8 +123,8 @@ export function darfGemeinsam(registry: Registry, a: string, b: string): boolean
 function leseJson(datei: string): unknown {
   try {
     return JSON.parse(readFileSync(datei, "utf8"));
-  } catch (fehler) {
-    throw new Abbruch(`Registry ${datei} ist kein gültiges JSON (${(fehler as Error).message}).`, 1);
+  } catch (error) {
+    throw new Abbruch(`Registry ${datei} ist kein gültiges JSON (${(error as Error).message}).`, 1);
   }
 }
 

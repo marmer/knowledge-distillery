@@ -19,7 +19,7 @@ Urteilsregeln für `llm-wiki/`, `brain-ui/` und `tests/`. Was Biome, `tsc` und `
 
 ## Namen und Kommentare
 
-- Bezeichner, Dateinamen und Flags sind deutsch und ASCII (`oeffne`, `abloesung.ts`, `--geaendert`). Technische Fremdwörter bleiben englisch (Seam, Adapter).
+- Bezeichner, Dateinamen und Flags sind deutsch und ASCII (`oeffne`, `abloesung.ts`, `--geaendert`). Technische und übliche Begriffe der Programmiersprachen und Frameworks bleiben in ihrer üblichen Sprache (`error` im `catch`, Seam, Adapter).
 - Ein neuer Fachbegriff steht zuerst in `GLOSSARY.md`, dann im Code.
 - Ein Kommentar nennt das Warum und verweist auf die ADR, wenn es eine gibt.
 

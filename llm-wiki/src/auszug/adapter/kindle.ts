@@ -45,8 +45,8 @@ async function wandleUm(inhalt: Buffer, format: string): Promise<Buffer> {
     await ausfuehren(PYTHON, ["-I", SKRIPT, eingabe, ziel], {
       timeout: FRIST_MS,
       env: { PATH: process.env.PATH, TMPDIR: ordner, LOGURU_AUTOINIT: "False" },
-    }).catch((fehler) => {
-      throw umwandlungsFehler(fehler, format);
+    }).catch((error) => {
+      throw umwandlungsFehler(error, format);
     });
     return await readFile(ziel);
   } finally {
@@ -56,11 +56,11 @@ async function wandleUm(inhalt: Buffer, format: string): Promise<Buffer> {
 
 /** Fehler des EPUB-Adapters auf der umgewandelten Datei benennen das Format der Fassung. */
 async function alsFormat<T>(format: string, lauf: () => Promise<T>): Promise<T> {
-  return lauf().catch((fehler) => {
-    if (fehler instanceof Abbruch) {
-      throw new Abbruch(fehler.message.replace(/^EPUB-Datei/, `${format}-Datei`), fehler.code);
+  return lauf().catch((error) => {
+    if (error instanceof Abbruch) {
+      throw new Abbruch(error.message.replace(/^EPUB-Datei/, `${format}-Datei`), error.code);
     }
-    throw fehler;
+    throw error;
   });
 }
 

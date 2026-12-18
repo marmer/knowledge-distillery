@@ -115,8 +115,8 @@ export function erzeugeHandler(opt: {
     if (!bekannt.has(brain) || autostart?.gesetzt(brain) === undefined) return klartext(404, "Unbekanntes Brain.");
     try {
       autostart.setze(brain, an);
-    } catch (fehler) {
-      return klartext(500, `Registry nicht beschreibbar: ${(fehler as Error).message}`);
+    } catch (error) {
+      return klartext(500, `Registry nicht beschreibbar: ${(error as Error).message}`);
     }
     return json(200, { name: brain, autostart: autostart.gesetzt(brain) });
   };

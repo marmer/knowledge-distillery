@@ -28,8 +28,8 @@ export const msg: Adapter = {
     let daten: ReturnType<InstanceType<typeof MsgReader>["getFileData"]>;
     try {
       daten = new MsgReader(inhalt).getFileData();
-    } catch (fehler) {
-      throw new Abbruch(`Outlook-Nachricht nicht lesbar (${(fehler as Error).message}).`, 3);
+    } catch (error) {
+      throw new Abbruch(`Outlook-Nachricht nicht lesbar (${(error as Error).message}).`, 3);
     }
     if (daten.error) throw new Abbruch(`Outlook-Nachricht nicht lesbar (${daten.error}).`, 3);
     const text =

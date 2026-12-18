@@ -14,8 +14,8 @@ export async function oeffnePaket(inhalt: Buffer, art: string): Promise<LiesTeil
   let paket: JSZip;
   try {
     paket = await JSZip.loadAsync(inhalt);
-  } catch (fehler) {
-    throw new Abbruch(`${art}-Datei nicht lesbar (${(fehler as Error).message}).`, 3);
+  } catch (error) {
+    throw new Abbruch(`${art}-Datei nicht lesbar (${(error as Error).message}).`, 3);
   }
   return async (pfad) => {
     const datei = paket.file(pfad);
@@ -25,8 +25,8 @@ export async function oeffnePaket(inhalt: Buffer, art: string): Promise<LiesTeil
       // Doppel-Cast: xmldoms `Element` ist nicht zum DOM-`Element` von lib.dom zuweisbar (der Rest der Adapter
       // nutzt dessen Typ); ein leeres Dokument hat kein Wurzelelement, daher `| null` (siehe `LiesTeil`).
       return dokument.documentElement as unknown as Element | null;
-    } catch (fehler) {
-      throw new Abbruch(`${art}-Datei nicht lesbar (${pfad}: ${(fehler as Error).message}).`, 3);
+    } catch (error) {
+      throw new Abbruch(`${art}-Datei nicht lesbar (${pfad}: ${(error as Error).message}).`, 3);
     }
   };
 }
