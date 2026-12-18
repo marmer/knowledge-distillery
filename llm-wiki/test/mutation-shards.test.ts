@@ -12,12 +12,12 @@ import { zusammenfassung, zusammenfuehren, type Bericht } from "../src/mutation/
 import { planAus, planAusDateien, zusammenfassenAus } from "../src/befehle/mutation.ts";
 import type { Zuordnung } from "../src/mutation/zuordnung.ts";
 
-test("planeShards: jede Quelle genau einmal, Größen gleichmäßig verteilt", () => {
+test("planeShards: jede Quelle genau einmal, Gewichte gleichmäßig verteilt", () => {
   const quellen = [
-    { datei: "a.ts", groesse: 100 },
-    { datei: "b.ts", groesse: 90 },
-    { datei: "c.ts", groesse: 10 },
-    { datei: "d.ts", groesse: 10 },
+    { datei: "a.ts", gewicht: 100 },
+    { datei: "b.ts", gewicht: 90 },
+    { datei: "c.ts", gewicht: 10 },
+    { datei: "d.ts", gewicht: 10 },
   ];
   const shards = planeShards(quellen, 2);
   assert.deepEqual(shards, [
@@ -27,12 +27,12 @@ test("planeShards: jede Quelle genau einmal, Größen gleichmäßig verteilt", (
 });
 
 test("planeShards: nie mehr Shards als Quellen, leere entfallen", () => {
-  const shards = planeShards([{ datei: "a.ts", groesse: 1 }], 8);
+  const shards = planeShards([{ datei: "a.ts", gewicht: 1 }], 8);
   assert.deepEqual(shards, [["a.ts"]]);
 });
 
-test("planeShards: deterministisch bei gleichen Größen", () => {
-  const quellen = ["x.ts", "y.ts", "z.ts"].map((datei) => ({ datei, groesse: 5 }));
+test("planeShards: deterministisch bei gleichen Gewichten", () => {
+  const quellen = ["x.ts", "y.ts", "z.ts"].map((datei) => ({ datei, gewicht: 5 }));
   assert.deepEqual(planeShards(quellen, 3), planeShards([...quellen].reverse(), 3));
 });
 

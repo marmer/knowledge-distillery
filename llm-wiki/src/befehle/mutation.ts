@@ -8,7 +8,7 @@
 // --zusammenfassen <ordner> führt die mutation.json-Berichte aller Shards zu einer Zusammenfassung zusammen; im
 // Wochenlauf vergleicht er je Datei mit der Basis (llm-wiki/mutation-basis.json, Sperrklinke, ADR 0011 Nachtrag #120:
 // nur Warnung) und schreibt basis.json für die nächste Basis.
-import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
@@ -16,6 +16,7 @@ import { Abbruch } from "../abbruch.ts";
 import { type Zuordnung } from "../mutation/zuordnung.ts";
 import { type Laufzeit, parseLaufzeiten } from "../mutation/laufzeit.ts";
 import { planeShards } from "../mutation/shards.ts";
+import { gewichtFuer, gewichteAus, gewichteDatei, parseGewichte } from "../mutation/gewichte.ts";
 import { type Bericht, messungen, zusammenfassung, zusammenfuehren } from "../mutation/zusammenfassung.ts";
 import { type Basis, type Befund, basisDatei, parseBasis, sperrklinke, warnZeilen } from "../mutation/sperrklinke.ts";
 
@@ -41,6 +42,8 @@ export type Umgebung = {
   lesen: (pfad: string) => string;
   /** Basis-Datei der Sperrklinke; fehlt sie (Tests), gibt es keinen Vergleich. */
   basis?: string;
+  /** Gewichte für die Shard-Verteilung (llm-wiki/mutation-gewichte.json, Ticket #169); Standard im Betrieb. */
+  gewichte?: string;
 };
 
 function wochenAuswahl(rest: string[], z: Zuordnung, inkrementell: boolean): Auswahl {
@@ -139,6 +142,7 @@ const STANDARD: Umgebung = {
   starten: startStryker,
   lesen: (pfad) => readFileSync(pfad, "utf8"),
   basis: join(UNTERBAU, "mutation-basis.json"),
+  gewichte: join(UNTERBAU, "mutation-gewichte.json"),
 };
 
 export function mutation(_wurzel: string, argumente: string[], umgebung: Umgebung = STANDARD): number {
@@ -153,9 +157,12 @@ export function mutation(_wurzel: string, argumente: string[], umgebung: Umgebun
 const ZUSAMMENFASSEN_FLAGS = ["--gezielt", "--inkrementell"];
 const istZusammenfassenFlag = (flag: string): boolean => ZUSAMMENFASSEN_FLAGS.includes(flag);
 
-/** Der Plan für den Wochenlauf: die Positivliste auf höchstens `anzahl` Shards verteilt, je Shard die Dateien. */
-export function planAus(z: Zuordnung, anzahl: number, groesse: (pfad: string) => number): Plan {
-  const quellen = Object.keys(z.zuordnung).map((datei) => ({ datei, groesse: groesse(datei) }));
+/**
+ * Der Plan für den Wochenlauf: die Positivliste auf höchstens `anzahl` Shards verteilt, je Shard die Dateien.
+ * `gewicht` liefert je Datei (relativ zu llm-wiki/) die Last für die Verteilung (Laufzeit, Ticket #169).
+ */
+export function planAus(z: Zuordnung, anzahl: number, gewicht: (pfad: string) => number): Plan {
+  const quellen = Object.keys(z.zuordnung).map((datei) => ({ datei, gewicht: gewicht(datei) }));
   const shards = planeShards(quellen, anzahl);
   return { matrix: shards.map((dateien, i) => ({ nr: i + 1, dateien: dateien.map((d) => `${LLM_WIKI}${d}`) })) };
 }
@@ -226,10 +233,19 @@ function schreibePlan(plan: Plan, umgebung: Umgebung): number {
   return 0;
 }
 
+/** Die Verteilung nach gemessener Laufzeit (Ticket #169); ohne Gewichte-Datei gibt es keinen Plan. */
 function planen(anzahl: number, z: Zuordnung, umgebung: Umgebung): number {
   if (!Number.isInteger(anzahl) || anzahl < 1) throw new Abbruch(AUFRUF);
+  const pfad = umgebung.gewichte ?? join(UNTERBAU, "mutation-gewichte.json");
+  let text: string;
+  try {
+    text = umgebung.lesen(pfad);
+  } catch {
+    throw new Abbruch(`Gewichte nicht lesbar: ${pfad}\n${AUFRUF}`);
+  }
+  const gewichte = parseGewichte(text);
   return schreibePlan(
-    planAus(z, anzahl, (pfad) => statSync(join(UNTERBAU, pfad)).size),
+    planAus(z, anzahl, (datei) => gewichtFuer(gewichte, datei)),
     umgebung,
   );
 }
@@ -266,6 +282,11 @@ function zusammenfassenOrdner(ordner: string, flags: string[], z: Zuordnung, umg
   // inkrementellen Lauf.
   if (!gezielt && !inkrementell) {
     writeFileSync(join(umgebung.ausgabe, "basis.json"), basisDatei(messungen(zusammenfuehren(berichte))));
+    // Die Gewichte kommen aus den Laufzeiten des vollen Laufs; ohne Laufzeiten (alte Artefakte) gäbe es nur den
+    // Standardwert für alle Dateien, dann schreibt der Befehl keine Datei.
+    if (laufzeiten.length > 0) {
+      writeFileSync(join(umgebung.ausgabe, "gewichte.json"), gewichteDatei(gewichteAus(laufzeiten)));
+    }
   }
   for (const zeile of warnZeilen(befundeAus(berichte, basis) ?? [])) console.log(zeile);
   console.log(md);
