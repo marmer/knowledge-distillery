@@ -245,7 +245,7 @@ Die Angabe in `llm-wiki/test-stryker-mapping.json`, welche Testdateien eine Quel
 _Avoid_: Mapping (allein), Testauswahl, Coverage
 
 **Wochenlauf**:
-Der sonntägliche Lauf des Mutation Testings über die ganze **Positivliste**; er meldet überlebende Mutanten und tote Einträge der Zuordnung, blockiert aber nie.
+Der sonntägliche Lauf des Mutation Testings über die ganze **Positivliste**; er meldet überlebende Mutanten und tote Einträge der Zuordnung, blockiert aber nie. Der **Handlauf** ist seine Auslösung per Hand mit einer Dateiliste (`dateien`): je genannter Datei ein Job, nur diese Dateien, ohne tote Einträge.
 _Avoid_: Nachtlauf, Nightly, Vollprüfung
 
 ### Abläufe

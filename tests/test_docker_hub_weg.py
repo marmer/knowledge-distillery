@@ -199,6 +199,17 @@ def test_unbekannter_schalter_bricht_ab(tmp_path: Path) -> None:
     assert "::error::" in lauf.stderr
 
 
+def test_schalter_mit_steuerzeichen_schleust_keinen_workflow_befehl_ein(tmp_path: Path) -> None:
+    # Ticket #164: Der Schalterwert kommt aus einer Eingabe; Zeilenumbruch und "::" dürfen keinen Befehl einschleusen.
+    lauf = _lauf(tmp_path, erzwungen="x\n::set-output name=weg::runner")
+
+    assert lauf.returncode != 0
+    assert lauf.aufrufe == []
+    zeilen = lauf.stderr.splitlines()
+    assert len(zeilen) == 1, lauf.stderr
+    assert zeilen[0].startswith("::error::Unbekannter Schalter ERZWUNGEN=")
+
+
 @pytest.mark.parametrize(
     ("erzwungen", "hub", "spiegel", "weg", "buildkit"),
     [

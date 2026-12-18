@@ -182,7 +182,7 @@ test("auszug einer beschädigten EPUB → klarer Befund statt Absturz", () => {
 
   const r = brainCli(repo, "auszug", fassungVon(repo));
 
-  assert.notEqual(r.code, 0);
+  assert.equal(r.code, 3, r.stderr);
   assert.equal(r.stdout, "");
   assert.match(r.stderr, /EPUB-Datei nicht lesbar/);
   assert.doesNotMatch(r.stderr, /at .*\.ts:\d+/);
@@ -202,7 +202,8 @@ test("auszug einer DRM-geschützten EPUB → klare Meldung, Schriftverschleierun
   const drm = brainCli(geschuetzt, "auszug", fassungVon(geschuetzt));
   const ok = brainCli(schrift, "auszug", fassungVon(schrift));
 
-  assert.notEqual(drm.code, 0);
+  assert.equal(drm.code, 3, drm.stderr);
+  assert.equal(drm.stdout, "");
   assert.match(drm.stderr, /DRM/);
   assert.equal(ok.code, 0, ok.stderr);
 });

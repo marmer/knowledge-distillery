@@ -56,7 +56,10 @@ case "$erzwungen" in
   automatisch) erzwungen="" ;;
   mirror | logout) ;;
   *)
-    fehler "Unbekannter Schalter ERZWUNGEN=$erzwungen (erlaubt: automatisch, mirror, logout)."
+    # Der Wert stammt aus einer Eingabe: in die Meldung gehen nur Buchstaben, Ziffern und Bindestriche (ohne
+    # Zeilenumbruch und "::", sonst würde GitHub einen Workflow-Befehl daraus lesen).
+    sicher=$(printf '%s' "$erzwungen" | tr -cd 'A-Za-z0-9-' | cut -c1-40)
+    fehler "Unbekannter Schalter ERZWUNGEN=$sicher (erlaubt: automatisch, mirror, logout)."
     exit 1
     ;;
 esac

@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { kommando, laufeMutante, testdateienFuer } from "../src/mutation/testlauf.ts";
+import { auswahlAusUmgebung, kommando, laufeMutante, testdateienFuer } from "../src/mutation/testlauf.ts";
 import type { Zuordnung } from "../src/mutation/zuordnung.ts";
 
 const z: Zuordnung = {
@@ -83,6 +83,14 @@ test("laufeMutante: grüne Tests → 0, rote Tests → Exit ≠ 0 (nur die Tests
   } finally {
     if (kontext !== undefined) process.env.NODE_TEST_CONTEXT = kontext;
   }
+});
+
+test("auswahlAusUmgebung: leer oder nicht gesetzt heißt alle aufgenommenen Quellen (undefined), sonst die Liste", () => {
+  // Ticket #164: `[] || undefined` ergab nie undefined; eine leere Auswahl hätte node --test ohne Dateien gestartet.
+  assert.equal(auswahlAusUmgebung(undefined), undefined);
+  assert.equal(auswahlAusUmgebung(""), undefined);
+  assert.equal(auswahlAusUmgebung(","), undefined);
+  assert.deepEqual(auswahlAusUmgebung("src/a.ts,src/b.ts"), ["src/a.ts", "src/b.ts"]);
 });
 
 test("kommando: ohne Original Exit 2; mit Original läuft die Auswahl im Arbeitsordner llm-wiki/", () => {

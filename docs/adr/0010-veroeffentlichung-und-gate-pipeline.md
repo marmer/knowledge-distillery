@@ -118,7 +118,7 @@ Mutation Testing (Stryker) läuft als eigener, nur meldender Workflow und ist ni
 
 ### Wartungspunkte
 
-- **Digests pflegen:** Probe (`alpine:3.23`) und Builder-Image (`moby/buildkit:buildx-stable-1`) sind gepinnt (das QEMU-Image entfiel mit Nachtrag Ticket #86). Bei einem Wechsel `waehle-weg.sh` und diesen Abschnitt gemeinsam ändern; die Tests prüfen nur das Format.
+- **Digests pflegen:** Probe (`alpine:3.23`) und Builder-Image (`moby/buildkit:buildx-stable-1`) sind gepinnt (das QEMU-Image entfiel mit Nachtrag Ticket #86). Bei einem Wechsel `waehle-weg.sh`, `tests/test_docker_hub_weg.py` und diesen Abschnitt gemeinsam ändern: der Test vergleicht die Digests mit festen Konstanten, er prüft also nicht nur das Format.
 - **Anmeldung der Runner:** Sie bleibt bestehen. Ob sie ganz entfällt, ist eine Entscheidung des Eigentümers (Rückbau-Punkt 4 aus Ticket #95). Solange Docker Hub sie ablehnt, zieht der Weg 2 bzw. 3, mit Warnung in jedem Lauf.
 - **Plain `docker pull`/`docker run` von Docker-Hub-Images:** Der Spiegelweg leitet nur Buildx und `docker build` um. Ein neuer Job mit reinem `docker run` eines Docker-Hub-Images braucht eine eigene Prüfung (oder den Weg 3).
 

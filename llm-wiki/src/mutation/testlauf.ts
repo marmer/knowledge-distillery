@@ -45,6 +45,15 @@ export function laufeMutante(
 }
 
 /**
+ * Die Auswahl aus BRAIN_MUTATION_QUELLEN (kommagetrennt). Leer oder nicht gesetzt heißt: alle aufgenommenen Quellen
+ * (undefined), wie beim Trockenlauf; eine leere Liste würde node --test ohne Dateien starten.
+ */
+export function auswahlAusUmgebung(wert: string | undefined): string[] | undefined {
+  const quellen = (wert ?? "").split(",").filter((q) => q !== "");
+  return quellen.length > 0 ? quellen : undefined;
+}
+
+/**
  * Einstieg als Command-Runner (Stryker ruft die Datei direkt auf): Original und Auswahl kommen aus der Umgebung,
  * der Unterbau der Sandbox liegt unter llm-wiki/ im Arbeitsordner. Rückgabe: Exit-Code.
  */
@@ -54,7 +63,7 @@ export function kommando(env: NodeJS.ProcessEnv, arbeitsordner: string): number 
     console.error("testlauf: BRAIN_MUTATION_ORIGINAL fehlt (Aufruf nur über ./brain mutation).");
     return 2;
   }
-  const auswahl = env.BRAIN_MUTATION_QUELLEN?.split(",").filter((q) => q !== "") || undefined;
+  const auswahl = auswahlAusUmgebung(env.BRAIN_MUTATION_QUELLEN);
   return laufeMutante(join(arbeitsordner, "llm-wiki"), original, auswahl);
 }
 

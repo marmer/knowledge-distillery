@@ -12,6 +12,7 @@ wählt deshalb vorher über die Aktion `docker-hub-weg` den Weg (Anmeldung des R
 
 from __future__ import annotations
 
+import json
 import subprocess
 
 import pytest
@@ -25,6 +26,8 @@ PUBLISH = WORKFLOWS / "publish.yml"
 IMAGE_SCAN = WORKFLOWS / "image-scan.yml"
 WERKZEUG_ACTION = ROOT / ".github" / "actions" / "werkzeug-image" / "action.yml"
 WOCHENLAUF = WORKFLOWS / "mutation-wochenlauf.yml"
+MUTATION_PR = WORKFLOWS / "mutation.yml"
+ZUORDNUNG = ROOT / "llm-wiki" / "test-stryker-mapping.json"
 
 
 def _lade(pfad):
@@ -219,3 +222,34 @@ def test_wochenlauf_ist_nicht_Teil_von_ci_ok():
     needs = _lade(CI)["jobs"]["ci-ok"].get("needs", [])
 
     assert not any("mutation" in n for n in needs)
+
+
+def test_mutation_pr_loest_nur_bei_positivlisten_pfaden_aus():
+    # ADR 0011, Punkt 7: Zuordnung und Stryker-Konfiguration lösen keinen PR-Lauf aus. Ohne geänderte Quelldatei
+    # gäbe es nichts zu mutieren; der Lauf wäre grün, ohne etwas gemessen zu haben.
+    pfade = _lade(MUTATION_PR)[True]["pull_request"]["paths"]
+    bereiche = json.loads(ZUORDNUNG.read_text(encoding="utf-8"))["bereiche"]
+    kerne = [p.removesuffix("/**") for p in pfade]
+
+    for kern in kerne:
+        assert any(
+            kern == f"llm-wiki/{b}" or kern.startswith(f"llm-wiki/{b}/") for b in bereiche
+        ), kern
+    for bereich in bereiche:
+        assert any(
+            k == f"llm-wiki/{bereich}" or k.startswith(f"llm-wiki/{bereich}/") for k in kerne
+        ), bereich
+    assert "llm-wiki/test-stryker-mapping.json" not in pfade
+    assert "llm-wiki/stryker.config.mjs" not in pfade
+
+
+def test_mutation_pr_cache_bindet_zuordnung_und_konfiguration():
+    # Ticket #164: Der Stand des letzten Laufs gilt nur für dieselbe Zuordnung und Stryker-Konfiguration.
+    schritte = _lade(MUTATION_PR)["jobs"]["mutation"]["steps"]
+    cache = next(s for s in schritte if s.get("uses", "").startswith("actions/cache@"))["with"]
+    hash_ausdruck = (
+        "${{ hashFiles('llm-wiki/test-stryker-mapping.json', 'llm-wiki/stryker.config.mjs') }}"
+    )
+
+    assert cache["key"].startswith(f"stryker-inkrementell-{hash_ausdruck}-")
+    assert cache["restore-keys"] == f"stryker-inkrementell-{hash_ausdruck}-"
