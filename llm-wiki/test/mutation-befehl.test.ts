@@ -179,3 +179,67 @@ test("--zusammenfassen mit Basis: Score unter der letzten Messung ist eine Warnu
     "src/wiki/zeit.ts": { gewertet: 30, erkannt: 20 },
   });
 });
+
+test("--voll sollte nur zusammen mit --inkrementell gelten und sonst abbrechen", () => {
+  assert.throws(() => auswahlAus(["--voll", "src/wiki/zeit.ts"], z, keinLesen), Abbruch);
+});
+
+test("--inkrementell --voll sollte die Auswahl als voll markieren", () => {
+  const auswahl = auswahlAus(["--inkrementell", "--voll", "src/wiki/zeit.ts"], z, keinLesen);
+
+  assert.deepEqual(auswahl, { quellen: ["src/wiki/zeit.ts"], wochen: false, inkrementell: true, voll: true });
+});
+
+test("startStryker sollte bei voll --force übergeben, damit der Zwischenstand neu entsteht", () => {
+  const aufrufe: string[][] = [];
+  const fake = ((_befehl: string, args: readonly string[]) => {
+    aufrufe.push([...args]);
+    return { status: 0 };
+  }) as unknown as typeof import("node:child_process").spawnSync;
+
+  startStryker({ quellen: ["src/wiki/zeit.ts"], wochen: false, inkrementell: true, voll: true }, fake);
+
+  assert.ok(aufrufe[0].includes("--incremental"));
+  assert.ok(aufrufe[0].includes("--force"));
+});
+
+test("ausfuehren sollte im Bericht nur die Dateien der Auswahl lassen, auch wenn der Zwischenstand mehr enthält", () => {
+  const dir = ausgabe();
+  const fremd = {
+    mutants: [
+      { id: "f", mutatorName: "X", replacement: "y", status: "Survived", location: { start: { line: 1, column: 1 } } },
+    ],
+  };
+  const umgebung: Umgebung = {
+    ausgabe: dir,
+    starten: () => {
+      writeFileSync(
+        join(dir, "mutation.json"),
+        JSON.stringify({
+          files: { "llm-wiki/src/wiki/zeit.ts": { mutants: [] }, "llm-wiki/src/wiki/verfall.ts": fremd },
+        }),
+      );
+      return 0;
+    },
+    lesen: nurDatei,
+  };
+
+  ausfuehren({ quellen: ["src/wiki/zeit.ts"], wochen: false, inkrementell: true }, z, umgebung);
+
+  const bericht = JSON.parse(readFileSync(join(dir, "mutation.json"), "utf8"));
+  assert.deepEqual(Object.keys(bericht.files), ["llm-wiki/src/wiki/zeit.ts"]);
+});
+
+test("--zusammenfassen --inkrementell sollte keine basis.json schreiben, die Laufzeiten gehen in die Zusammenfassung", () => {
+  const eingang = mkdtempSync(join(tmpdir(), "mutation-eingang-"));
+  mkdirSync(join(eingang, "shard-1"));
+  writeFileSync(join(eingang, "shard-1", "mutation.json"), JSON.stringify({ files: {} }));
+  writeFileSync(join(eingang, "shard-1", "laufzeit.tsv"), "src/wiki/zeit.ts\t1800\tzeitlimit\t124\n");
+  const dir = ausgabe();
+  const umgebung: Umgebung = { ausgabe: dir, starten: keinStart, lesen: nurDatei };
+
+  assert.equal(mutation("/unbenutzt", ["--zusammenfassen", eingang, "--inkrementell"], umgebung), 0);
+
+  assert.equal(existsSync(join(dir, "basis.json")), false);
+  assert.match(readFileSync(join(dir, "zusammenfassung.md"), "utf8"), /Funde ohne Messung/);
+});

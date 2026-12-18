@@ -2,6 +2,7 @@
 // für die Job-Zusammenfassung, im Wochenlauf zusätzlich tote Einträge (Zuordnungen ohne Mutanten).
 import type { Zuordnung } from "./zuordnung.ts";
 import { type Basis, type Befund, MINDEST_MUTANTEN, prozent } from "./sperrklinke.ts";
+import { type Laufzeit, laufzeitAbschnitt } from "./laufzeit.ts";
 
 /** Der Teil des Stryker-JSON-Berichts, den die Zusammenfassung liest. */
 export type Bericht = {
@@ -58,6 +59,11 @@ function zelle(text: string): string {
   return text.replace(/[\r\n]+/g, " ").replace(/[\\|]/g, (zeichen) => `\\${zeichen}`);
 }
 
+/** Die Dateien, die ohne Messung geblieben sind (Zeitlimit, Abbruch). */
+function ohneMessung(laufzeiten: Laufzeit[]): Set<string> {
+  return new Set(laufzeiten.filter((l) => l.ergebnis !== "ok").map((l) => l.datei));
+}
+
 /** Abschnitt der Sperrklinke: Befunde, „kein Vergleich“ (null) oder „keine Befunde“ (leer). */
 function befundeAbschnitt(befunde: Befund[] | null): string[] {
   const zeilen = ["### Score unter der letzten Messung (Warnung, keine Schwelle)", ""];
@@ -72,20 +78,26 @@ function befundZeile(b: Befund): string {
   return `- ${b.datei}: ${prozent(b.basis)} (${b.basis.erkannt} von ${b.basis.gewertet} erkannt) → ${prozent(b.aktuell)} (${b.aktuell.erkannt} von ${b.aktuell.gewertet} erkannt)`;
 }
 
-/** Abschnitt im Wochenlauf: Zuordnungen ohne wirksame Mutanten (tote Einträge). */
-function totAbschnitt(bericht: Bericht, z: Zuordnung): string[] {
+/**
+ * Abschnitt im Wochenlauf: Zuordnungen ohne wirksame Mutanten (tote Einträge). Eine Datei mit Fund (Zeitlimit,
+ * Abbruch) hat keine Messung, aber sie ist kein toter Eintrag; sie steht im Laufzeit-Abschnitt.
+ */
+function totAbschnitt(bericht: Bericht, z: Zuordnung, ohne: Set<string>): string[] {
   const tot = Object.keys(z.zuordnung).filter(
-    (datei) => wirksam(bericht.files[`${PRAEFIX}${datei}`]?.mutants ?? []).length === 0,
+    (datei) => !ohne.has(datei) && wirksam(bericht.files[`${PRAEFIX}${datei}`]?.mutants ?? []).length === 0,
   );
   const liste = tot.length === 0 ? ["Keine."] : tot.map((datei) => `- ${PRAEFIX}${datei}`);
   return ["### Tote Einträge (0 Mutanten)", "", ...liste, ""];
 }
 
-/** Markdown: Überblick, Tabelle der Überlebenden und (nur im Wochenlauf) die toten Einträge. */
+/**
+ * Markdown: Überblick, Tabelle der Überlebenden, im Wochenlauf die toten Einträge und mit Laufzeiten je Datei der
+ * Abschnitt dazu (inklusive der Funde ohne Messung).
+ */
 export function zusammenfassung(
   bericht: Bericht,
   z: Zuordnung,
-  { wochen, befunde }: { wochen: boolean; befunde?: Befund[] | null },
+  { wochen, befunde, laufzeiten }: { wochen: boolean; befunde?: Befund[] | null; laufzeiten?: Laufzeit[] },
 ): string {
   const zeilen: string[] = ["## Mutation Testing (meldend, ADR 0011)", ""];
   let gesamt = 0;
@@ -108,7 +120,8 @@ export function zusammenfassung(
   }
 
   if (befunde !== undefined) zeilen.push(...befundeAbschnitt(befunde));
-  if (wochen) zeilen.push(...totAbschnitt(bericht, z));
+  if (wochen) zeilen.push(...totAbschnitt(bericht, z, ohneMessung(laufzeiten ?? [])));
+  if (laufzeiten !== undefined) zeilen.push(...laufzeitAbschnitt(laufzeiten));
 
   return zeilen.join("\n");
 }

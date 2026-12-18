@@ -14,6 +14,7 @@ import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
 import { Abbruch } from "../abbruch.ts";
 import { type Zuordnung } from "../mutation/zuordnung.ts";
+import { type Laufzeit, parseLaufzeiten } from "../mutation/laufzeit.ts";
 import { planeShards } from "../mutation/shards.ts";
 import { type Bericht, messungen, zusammenfassung, zusammenfuehren } from "../mutation/zusammenfassung.ts";
 import { type Basis, type Befund, basisDatei, parseBasis, sperrklinke, warnZeilen } from "../mutation/sperrklinke.ts";
@@ -21,10 +22,14 @@ import { type Basis, type Befund, basisDatei, parseBasis, sperrklinke, warnZeile
 /** Unterbau (llm-wiki/) und Repo-Wurzel, zu der er gehört (dort liegt der Ordner .brain/ für die Ausgabe). */
 const UNTERBAU = resolve(import.meta.dirname, "../..");
 const QUELLE = resolve(UNTERBAU, "..");
-const AUFRUF = "Aufruf: ./brain mutation (--wochen | --aus <datei> | <datei>…) [--inkrementell]";
+const AUFRUF = "Aufruf: ./brain mutation (--wochen | --aus <datei> | <datei>…) [--inkrementell [--voll]]";
 const LLM_WIKI = "llm-wiki/";
 
-export type Auswahl = { quellen: string[]; wochen: boolean; inkrementell: boolean };
+/**
+ * Die Auswahl eines Laufs. `inkrementell`: Stryker liest den Zwischenstand und schreibt ihn zurück. `voll` (nur mit
+ * inkrementell): alle Mutanten neu, der Zwischenstand wird ersetzt (Stryker --force, Ticket #168).
+ */
+export type Auswahl = { quellen: string[]; wochen: boolean; inkrementell: boolean; voll?: boolean };
 
 /** Der Plan für den Wochenlauf (siehe planAus). */
 export type Plan = { matrix: { nr: number; dateien: string[] }[] };
@@ -72,7 +77,14 @@ function dateiAuswahl(rest: string[], z: Zuordnung, inkrementell: boolean): Ausw
 /** Die Auswahl aus den Argumenten; jede genannte Datei muss in der Positivliste stehen. */
 export function auswahlAus(argumente: string[], z: Zuordnung, lesen: Umgebung["lesen"]): Auswahl {
   const inkrementell = argumente.includes("--inkrementell");
-  const rest = argumente.filter((a) => a !== "--inkrementell");
+  const voll = argumente.includes("--voll");
+  if (voll && !inkrementell) throw new Abbruch(`--voll gilt nur zusammen mit --inkrementell.\n${AUFRUF}`);
+  const rest = argumente.filter((a) => a !== "--inkrementell" && a !== "--voll");
+  const auswahl = wahl(rest, z, inkrementell, lesen);
+  return voll ? { ...auswahl, voll: true } : auswahl;
+}
+
+function wahl(rest: string[], z: Zuordnung, inkrementell: boolean, lesen: Umgebung["lesen"]): Auswahl {
   if (rest.includes("--wochen")) return wochenAuswahl(rest, z, inkrementell);
   if (rest[0] === "--aus") return auslistAuswahl(rest, z, inkrementell, lesen);
   return dateiAuswahl(rest, z, inkrementell);
@@ -84,6 +96,7 @@ export function startStryker(auswahl: Auswahl, lauf: typeof spawnSync = spawnSyn
   const args = [join(dirname(paket), "bin", "stryker.js"), "run", "llm-wiki/stryker.config.mjs"];
   if (!auswahl.wochen) args.push("--mutate", auswahl.quellen.map((q) => `${LLM_WIKI}${q}`).join(","));
   if (auswahl.inkrementell) args.push("--incremental");
+  if (auswahl.voll) args.push("--force");
   const ergebnis = lauf(process.execPath, args, {
     cwd: QUELLE,
     stdio: "inherit",
@@ -107,7 +120,14 @@ export function ausfuehren(auswahl: Auswahl, z: Zuordnung, umgebung: Umgebung): 
   const status = umgebung.starten(auswahl);
   if (status !== 0) return status;
 
-  const bericht = JSON.parse(umgebung.lesen(join(umgebung.ausgabe, "mutation.json"))) as Bericht;
+  // Stryker übernimmt im Zwischenstand auch Mutanten anderer Dateien (aus dem Cache). Der Bericht dieses Laufs
+  // zählt nur die Dateien seiner Auswahl; sonst würden Shards oder Teillaufe dieselbe Datei doppelt zählen.
+  const roh = JSON.parse(umgebung.lesen(join(umgebung.ausgabe, "mutation.json"))) as Bericht;
+  const erlaubt = new Set(auswahl.quellen.map((q) => `${LLM_WIKI}${q}`));
+  const bericht: Bericht = {
+    files: Object.fromEntries(Object.entries(roh.files).filter(([datei]) => erlaubt.has(datei))),
+  };
+  writeFileSync(join(umgebung.ausgabe, "mutation.json"), JSON.stringify(bericht));
   const md = zusammenfassung(bericht, z, { wochen: auswahl.wochen });
   writeFileSync(join(umgebung.ausgabe, "zusammenfassung.md"), `${md}\n`);
   console.log(md);
@@ -125,10 +145,13 @@ export function mutation(_wurzel: string, argumente: string[], umgebung: Umgebun
   const z = JSON.parse(umgebung.lesen(join(UNTERBAU, "test-stryker-mapping.json"))) as Zuordnung;
   if (argumente[0] === "--plan") return planen(Number(argumente[1]), z, umgebung);
   if (argumente[0] === "--plan-dateien" && argumente.length === 2) return planenDateien(argumente[1], z, umgebung);
-  if (argumente[0] === "--zusammenfassen" && (argumente.length === 2 || argumente.length === 3))
-    return zusammenfassenOrdner(argumente[1], argumente[2] === "--gezielt", z, umgebung);
+  if (argumente[0] === "--zusammenfassen" && argumente.length >= 2 && argumente.slice(2).every(istZusammenfassenFlag))
+    return zusammenfassenOrdner(argumente[1], argumente.slice(2), z, umgebung);
   return ausfuehren(auswahlAus(argumente, z, umgebung.lesen), z, umgebung);
 }
+
+const ZUSAMMENFASSEN_FLAGS = ["--gezielt", "--inkrementell"];
+const istZusammenfassenFlag = (flag: string): boolean => ZUSAMMENFASSEN_FLAGS.includes(flag);
 
 /** Der Plan für den Wochenlauf: die Positivliste auf höchstens `anzahl` Shards verteilt, je Shard die Dateien. */
 export function planAus(z: Zuordnung, anzahl: number, groesse: (pfad: string) => number): Plan {
@@ -165,12 +188,13 @@ export function planAusDateien(z: Zuordnung, eingabe: string): Plan {
 export function zusammenfassenAus(
   berichte: Bericht[],
   z: Zuordnung,
-  optionen?: { wochen?: boolean; basis?: Basis | null },
+  optionen?: { wochen?: boolean; basis?: Basis | null; laufzeiten?: Laufzeit[] },
 ): string {
   if (berichte.length === 0) throw new Abbruch("Kein Bericht (mutation.json) der Shards gefunden.");
   return zusammenfassung(zusammenfuehren(berichte), z, {
     wochen: optionen?.wochen ?? true,
     befunde: befundeAus(berichte, optionen?.basis),
+    laufzeiten: optionen?.laufzeiten,
   });
 }
 
@@ -220,17 +244,27 @@ function planenDateien(datei: string, z: Zuordnung, umgebung: Umgebung): number 
   return schreibePlan(planAusDateien(z, eingabe), umgebung);
 }
 
-function zusammenfassenOrdner(ordner: string, gezielt: boolean, z: Zuordnung, umgebung: Umgebung): number {
-  const berichte = readdirSync(ordner, { recursive: true })
+/** Alle Dateien `name` unter dem Ordner, als Inhalt gelesen. */
+function dateienNamens(ordner: string, name: string): string[] {
+  return readdirSync(ordner, { recursive: true })
     .map(String)
-    .filter((pfad) => basename(pfad) === "mutation.json")
-    .map((pfad) => JSON.parse(readFileSync(join(ordner, pfad), "utf8")) as Bericht);
+    .filter((pfad) => basename(pfad) === name)
+    .map((pfad) => readFileSync(join(ordner, pfad), "utf8"));
+}
+
+function zusammenfassenOrdner(ordner: string, flags: string[], z: Zuordnung, umgebung: Umgebung): number {
+  const gezielt = flags.includes("--gezielt");
+  // Ein Lauf mit Zwischenstand (--inkrementell) ist keine Basis: Nur ein voller Lauf schreibt basis.json.
+  const inkrementell = flags.includes("--inkrementell");
+  const berichte = dateienNamens(ordner, "mutation.json").map((text) => JSON.parse(text) as Bericht);
+  const laufzeiten = dateienNamens(ordner, "laufzeit.tsv").flatMap((text) => parseLaufzeiten(text));
   const basis = basisLesen(umgebung);
-  const md = zusammenfassenAus(berichte, z, { wochen: !gezielt, basis });
+  const md = zusammenfassenAus(berichte, z, { wochen: !gezielt, basis, laufzeiten });
   mkdirSync(umgebung.ausgabe, { recursive: true });
   writeFileSync(join(umgebung.ausgabe, "zusammenfassung.md"), `${md}\n`);
-  // Die Basis für die nächste Sperrklinke kommt nur aus dem vollen Wochenlauf, nie aus einem gezielten Lauf.
-  if (!gezielt) {
+  // Die Basis für die nächste Sperrklinke kommt nur aus dem vollen Wochenlauf, nie aus einem gezielten oder
+  // inkrementellen Lauf.
+  if (!gezielt && !inkrementell) {
     writeFileSync(join(umgebung.ausgabe, "basis.json"), basisDatei(messungen(zusammenfuehren(berichte))));
   }
   for (const zeile of warnZeilen(befundeAus(berichte, basis) ?? [])) console.log(zeile);

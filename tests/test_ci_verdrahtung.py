@@ -196,7 +196,7 @@ def test_wochenlauf_teilt_in_shards_und_fasst_zusammen():
     assert set(jobs) == {"planen", "shards", "zusammenfassen"}
     assert jobs["shards"]["needs"] == "planen"
     assert jobs["shards"]["strategy"]["fail-fast"] is False
-    assert jobs["shards"]["timeout-minutes"] == 120
+    assert jobs["shards"]["timeout-minutes"] == 240
     assert jobs["zusammenfassen"]["needs"] == ["planen", "shards"]
     assert "always()" in jobs["zusammenfassen"]["if"]
 
@@ -253,3 +253,47 @@ def test_mutation_pr_cache_bindet_zuordnung_und_konfiguration():
 
     assert cache["key"].startswith(f"stryker-inkrementell-{hash_ausdruck}-")
     assert cache["restore-keys"] == f"stryker-inkrementell-{hash_ausdruck}-"
+
+
+def _schritt(schritte, teil_des_namens):
+    return next(s for s in schritte if teil_des_namens in s.get("name", ""))
+
+
+def test_wochenlauf_laeuft_je_datei_unter_zeitlimit_und_meldet_immer():
+    # Ticket #168: je Datei ein eigenes Zeitlimit; eine hängende Datei ist nur ein Fund, der Shard läuft weiter.
+    schritte = _lade(WOCHENLAUF)["jobs"]["shards"]["steps"]
+    lauf = _schritt(schritte, "je Datei mit Zeitlimit")
+    hochladen = _schritt(schritte, "Bericht des Shards als Artifact")
+
+    assert lauf["env"]["ZEITLIMIT"] == "1800"
+    assert "timeout --kill-after=60" in lauf["run"]
+    assert "--aus" not in lauf["run"]
+    assert hochladen["if"] == "always()"
+
+
+def test_wochenlauf_laeuft_monatlich_voll_und_wochentlich_inkrementell():
+    workflow = _lade(WOCHENLAUF)
+    crons = [eintrag["cron"] for eintrag in workflow[True]["schedule"]]
+    voll = workflow[True]["workflow_dispatch"]["inputs"]["voll"]
+
+    assert crons == ["17 3 * * 0", "17 3 1 * *"]
+    assert voll["type"] == "boolean"
+    assert voll["default"] is False
+
+
+def test_wochenlauf_cache_stellt_nur_bei_zuordnung_konfiguration_und_lockfile_wieder_her():
+    # Quellen und Tests gehören nicht in den Wiederherstellungs-Schlüssel: Stryker erkennt ihre Änderungen selbst.
+    schritte = _lade(WOCHENLAUF)["jobs"]["shards"]["steps"]
+    holen = _schritt(schritte, "Zwischenstand des Shards holen")["with"]
+    speichern = _schritt(schritte, "Zwischenstand des Shards speichern")
+    praefix = (
+        "stryker-wochen-${{ hashFiles('llm-wiki/test-stryker-mapping.json', "
+        "'llm-wiki/stryker.config.mjs', 'llm-wiki/package-lock.json') }}-shard-"
+    )
+    nummer = "${{ matrix.shard.nr }}"
+
+    assert holen["restore-keys"] == praefix + nummer + "-"
+    assert holen["key"].startswith(praefix + nummer + "-")
+    assert speichern["with"]["key"].startswith(praefix + nummer + "-")
+    assert "llm-wiki/src" not in holen["restore-keys"]
+    assert "llm-wiki/test/" not in holen["restore-keys"]

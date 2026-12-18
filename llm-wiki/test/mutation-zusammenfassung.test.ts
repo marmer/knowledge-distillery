@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { messungen, zusammenfassung, type Bericht } from "../src/mutation/zusammenfassung.ts";
+import { parseLaufzeiten } from "../src/mutation/laufzeit.ts";
 import type { Zuordnung } from "../src/mutation/zuordnung.ts";
 
 const zuordnung: Zuordnung = {
@@ -115,4 +116,21 @@ test("messungen: je Datei gewertet und erkannt; Ignorierte zählen nicht", () =>
     },
   };
   assert.deepEqual(messungen(b), { "src/wiki/zeit.ts": { gewertet: 2, erkannt: 1 } });
+});
+
+test("zusammenfassung sollte eine Datei mit Zeitlimit nicht als toten Eintrag melden", () => {
+  const laufzeiten = parseLaufzeiten("src/wiki/tot.ts\t1800\tzeitlimit\t124\n");
+
+  const md = zusammenfassung({ files: {} }, zuordnung, { wochen: true, laufzeiten });
+
+  assert.doesNotMatch(md, /- llm-wiki\/src\/wiki\/tot\.ts/);
+  assert.match(md, /- llm-wiki\/src\/wiki\/zeit\.ts/);
+  assert.match(md, /- src\/wiki\/tot\.ts: Zeitlimit überschritten/);
+});
+
+test("zusammenfassung sollte mit Laufzeiten den Abschnitt je Datei anhängen, ohne Laufzeiten keinen", () => {
+  const laufzeiten = parseLaufzeiten("src/wiki/zeit.ts\t600\tok\t0\n");
+
+  assert.match(zusammenfassung(bericht, zuordnung, { wochen: false, laufzeiten }), /### Laufzeit je Datei/);
+  assert.doesNotMatch(zusammenfassung(bericht, zuordnung, { wochen: false }), /Laufzeit je Datei/);
 });
