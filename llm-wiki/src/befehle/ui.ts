@@ -30,8 +30,8 @@ export function ui(_wurzel: string, argumente: string[]): number {
   let oberflaeche: ReturnType<typeof mischeOberflaeche>;
   try {
     oberflaeche = mischeOberflaeche(standardOberflaeche(name), brain.konfiguration);
-  } catch (fehler) {
-    throw new Abbruch(`Brain ${name}: ${(fehler as Error).message}`, 1);
+  } catch (error) {
+    throw new Abbruch(`Brain ${name}: ${(error as Error).message}`, 1);
   }
 
   const ordner = join(ENGINE, ".brain", "ui", name);

@@ -187,6 +187,16 @@ Alle Werkzeuge laufen über `./brain` im Container; beim ersten Aufruf wird das 
 
 - **Container** (ADR 0005): TypeScript läuft direkt mit Node. `./brain test` und `./brain typecheck` nehmen das Image `llm-wiki-werkzeug-test` (Stufe `test`, mit TypeScript), alle übrigen Befehle das schlankere Laufzeit-Image `llm-wiki-werkzeug` (Stufe `werkzeug`, ohne TypeScript; Veröffentlichung und Scan). Das Tag hängt nur an `Dockerfile`, `package.json` und Lockfile; der Quellcode wird eingehängt, nicht kopiert.
 - **Plattformen** (ADR 0010, Nachtrag Ticket #86): Die veröffentlichten Images in GHCR gibt es nur für `linux/amd64`. Auf arm64-Rechnern (z. B. Apple Silicon) baut `./brain` das Werkzeug-Image lokal und nativ; ein Pull des veröffentlichten Images läuft dort nur mit Emulation (QEMU/binfmt, bei Docker Desktop eingebaut).
+
+- **Signatur und Herkunft prüfen** (ADR 0010, Ticket #127): Jedes veröffentlichte Image ist mit cosign keyless signiert und trägt Build-Provenance und SBOM. Prüfung gegen das Digest (`<digest>` aus der Paketseite oder `docker buildx imagetools inspect`), hier für `llm-wiki`; für `brain-ui` den Namen tauschen:
+
+  ```bash
+  cosign verify --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity-regexp '^https://github\.com/marmer/knowledge-distillery/\.github/workflows/publish\.yml@refs/(heads/main|tags/.+)$' ghcr.io/marmer/knowledge-distillery/llm-wiki@sha256:<digest>
+  cosign verify-attestation --type https://slsa.dev/provenance/v1 --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity-regexp '^https://github\.com/marmer/knowledge-distillery/\.github/workflows/publish\.yml@refs/(heads/main|tags/.+)$' ghcr.io/marmer/knowledge-distillery/llm-wiki@sha256:<digest>
+  cosign verify-attestation --type https://cyclonedx.org/bom --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity-regexp '^https://github\.com/marmer/knowledge-distillery/\.github/workflows/publish\.yml@refs/(heads/main|tags/.+)$' ghcr.io/marmer/knowledge-distillery/llm-wiki@sha256:<digest>
+  ```
+
+  Die Identität nennt nur die Workflow-Datei `publish.yml` in diesem Repo auf `main` oder einem Release-Tag; `publish.yml` prüft jeden Lauf mit genau dieser Identität.
 - **Eine Nahtstelle** (ADR 0002): Skills und Tests rufen Werkzeuglogik nur über `./brain` auf. Daneben sind nur `git` und `date -u` direkt erlaubt.
 - **Abgeleitete Seiten** (ADR 0004): `index.md` (bei großen Bereichen auch die Unter-Indizes) und `pruefkorb.md` erzeugt `./brain aufbereiten`; `pruefen` meldet, wenn sie veraltet sind.
 

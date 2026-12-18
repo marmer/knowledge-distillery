@@ -13,9 +13,9 @@ export const changelogAktuell: Regel = {
     let erwartet: string | null;
     try {
       erwartet = erwarteterChangelog(wurzel);
-    } catch (fehler) {
-      if (fehler instanceof Abbruch) return melde(fehler.message);
-      throw fehler;
+    } catch (error) {
+      if (error instanceof Abbruch) return melde(error.message);
+      throw error;
     }
     if (erwartet === null) return [];
     const pfad = absolut(wurzel, CHANGELOG);

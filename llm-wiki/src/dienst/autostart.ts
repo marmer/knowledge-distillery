@@ -9,8 +9,8 @@ import type { Autostart } from "./handler.ts";
 export function autostartStand(registry: string, melde: (text: string) => void = console.error): Map<string, boolean> {
   try {
     return new Map(ladeRegistry(registry).brains.map((b) => [b.name, b.autostart === true]));
-  } catch (fehler) {
-    melde(`Registry nicht lesbar, kein Autostart: ${(fehler as Error).message}`);
+  } catch (error) {
+    melde(`Registry nicht lesbar, kein Autostart: ${(error as Error).message}`);
     return new Map();
   }
 }

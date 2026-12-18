@@ -94,10 +94,10 @@ export function migrieren(wurzel: string, argumente: string[]): number {
       "-m",
       `Brain auf Format ${AKTUELLE_FORMAT_VERSION} migrieren (von Format ${brain.format})`,
     );
-  } catch (fehler) {
+  } catch (error) {
     git(wurzel, "reset", "--hard", "--quiet", "HEAD");
     entferneNeue(wurzel, vorherUnversioniert);
-    throw new Abbruch(`Migration fehlgeschlagen, der Arbeitsbaum ist zurückgesetzt: ${(fehler as Error).message}`, 1);
+    throw new Abbruch(`Migration fehlgeschlagen, der Arbeitsbaum ist zurückgesetzt: ${(error as Error).message}`, 1);
   }
 
   console.log(

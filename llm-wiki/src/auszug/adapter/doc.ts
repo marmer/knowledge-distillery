@@ -13,8 +13,8 @@ export const doc: Adapter = {
     let text: string;
     try {
       text = (await new WordExtractor().extract(inhalt)).getBody();
-    } catch (fehler) {
-      throw new Abbruch(`Word-Datei (doc) nicht lesbar (${(fehler as Error).message}).`, 3);
+    } catch (error) {
+      throw new Abbruch(`Word-Datei (doc) nicht lesbar (${(error as Error).message}).`, 3);
     }
     return `${stellenmarke("Abschnitt", "1")}\n\n${text.trim()}\n`;
   },

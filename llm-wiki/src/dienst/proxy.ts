@@ -166,8 +166,8 @@ export function erzeugeBrainProxy(opt: ProxyOptionen): Server {
         return umgeschriebenesSkript(req, res, e.anschluss);
       }
       durchreichen(req, res, e.anschluss);
-    } catch (fehler) {
-      console.error(`Brain-Port ${karte.port} (${karte.name}): ${(fehler as Error).message}`);
+    } catch (error) {
+      console.error(`Brain-Port ${karte.port} (${karte.name}): ${(error as Error).message}`);
       if (!res.headersSent) klartext(res, 500, "Interner Fehler.");
       else res.destroy();
     }

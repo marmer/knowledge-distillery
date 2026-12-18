@@ -297,3 +297,89 @@ def test_wochenlauf_cache_stellt_nur_bei_zuordnung_konfiguration_und_lockfile_wi
     assert speichern["with"]["key"].startswith(praefix + nummer + "-")
     assert "llm-wiki/src" not in holen["restore-keys"]
     assert "llm-wiki/test/" not in holen["restore-keys"]
+
+
+ISSUER = "https://token.actions.githubusercontent.com"
+PRED_PROVENANCE = "https://slsa.dev/provenance/v1"
+PRED_SBOM = "https://cyclonedx.org/bom"
+
+
+def _publish_schritte() -> list[dict]:
+    return _lade(PUBLISH)["jobs"]["publish"]["steps"]
+
+
+def _ist_signatur(schritt: dict) -> bool:
+    return "cosign sign " in schritt.get("run", "")
+
+
+def _ist_attestation(schritt: dict) -> bool:
+    uses = schritt.get("uses", "")
+    return "attest-build-provenance" in uses or uses.startswith("actions/attest@")
+
+
+def _ist_pruefung(schritt: dict) -> bool:
+    return "cosign verify" in schritt.get("run", "")
+
+
+def test_publish_prueft_signatur_und_attestationen_nach_dem_erzeugen():
+    schritte = _publish_schritte()
+    signiert = next(i for i, s in enumerate(schritte) if _ist_signatur(s))
+    attestiert = [i for i, s in enumerate(schritte) if _ist_attestation(s)]
+    geprueft = [i for i, s in enumerate(schritte) if _ist_pruefung(s)]
+
+    assert len(geprueft) == 3, "Signatur, Provenance und SBOM-Attestation je einmal prüfen"
+    assert all(g > signiert for g in geprueft)
+    assert all(g > max(attestiert) for g in geprueft)
+
+
+def test_publish_prueft_je_art_die_richtige_bescheinigung():
+    pruefungen = [s["run"] for s in _publish_schritte() if _ist_pruefung(s)]
+
+    assert sum("cosign verify " in r for r in pruefungen) == 1, "eine Signaturprüfung"
+    assert sum(f"--type {PRED_PROVENANCE}" in r for r in pruefungen) == 1
+    assert sum(f"--type {PRED_SBOM}" in r for r in pruefungen) == 1
+    assert all("cosign verify-attestation" in r for r in pruefungen if "--type" in r)
+
+
+def _pruefschritte() -> list[dict]:
+    schritte = [s for s in _publish_schritte() if _ist_pruefung(s)]
+    assert len(schritte) == 3, "Signatur, Provenance und SBOM-Attestation je einmal prüfen"
+    return schritte
+
+
+def test_publish_prueft_gegen_das_digest_des_gebauten_images():
+    for schritt in _pruefschritte():
+        assert schritt["env"]["IMAGE"] == "${{ steps.ziel.outputs.image }}"
+        assert schritt["env"]["DIGEST"] == "${{ steps.build.outputs.digest }}"
+        assert '"$IMAGE@$DIGEST"' in schritt["run"]
+
+
+def test_publish_verlangt_festen_issuer_und_die_identitaet_dieses_laufs():
+    for schritt in _pruefschritte():
+        run = schritt["run"]
+
+        assert f"--certificate-oidc-issuer {ISSUER}" in run
+        assert "--certificate-identity-regexp" not in run
+        assert '--certificate-identity "$IDENTITAET"' in run
+        assert schritt["env"]["IDENTITAET"] == "https://github.com/${{ github.workflow_ref }}"
+
+
+def test_publish_prueft_ohne_ausweg_bei_fehlschlag():
+    job = _lade(PUBLISH)["jobs"]["publish"]
+    schritte = job["steps"]
+
+    assert not any("continue-on-error" in s for s in schritte)
+    assert not any("|| true" in s.get("run", "") for s in schritte)
+    assert not any("continue-on-error" in str(v) for v in job.values())
+
+
+def test_readme_nennt_die_pruefbefehle_mit_issuer_und_workflow_datei():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+
+    assert "cosign verify " in readme
+    assert "cosign verify-attestation" in readme
+    assert f"--certificate-oidc-issuer {ISSUER}" in readme
+    assert f"--type {PRED_PROVENANCE}" in readme
+    assert f"--type {PRED_SBOM}" in readme
+    assert "--certificate-identity-regexp" in readme
+    assert r"\.github/workflows/publish\.yml@refs/" in readme

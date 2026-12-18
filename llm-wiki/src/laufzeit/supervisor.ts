@@ -227,9 +227,9 @@ export function erzeugeLaufzeit(opt: LaufzeitOptionen): Laufzeit {
                 ursache: s.modell.lauf === lauf ? (ursacheAusLog(s.log) ?? ursache) : ursache,
               }),
           });
-        } catch (fehler) {
+        } catch (error) {
           s.prozess = undefined;
-          const ursache = `Start fehlgeschlagen: ${(fehler as Error).message}`;
+          const ursache = `Start fehlgeschlagen: ${(error as Error).message}`;
           schreibeLog(s, ursache);
           // erst nach dem Wechsel auf „startet“ melden, damit die Beobachter beide Zustände sehen
           queueMicrotask(() => verarbeite(s, { art: "beendet", lauf, ursache }));

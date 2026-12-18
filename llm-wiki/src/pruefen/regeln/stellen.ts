@@ -22,8 +22,8 @@ export const stellen: Regel = {
         let text: string | null;
         try {
           text = textDerStelle(await ladeStellen(lauf, beleg.resource), beleg.stelle);
-        } catch (fehler) {
-          melde(`Beleg ${beleg.id}: Auszug von ${beleg.resource} nicht erzeugbar: ${(fehler as Error).message}`);
+        } catch (error) {
+          melde(`Beleg ${beleg.id}: Auszug von ${beleg.resource} nicht erzeugbar: ${(error as Error).message}`);
           continue;
         }
         if (text === null) {

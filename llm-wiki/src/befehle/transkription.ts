@@ -32,11 +32,11 @@ export async function transkription(wurzel: string, argumente: string[]): Promis
   writeFileSync(ablage, text);
   try {
     console.log(await erzeugeAuszug(wurzel, quelle.id, fassung.datei));
-  } catch (fehler) {
+  } catch (error) {
     // Eine unzulässige Transkription (z. B. unbekannte Folie) bleibt nicht liegen.
     if (vorher === null) rmSync(ablage);
     else writeFileSync(ablage, vorher);
-    throw fehler;
+    throw error;
   }
   return 0;
 }
