@@ -251,7 +251,7 @@ _Avoid_: Nachtlauf, Nightly, Vollprüfung
 ### Abläufe
 
 **Puffer (Cache)**:
-Zwischengespeicherte Ergebnisse eines Befehls (`./brain pruefen`, `./brain hinweise`), keyed über einen Hash aller Brain-Dateien und den Befehlsnamen; bei unverändertem Brain liefern wiederholte Läufe das gepufferte Ergebnis ohne erneutes Rechnen. Liegt in `.brain/` und ist nicht versioniert.
+Zwischengespeicherte Befunde eines Befehls (`./brain pruefen`, `./brain hinweise`), pro Seite keyed über einen Inhalts-Hash der Seite (inkl. ihrer Quell-Dateien), den Befehlsnamen und die Auswertung. Nur geänderte Seiten und Seiten mit Verweis auf eine geänderte Seite werden neu gerechnet; bei unverändertem Brain liefern wiederholte Läufe das gepufferte Ergebnis. Liegt in `.brain/` und ist nicht versioniert.
 _Avoid_: Cache (als Fachbegriff allein), Zwischenspeicher (unspezifisch)
 
 
