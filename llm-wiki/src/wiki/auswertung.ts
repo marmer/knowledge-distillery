@@ -199,6 +199,54 @@ function fuendeAusLauf(lauf: LaufPuffer, auswertungZahl: number): Befund[] | nul
   return funde;
 }
 
+/**
+ * Vollauf über alle Seiten mit seitenweisem Puffer (Ticket #183): Befunde pro (Befehl, Auswertung, Seite)
+ * in `.brain/werte-aus-puffer.json`. Nur Seiten, deren Datei sich geändert hat, plus Seiten mit Verweis
+ * darauf werden neu gerechnet; alle übrigen liefern ihre gepufferten Befunde.
+ */
+async function vollaufGepuffert(
+  wurzel: string,
+  wiki: Wiki,
+  alleSeiten: Seite[],
+  auswertungen: Auswertung[],
+  pufferName: string,
+): Promise<Befund[]> {
+  const hashes = new Map(alleSeiten.map((s) => [s.datei, seitenHash(wurzel, s.datei)]));
+  const neben = nebenHash(wurzel, new Set(hashes.keys()));
+  const puffer = ladePuffer(wurzel);
+  const altLauf = puffer && puffer.nebenHash === neben ? puffer.laeufe[pufferName] : undefined;
+  const altSeiten = altLauf?.seiten ?? {};
+  const seitenSet = new Set(hashes.keys());
+  const gueltig = (datei: string): boolean => {
+    const eintrag = altSeiten[datei];
+    return !!eintrag && eintrag.hash === hashes.get(datei) && eintrag.auswertungen.length === auswertungen.length;
+  };
+  // Geändert: Seite ohne gültigen Puffer-Eintrag (neu, Inhalt anders, Schema der Auswertungen anders)
+  // oder Seite aus dem Puffer, die es nicht mehr gibt (gelöscht).
+  const geaenderteSeiten = new Set([
+    ...alleSeiten.map((s) => s.datei).filter((d) => !gueltig(d)),
+    ...Object.keys(altSeiten).filter((d) => !seitenSet.has(d)),
+  ]);
+  const karte = verweisKarte(wurzel, alleSeiten, geaenderteSeiten, altLauf);
+  const betroffen = betroffeneSeiten(geaenderteSeiten, karte);
+  const ausPuffer = betroffen.size === 0 && altLauf ? fuendeAusLauf(altLauf, auswertungen.length) : null;
+  if (ausPuffer) {
+    // Nichts geändert: gar kein Regel-Rechnen, alles kommt aus dem Puffer.
+    return ausPuffer;
+  }
+  const proAuswertung = await Promise.all(auswertungen.map(async (a) => a(wiki)));
+  const neu = verteileAufSeiten(alleSeiten, hashes, karte, proAuswertung);
+  // Unbetroffene Seiten behalten ihre gepufferten Befunde.
+  for (const s of alleSeiten) if (!betroffen.has(s.datei) && gueltig(s.datei)) neu.seiten[s.datei] = altSeiten[s.datei];
+  const funde = fuendeAusLauf(neu, auswertungen.length) ?? proAuswertung.flat();
+  speicherePuffer(wurzel, {
+    version: PUFFER_VERSION,
+    nebenHash: neben,
+    laeufe: { ...(puffer?.laeufe ?? {}), [pufferName]: neu },
+  });
+  return funde;
+}
+
 /** Gibt die Funde aus (JSON) und liefert sie zurück; `argumente`: Seiten oder --geaendert, leer = alle Seiten. */
 export async function werteAus(
   wurzel: string,
@@ -218,51 +266,11 @@ export async function werteAus(
   const wiki: Wiki = { wurzel, seiten: alleSeiten, lauf: neuerLaufspeicher(wurzel, excelZeilen(alleSeiten)) };
   const auswahl = geaendert ? geaenderteDateien(wurzel) : new Set(seiten.map((a) => a.replace(/^\.\//, "")));
   const alle = !geaendert && auswahl.size === 0;
-  let funde: Befund[];
-  if (alle && pufferName) {
-    // Vollauf über alle Seiten: Befunde pro (Befehl, Auswertung, Seite) puffern (Ticket #183). Nur Seiten,
-    // deren Datei sich geändert hat, plus Seiten mit Verweis darauf werden neu gerechnet; alle übrigen
-    // liefern ihre gepufferten Befunde. Bei Seitenauswahl/--geaendert nie cachen.
-    const hashes = new Map(alleSeiten.map((s) => [s.datei, seitenHash(wurzel, s.datei)]));
-    const neben = nebenHash(wurzel, new Set(hashes.keys()));
-    const puffer = ladePuffer(wurzel);
-    const altLauf = puffer && puffer.nebenHash === neben ? puffer.laeufe[pufferName] : undefined;
-    const altSeiten = altLauf?.seiten ?? {};
-    const seitenSet = new Set(hashes.keys());
-    const gueltig = (datei: string): boolean => {
-      const eintrag = altSeiten[datei];
-      return !!eintrag && eintrag.hash === hashes.get(datei) && eintrag.auswertungen.length === auswertungen.length;
-    };
-    // Geändert: Seite ohne gültigen Puffer-Eintrag (neu, Inhalt anders, Schema der Auswertungen anders)
-    // oder Seite aus dem Puffer, die es nicht mehr gibt (gelöscht).
-    const geaenderteSeiten = new Set([
-      ...alleSeiten.map((s) => s.datei).filter((d) => !gueltig(d)),
-      ...Object.keys(altSeiten).filter((d) => !seitenSet.has(d)),
-    ]);
-    const karte = verweisKarte(wurzel, alleSeiten, geaenderteSeiten, altLauf);
-    const betroffen = betroffeneSeiten(geaenderteSeiten, karte);
-    const ausPuffer = betroffen.size === 0 && altLauf ? fuendeAusLauf(altLauf, auswertungen.length) : null;
-    if (ausPuffer) {
-      // Nichts geändert: gar kein Regel-Rechnen, alles kommt aus dem Puffer.
-      funde = ausPuffer;
-    } else {
-      const proAuswertung = await Promise.all(auswertungen.map(async (a) => a(wiki)));
-      const neu = verteileAufSeiten(alleSeiten, hashes, karte, proAuswertung);
-      // Unbetroffene Seiten behalten ihre gepufferten Befunde.
-      for (const s of alleSeiten)
-        if (!betroffen.has(s.datei) && gueltig(s.datei)) neu.seiten[s.datei] = altSeiten[s.datei];
-      funde = fuendeAusLauf(neu, auswertungen.length) ?? proAuswertung.flat();
-      speicherePuffer(wurzel, {
-        version: PUFFER_VERSION,
-        nebenHash: neben,
-        laeufe: { ...(puffer?.laeufe ?? {}), [pufferName]: neu },
-      });
-    }
-  } else {
-    funde = (await Promise.all(auswertungen.map(async (a) => a(wiki))))
-      .flat()
-      .filter((f) => alle || auswahl.has(f.datei));
-  }
+  // Bei Seitenauswahl/--geaendert nie cachen.
+  const funde =
+    alle && pufferName
+      ? await vollaufGepuffert(wurzel, wiki, alleSeiten, auswertungen, pufferName)
+      : (await Promise.all(auswertungen.map(async (a) => a(wiki)))).flat().filter((f) => alle || auswahl.has(f.datei));
   console.log(JSON.stringify(funde, null, 2));
   return funde;
 }
