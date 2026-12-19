@@ -29,7 +29,7 @@ function sammleDateien(ordner: string): string[] {
 /** Hash über alle Brain-Dateien außer .git/.brain; kippt bei jeder Änderung, dann greift der Puffer nicht. */
 function inhaltsHash(wurzel: string): string {
   const hash = createHash("sha256");
-  for (const pfad of sammleDateien(wurzel).sort()) {
+  for (const pfad of sammleDateien(wurzel).sort((a, b) => a.localeCompare(b))) {
     hash.update(relative(wurzel, pfad));
     // Kaputte Softlinks würden readFileSync werfen; der Linkziel-Text genügt als Hashbeitrag.
     const info = lstatSync(pfad);
