@@ -250,6 +250,11 @@ _Avoid_: Nachtlauf, Nightly, Vollprüfung
 
 ### Abläufe
 
+**Puffer (Cache)**:
+Zwischengespeicherte Ergebnisse eines Befehls (`./brain pruefen`, `./brain hinweise`), keyed über einen Hash aller Brain-Dateien und den Befehlsnamen; bei unverändertem Brain liefern wiederholte Läufe das gepufferte Ergebnis ohne erneutes Rechnen. Liegt in `.brain/` und ist nicht versioniert.
+_Avoid_: Cache (als Fachbegriff allein), Zwischenspeicher (unspezifisch)
+
+
 **Ingest**:
 Der Ablauf, der eine **Rohquelle** liest und ihr Wissen in das **Wiki** einarbeitet.
 _Avoid_: Import, Upload, Indexierung

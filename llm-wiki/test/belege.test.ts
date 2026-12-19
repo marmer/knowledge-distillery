@@ -26,6 +26,10 @@ Leitsatz: „Wissen vor Werkzeug“.
 # Systeme
 
 Es gibt 3 Systeme.
+
+# Monolith
+
+Das DeploymentMonolith wurde aufgeteilt.
 `;
 
 type Beleg = { id: string; stelle?: string; resource?: string };
@@ -554,5 +558,61 @@ test("woertlich sollte Zeilenumbrüche und Mehrfach-Leerraum in der belegten Ste
     befunde.filter((b) => b.regel === "woertlich"),
     [],
     JSON.stringify(befunde),
+  );
+});
+
+test("woertlich sollte bei silbengetrennter Stelle ein Zitat mit Bindestrich finden", async () => {
+  const belege = [{ id: "ws-mono", stelle: "Abschnitt 3" }];
+  const kopf = "[^ws-mono]: Workshop, Abschnitt 3\n";
+
+  assert.deepEqual(await pruefe(belege, `„Deployment-Monolith“ wurde aufgeteilt.[^ws-mono]\n\n${kopf}`), []);
+});
+
+test("woertlich sollte bei silbengetrennter Stelle ein geändertes Wort weiterhin melden", async () => {
+  const liste = await pruefe(
+    [{ id: "ws-mono", stelle: "Abschnitt 3" }],
+    `„Deployment-Farm“ wurde aufgeteilt.[^ws-mono]\n\n[^ws-mono]: Workshop, Abschnitt 3\n`,
+  );
+  assert.deepEqual(
+    liste.map((b) => b.regel),
+    ["woertlich"],
+    JSON.stringify(liste),
+  );
+});
+
+test("woertlich sollte bei silbengetrennter Stelle falsche Großschreibung weiterhin melden", async () => {
+  const liste = await pruefe(
+    [{ id: "ws-mono", stelle: "Abschnitt 3" }],
+    `„deployment-monolith“ wurde aufgeteilt.[^ws-mono]\n\n[^ws-mono]: Workshop, Abschnitt 3\n`,
+  );
+  assert.deepEqual(
+    liste.map((b) => b.regel),
+    ["woertlich"],
+    JSON.stringify(liste),
+  );
+});
+
+test("woertlich sollte bei vielen Seiten jede Seite genau einmal prüfen", async () => {
+  const seiten = 25;
+  const dateien: Record<string, string> = { [FASSUNG]: QUELLE };
+  for (let i = 1; i <= seiten; i++) {
+    dateien[`content/quellen/quelle-${i}.md`] = seite(
+      [{ id: "ws-1", stelle: "Abschnitt 1" }],
+      `Falsch: 99 Dinge.[^ws-1]\n\n[^ws-1]: Workshop, Abschnitt 1\n`,
+    );
+  }
+  const repo = neuesRepo(dateien);
+  aufbereiten(repo, []);
+  const befunde = await werteAus(
+    repo,
+    [],
+    REGELN.map((regel) => (wiki) => regel.pruefe(wiki)),
+  );
+  const woertlichBefunde = befunde.filter((b) => b.regel === "woertlich");
+  assert.equal(woertlichBefunde.length, seiten);
+  const erwartet = Array.from({ length: seiten }, (_, i) => `content/quellen/quelle-${i + 1}.md`).sort();
+  assert.deepEqual(
+    woertlichBefunde.map((b) => b.datei),
+    erwartet,
   );
 });

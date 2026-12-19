@@ -38,11 +38,18 @@ export const woertlich: Regel = {
   async pruefe(wiki) {
     const { wurzel, seiten } = wiki;
     const lauf = laufVon(wiki);
-    const befunde: Befund[] = [];
-    for (const seite of seiten.filter(istInhaltsseite)) {
-      befunde.push(...(await pruefeSeite(wurzel, lauf, seite)));
-    }
-    return befunde;
+    const seitenGeprueft = seiten.filter(istInhaltsseite);
+    // Seiten begrenzt parallel prüfen (Stellen-Laden ist I/O-lastig); Ergebnisse bleiben seitenweise in Reihenfolge.
+    const proSeite: Befund[][] = new Array(seitenGeprueft.length);
+    let naechste = 0;
+    const arbeiter = Array.from({ length: Math.min(8, seitenGeprueft.length) }, async () => {
+      while (naechste < seitenGeprueft.length) {
+        const i = naechste++;
+        proSeite[i] = await pruefeSeite(wurzel, lauf, seitenGeprueft[i]);
+      }
+    });
+    await Promise.all(arbeiter);
+    return proSeite.flat();
   },
 };
 
@@ -181,10 +188,20 @@ function werte(aussage: string): Wert[] {
 }
 
 function enthaelt(stelle: string, wert: Wert): boolean {
-  if (!wert.zahl) return stelle.includes(wert.text);
+  if (!wert.zahl) {
+    if (stelle.includes(wert.text)) return true;
+    // Toleranz für Silbentrennung: PDF-/EPUB-Adapter entfernen weiche Bindestriche an
+    // Zeilenumbrüchen teils samt Trennstrich („DeploymentMonolith“ statt „Deployment-Monolith“).
+    return kompakt(stelle).includes(kompakt(wert.text));
+  }
   const maske = wert.text.replace(/[.*+?^${}()|[\]\\/]/g, String.raw`\$&`);
   const muster = new RegExp(String.raw`(?<![\d])${maske}(?![\d])`);
   return muster.test(stelle);
+}
+
+/** (Weiche) Bindestriche entfernen, damit Silbentrennung den Vergleich nicht stört; Leerraum bleibt. */
+function kompakt(text: string): string {
+  return text.replace(/[\u00AD-]+/g, "");
 }
 
 const parser = unified().use(remarkParse).use(remarkGfm);

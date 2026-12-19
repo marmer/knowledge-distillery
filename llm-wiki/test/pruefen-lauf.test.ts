@@ -2,6 +2,7 @@
 // gilt nur für diesen Lauf (Ticket #132). In-Prozess über die Prüfregeln woertlich und stellen, mit synthetischen
 // Excel-Fassungen (Blatt „Kataster“, 7 Zeilen).
 import { mock, test } from "node:test";
+import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import { type Blatt, xlsx } from "./xlsx.ts";
 import { neuesRepo, schreibe } from "./hilfen.ts";
@@ -115,4 +116,23 @@ test("woertlich sollte in einem zweiten Lauf nach Änderung der Ziel-Seite den n
     ["stellen"],
     JSON.stringify(befunde),
   );
+});
+
+test("werteAus sollte bei unverändertem Inhalt den Cache nutzen und bei Änderung neu rechnen", async () => {
+  const repo = neuesRepo({
+    [PLAN]: xlsx([blatt("Kataster", 3)]),
+    "content/ziel.md": ziel(),
+  });
+  const auswertungen = [stellen.pruefe, woertlich.pruefe];
+
+  const erster = await werteAus(repo, [], auswertungen, "pruefen");
+  const pufferPfad = `${repo}/.brain/werte-aus-puffer.json`;
+  assert.ok(existsSync(pufferPfad), "Cache-Datei fehlt");
+
+  const zweiter = await werteAus(repo, [], auswertungen, "pruefen");
+  assert.deepEqual(zweiter, erster);
+
+  schreibe(repo, { "content/ziel.md": ziel() + "\nNeu.\n" });
+  const dritter = await werteAus(repo, [], auswertungen, "pruefen");
+  assert.deepEqual(dritter, erster);
 });
