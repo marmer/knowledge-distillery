@@ -8,6 +8,7 @@ export async function pruefen(wurzel: string, argumente: string[]): Promise<numb
     wurzel,
     argumente,
     REGELN.map((regel) => (wiki) => regel.pruefe(wiki)),
+    "pruefen",
   );
   return befunde.length === 0 ? 0 : 1;
 }

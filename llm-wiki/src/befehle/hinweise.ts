@@ -35,6 +35,7 @@ export async function hinweise(wurzel: string, argumente: string[]): Promise<num
     wurzel,
     argumente,
     HINWEISSUCHEN.map((suche) => (wiki) => suche.finde(wiki)),
+    "hinweise",
   );
   return 0;
 }
