@@ -185,10 +185,15 @@ function fuendeAusLauf(lauf: LaufPuffer, auswertungZahl: number): Befund[] | nul
   if (!Array.isArray(lauf.schluessel) || lauf.schluessel.length !== auswertungZahl) return null;
   const funde: Befund[] = [];
   for (let i = 0; i < auswertungZahl; i++) {
+    // schluessel[i] nennt je Befund seinen Topf; ein Cursor je Topf stellt die Originalsortierung wieder her.
+    const cursor = new Map<string, number>();
     for (const schluessel of lauf.schluessel[i]) {
       const topf = lauf.seiten[schluessel]?.auswertungen[i] ?? lauf.uebrige[schluessel]?.[i];
       if (!topf) return null;
-      funde.push(...topf);
+      const stelle = cursor.get(schluessel) ?? 0;
+      if (stelle >= topf.length) return null;
+      funde.push(topf[stelle]);
+      cursor.set(schluessel, stelle + 1);
     }
   }
   return funde;

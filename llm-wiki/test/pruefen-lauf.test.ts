@@ -211,6 +211,25 @@ test("werteAus sollte nach Änderung einer Seite nur diese und Verweiser neu aus
   assert.equal(nachDatei.get("content/c.md"), "GIFT-C", "unbetroffene Seite kam nicht aus dem Puffer");
 });
 
+test("werteAus sollte bei mehreren Befunden je Seite die Reihenfolge aus dem Puffer exakt rekonstruieren", async () => {
+  const repo = neuesRepo({ "content/a.md": "Alpha\n", "content/b.md": "Beta\n" });
+  const doppelt: Auswertung = (wiki) =>
+    wiki.seiten.flatMap((s) => [
+      { regel: "test", datei: s.datei, meldung: `${s.datei} eins` },
+      { regel: "test", datei: s.datei, meldung: `${s.datei} zwei` },
+    ]);
+
+  const erster = await vollauf(repo, [doppelt]);
+  const zweiter = await vollauf(repo, [doppelt]);
+
+  assert.equal(zweiter.length, 4);
+  assert.deepEqual(zweiter, erster);
+
+  schreibe(repo, { "content/a.md": "Alpha geändert\n" });
+  const dritter = await vollauf(repo, [doppelt]);
+  assert.deepEqual(dritter, await ungepuffert(repo, [doppelt]), "partieller Lauf weicht vom ungepufferten ab");
+});
+
 test("werteAus sollte eine kaputte Puffer-Datei verwerfen und den Vollauf neu aufbauen", async () => {
   const repo = neuesRepo({ "content/a.md": "Alpha\n" });
   schreibe(repo, { ".brain/werte-aus-puffer.json": "{ kaputt" });
