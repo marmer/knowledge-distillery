@@ -305,3 +305,53 @@ test("auszug einer EPUB sollte einen Titel mit Kommentarende nicht den Kopf aufb
     ["<!-- Titel: A ->; B -->"].map((z) => z.replace("->;", "->")),
   );
 });
+
+test("auszug einer EPUB mit flachem Inhaltsverzeichnis sollte Unterstellen aus Dokument-Überschriften bilden", () => {
+  const repo = neuesRepo({
+    "raw/flach-toc.epub": epub({
+      kapitel: [
+        {
+          datei: "a.xhtml",
+          html: "<h1>Kapitel A</h1><p>Text A.</p><h2>Grundlagen</h2><p>Text A1.</p><h2>Praxis</h2><p>Text A2.</p>",
+        },
+        { datei: "b.xhtml", html: "<h1>Kapitel B</h1><p>Text B.</p>" },
+      ],
+      verzeichnis: [
+        { titel: "Kapitel A", href: "a.xhtml" },
+        { titel: "Kapitel B", href: "b.xhtml" },
+      ],
+    }),
+  });
+
+  const { text } = auszug(repo);
+
+  assert.deepEqual(marken(text), [
+    "[Stelle: Kapitel 1 – Kapitel A]",
+    "[Stelle: Kapitel 1.1 – Grundlagen]",
+    "[Stelle: Kapitel 1.2 – Praxis]",
+    "[Stelle: Kapitel 2 – Kapitel B]",
+  ]);
+});
+
+test("auszug einer EPUB mit wenigen Verzeichniseinträgen aber vielen Überschriften sollte Unterstellen aus Überschriften bilden", () => {
+  const repo = neuesRepo({
+    "raw/defekt-ncx.epub": epub({
+      kapitel: [
+        {
+          datei: "a.xhtml",
+          html: "<h1>Teil A</h1><p>Text A.</p><h2>Abschnitt 1</h2><p>A1.</p><h2>Abschnitt 2</h2><p>A2.</p><h2>Abschnitt 3</h2><p>A3.</p>",
+        },
+      ],
+      verzeichnis: [{ titel: "Teil A", href: "a.xhtml" }],
+    }),
+  });
+
+  const { text } = auszug(repo);
+
+  assert.deepEqual(marken(text), [
+    "[Stelle: Kapitel 1 – Teil A]",
+    "[Stelle: Kapitel 1.1 – Abschnitt 1]",
+    "[Stelle: Kapitel 1.2 – Abschnitt 2]",
+    "[Stelle: Kapitel 1.3 – Abschnitt 3]",
+  ]);
+});

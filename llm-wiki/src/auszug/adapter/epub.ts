@@ -45,11 +45,18 @@ async function auszugstext(buch: Buch, dokumente: string[]): Promise<string> {
 
   if (eintraege.length === 0) return ohneInhaltsverzeichnis(buch.lesereihenfolge, dokumente);
 
+  // Defektes/flaches Inhaltsverzeichnis (z. B. NCX ohne Untergliederung, oder deutlich weniger
+  // Einträge als Dokument-Überschriften): Dokument-Überschriften bleiben Überschriften, damit
+  // `gliedere` Unterstellen daraus bildet.
+  const flach = new Set(eintraege.map((e) => e.tiefe)).size === 1;
+  const ueberschriften = dokumente.join("").match(/<h[1-6][\s>]/gi)?.length ?? 0;
+  const erhalteUeberschriften = flach || ueberschriften > eintraege.length * 2;
   const strom = await zuMarkdown(
     buch.lesereihenfolge.map((pfad, i) => ({
       html: dokumente[i],
       marken: eintraege.flatMap((e, nr) => (e.pfad === pfad ? [{ nr, fragment: e.fragment }] : [])),
     })),
+    erhalteUeberschriften,
   );
   const { vorspann, kapitel } = zerlege(strom, eintraege.length);
   const tiefe0 = Math.min(...eintraege.map((e) => e.tiefe));
@@ -217,7 +224,10 @@ const GRENZE = /^@@KAPITEL-(\d+)@@$/;
  * Wandelt die Dokumente in Lesereihenfolge zu einem Markdown-Strom. Vor dem Element mit dem Fragment (oder am
  * Dokumentanfang) steht eine Grenzzeile. Überschriften im Text werden fett, damit nur das Inhaltsverzeichnis gliedert.
  */
-async function zuMarkdown(dokumente: { html: string; marken: { nr: number; fragment: string }[] }[]): Promise<string> {
+async function zuMarkdown(
+  dokumente: { html: string; marken: { nr: number; fragment: string }[] }[],
+  ueberschriftenErhalten = false,
+): Promise<string> {
   const wurzel: Hast = { type: "root", children: [] };
   for (const { html, marken } of dokumente) {
     const baum = unified().use(rehypeParse).parse(html) as unknown as Hast;
@@ -236,7 +246,11 @@ async function zuMarkdown(dokumente: { html: string; marken: { nr: number; fragm
         for (const m of davor) offen.splice(offen.indexOf(m), 1);
         if (k.type === "element") {
           setze(k);
-          if (/^h[1-6]$/.test(k.tagName ?? "")) {
+          const stufe = /^h([1-6])$/.exec(k.tagName ?? "");
+          // Abschnitts-Überschriften (h2–h6) bleiben bei defektem Inhaltsverzeichnis Überschriften,
+          // damit `gliedere` Unterstellen bildet; sonst werden alle Überschriften fett (nur das
+          // Inhaltsverzeichnis gliedert).
+          if (stufe && (!ueberschriftenErhalten || Number(stufe[1]) === 1)) {
             k.children = [{ type: "element", tagName: "strong", properties: {}, children: k.children }];
             k.tagName = "p";
           }
