@@ -81,3 +81,8 @@ plugins:
     enabled: true
   - source: "@quartz-community/latex"
     enabled: false
+  # OG-Image-Emitter abgeschaltet: Satori+Sharp rendert pro Seite ein WebP und ist
+  # bei ~1800 Seiten der teuerste Build-Schritt (Ticket #185). baseUrl ist localhost,
+  # die OG-Meta-Tags dürfen dann fehlen.
+  - source: "@quartz-community/og-image"
+    enabled: false
