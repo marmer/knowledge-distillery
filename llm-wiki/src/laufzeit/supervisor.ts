@@ -9,7 +9,13 @@ import { type Aktion, anfang, type Ereignis, type Modell, type Oberflaechenzusta
 export type { Oberflaechenzustand };
 
 /** Ein Brain, wie die Laufzeit es kennt: Name, Inhalt (zu beobachten) und Konfiguration der Oberfläche. */
-export type BrainSpec = { name: string; inhalt: string; konfiguration: string };
+export type BrainSpec = {
+  name: string;
+  inhalt: string;
+  konfiguration: string;
+  /** Startfrist dieses Brains in ms; ohne Angabe gilt `startFristMs` der Laufzeit-Optionen (Standard 120_000). */
+  startFristMs?: number;
+};
 
 /** Interne, nicht veröffentlichte Ports einer Instanz (Quartz und Live-Reload); vergibt der Supervisor je Lauf. */
 export type Anschluss = { port: number; wsPort: number };
@@ -80,7 +86,7 @@ export type LaufzeitOptionen = {
   starter: Prozessstarter;
   waechter: Dateiwaechter;
   uhr?: Uhr;
-  /** Wie lange ein Start dauern darf, bis er als abgestürzt gilt. */
+  /** Wie lange ein Start höchstens dauern darf, bis er als abgestürzt gilt; pro Brain über `BrainSpec.startFristMs` überschreibbar. */
   startFristMs?: number;
   logZeilen?: number;
   /** Erster interner Port; je Lauf werden zwei fortlaufende vergeben. */
@@ -114,6 +120,7 @@ type Brainstand = {
 
 export function erzeugeLaufzeit(opt: LaufzeitOptionen): Laufzeit {
   const uhr = opt.uhr ?? echteUhr;
+  // Engine-Default 120 s; ein Brain kann die Frist über BrainSpec.startFristMs (aus oberflaeche.startFristSekunden) anheben.
   const startFrist = opt.startFristMs ?? 120_000;
   const maxZeilen = opt.logZeilen ?? 200;
   const entprellung = opt.entprellungMs ?? 500;
@@ -213,7 +220,8 @@ export function erzeugeLaufzeit(opt: LaufzeitOptionen): Laufzeit {
         s.log = [];
         s.anschluss = { port: anschlussBasis + naechster, wsPort: anschlussBasis + naechster + 1 };
         naechster = (naechster + 2) % 2000;
-        s.fristAbbruch = uhr.nach(startFrist, () => verarbeite(s, { art: "fristAbgelaufen", lauf }));
+        const fristMs = s.spec.startFristMs ?? startFrist;
+        s.fristAbbruch = uhr.nach(fristMs, () => verarbeite(s, { art: "fristAbgelaufen", lauf }));
         try {
           s.prozess = opt.starter.starte(s.spec, s.anschluss, {
             bereit: () => verarbeite(s, { art: "bereit", lauf }),

@@ -17,7 +17,16 @@ import { erzeugeZugriffsschutz } from "./zugriffsschutz.ts";
 
 export type DienstKonfiguration = {
   brains: (
-    | { name: string; titel: string; port: number; inhalt: string; konfiguration: string; akzent?: Akzent }
+    | {
+        name: string;
+        titel: string;
+        port: number;
+        inhalt: string;
+        konfiguration: string;
+        akzent?: Akzent;
+        /** Startfrist des Supervisors für dieses Brain in Sekunden (aus oberflaeche.startFristSekunden, #187). */
+        startFristSekunden?: number;
+      }
     | { name: string; hinweis: string }
   )[];
 };
@@ -36,7 +45,12 @@ const karten: Karte[] = konfig.brains.map((b) =>
 );
 
 const laufzeit = erzeugeLaufzeit({
-  brains: lesbar.map((b) => ({ name: b.name, inhalt: b.inhalt, konfiguration: b.konfiguration })),
+  brains: lesbar.map((b) => ({
+    name: b.name,
+    inhalt: b.inhalt,
+    konfiguration: b.konfiguration,
+    ...(b.startFristSekunden === undefined ? {} : { startFristMs: b.startFristSekunden * 1000 }),
+  })),
   starter: quartzStarter({
     baum: process.env.BRAIN_QUARTZ_BAUM ?? "/usr/src/app",
     arbeit: process.env.BRAIN_ARBEIT ?? "/work",

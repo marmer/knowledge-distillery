@@ -216,6 +216,40 @@ test("ein bereiter Start verfällt nicht an der Frist", () => {
   assert.equal(zustand("alpha"), "laeuft");
 });
 
+test("ohne startFristMs-Option gilt der Default von 120 s: bei 119_999 ms noch startet, bei 120_000 ms abgestürzt", () => {
+  const starter = fakeStarter();
+  const uhr = fakeUhr();
+  const laufzeit = erzeugeLaufzeit({ brains: [alpha], starter, waechter: fakeWaechter(), uhr });
+  const zustand = () => laufzeit.momentaufnahme()[0]?.zustand;
+
+  laufzeit.starte("alpha");
+  uhr.vor(119_999);
+  assert.equal(zustand(), "startet");
+  uhr.vor(1);
+
+  assert.equal(zustand(), "abgestuerzt");
+  assert.match(laufzeit.momentaufnahme()[0]?.ursache ?? "", /nicht rechtzeitig/);
+  assert.equal(starter.laeufe[0]?.beendet, true);
+});
+
+test("pro Brain gilt die Frist aus dem BrainSpec statt des Defaults: alpha mit 300 s bleibt bei 150 s startet, beta ohne Angabe kippt bei 120 s", () => {
+  const gross: BrainSpec = { ...alpha, startFristMs: 300_000 };
+  const starter = fakeStarter();
+  const uhr = fakeUhr();
+  const laufzeit = erzeugeLaufzeit({ brains: [gross, beta], starter, waechter: fakeWaechter(), uhr });
+  const zustand = (name: string) => laufzeit.momentaufnahme().find((e) => e.name === name)?.zustand;
+
+  laufzeit.starte("alpha");
+  laufzeit.starte("beta");
+  uhr.vor(150_000);
+
+  assert.equal(zustand("alpha"), "startet", "BrainSpec.startFristMs hebt die Frist an");
+  assert.equal(zustand("beta"), "abgestuerzt", "ohne Angabe gilt der Default von 120 s");
+  uhr.vor(150_000);
+
+  assert.equal(zustand("alpha"), "abgestuerzt");
+});
+
 test("ein Starter, der beim Start wirft, macht das Brain zu abgestürzt mit der Ursache", async () => {
   const { laufzeit, starter, zustand } = aufbau();
   starter.wirft = "Arbeitskopie nicht anlegbar";

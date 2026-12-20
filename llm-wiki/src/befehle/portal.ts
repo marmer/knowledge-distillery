@@ -84,6 +84,8 @@ export function portal(_wurzel: string, argumente: string[]): number {
       inhalt: join(e.wurzel, "content"),
       konfiguration,
       akzent: akzent(e.name, mit.styling),
+      // Startfrist des Supervisors je Brain (Default 120 s, #187); der Dienst reicht sie als startFristMs weiter.
+      startFristSekunden: mit.startFristSekunden,
     };
   });
   const datei = join(ordner, "dienst.json");

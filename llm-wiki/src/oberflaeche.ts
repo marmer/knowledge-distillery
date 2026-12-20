@@ -1,5 +1,6 @@
 // Oberflächen-Konfiguration je Brain (ADR 0007): mischt den Engine-Standard mit dem Abschnitt „oberflaeche“
-// der Brain-Konfiguration (Titel, Port, Styling). Reine Funktionen; die Oberfläche selbst bleibt rein lesend.
+// der Brain-Konfiguration (Titel, Port, Styling, Startfrist des Portal-Supervisors). Reine Funktionen; die
+// Oberfläche selbst bleibt rein lesend.
 import { parse, stringify } from "yaml";
 
 export type Oberflaeche = {
@@ -9,10 +10,14 @@ export type Oberflaeche = {
   wsPort: number;
   /** Überschreibungen der Quartz-Konfiguration (z. B. theme), tief in die Basis gemischt. */
   styling: Record<string, unknown>;
+  /** Wie lange der Portal-Supervisor auf die Bereitschaft des Starts wartet, bis er ihn killt (Sekunden). */
+  startFristSekunden: number;
 };
 
 export const STANDARD_PORT = 39080;
 export const STANDARD_WS_PORT = 3001;
+/** Standard-Startfrist des Supervisors: 120 s; große Brains brauchen mehr und setzen `oberflaeche.startFristSekunden`. */
+export const STANDARD_STARTFRIST_SEKUNDEN = 120;
 
 /** Standard-Oberfläche der Engine für ein Brain mit diesem Titel; die Brain-Konfiguration überschreibt sie. */
 export const standardOberflaeche = (titel: string): Oberflaeche => ({
@@ -20,6 +25,7 @@ export const standardOberflaeche = (titel: string): Oberflaeche => ({
   port: STANDARD_PORT,
   wsPort: STANDARD_WS_PORT,
   styling: {},
+  startFristSekunden: STANDARD_STARTFRIST_SEKUNDEN,
 });
 
 /** Ersetzt ein Hochkomma im Shell-Text: Quotierung schließen, Hochkomma literal setzen, wieder öffnen. */
@@ -52,6 +58,13 @@ function portWert(wert: unknown, feld: string): number {
   return wert;
 }
 
+function fristWert(wert: unknown): number {
+  if (typeof wert !== "number" || !Number.isInteger(wert) || wert < 1 || wert > 86400) {
+    throw new Error("oberflaeche.startFristSekunden: ganze Zahl von 1 bis 86400 (ein Tag) erwartet.");
+  }
+  return wert;
+}
+
 /** Engine-Standard + Konfiguration des Brains → Oberflächen-Konfiguration. Wirft bei ungültigen Angaben. */
 export function mischeOberflaeche(standard: Oberflaeche, konfiguration: Record<string, unknown>): Oberflaeche {
   const roh = konfiguration.oberflaeche;
@@ -76,7 +89,9 @@ export function mischeOberflaeche(standard: Oberflaeche, konfiguration: Record<s
     if (!istObjekt(roh.styling)) throw new Error("oberflaeche.styling: Objekt erwartet.");
     styling = tiefGemischt(standard.styling, roh.styling);
   }
-  return { titel, port, wsPort, styling };
+  let startFristSekunden = standard.startFristSekunden;
+  if (roh.startFristSekunden !== undefined) startFristSekunden = fristWert(roh.startFristSekunden);
+  return { titel, port, wsPort, styling, startFristSekunden };
 }
 
 function tiefGemischt(basis: Record<string, unknown>, zusatz: Record<string, unknown>): Record<string, unknown> {
