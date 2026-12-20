@@ -28,7 +28,8 @@ function eintragen(repo: string, zeilen: string): void {
 test("--extern: Datei im externen Ordner → Status neu, Fassung in raw/, Register ohne echten Pfad", () => {
   const ordner = externerOrdner({ "Unterordner A/Protokoll (Entwurf) #3.md": "# Protokoll\n" });
   const repo = neuesRepo();
-  eintragen(repo, `# Externe Quellen\nablage ${ordner}\n`);
+  // ablage:kopie, weil dieser Test die Bytes in raw/ prüft; referenz ist der Default (Spec #195).
+  eintragen(repo, `# Externe Quellen\nablage ablage:kopie ${ordner}\n`);
 
   const ergebnis = brainCliJson<Eintrag[]>(repo, "fassungen", "--extern");
 
@@ -47,7 +48,7 @@ test("--extern: Datei im externen Ordner → Status neu, Fassung in raw/, Regist
 test("--extern: neuer Stand → Status geändert, neue Fassung, die ältere bleibt", () => {
   const ordner = externerOrdner({ "notiz.md": "alt\n" });
   const repo = neuesRepo();
-  eintragen(repo, `ablage ${ordner}\n`);
+  eintragen(repo, `ablage ablage:kopie ${ordner}\n`);
   const [erste] = brainCliJson<Eintrag[]>(repo, "fassungen", "--extern");
   writeFileSync(join(ordner, "notiz.md"), "neu\n");
 

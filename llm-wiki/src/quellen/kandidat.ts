@@ -1,5 +1,6 @@
 // Kandidat: eine zu prüfende Quelldatei, aus raw/ oder aus einer externen Quelle.
 import { type ExterneDatei } from "./extern.ts";
+import { type Fassung } from "./register.ts";
 import { absolut } from "../wurzel.ts";
 
 export type Kandidat = {
@@ -11,6 +12,8 @@ export type Kandidat = {
   quelldatei: string;
   /** Nur bei externen Quellen: echter Pfad (steht nie im Register) */
   herkunft?: string;
+  /** Steht die quelldatei für eine registrierte Fassung, werden ihre Bytes über den Lese-Seam gelesen (Spec #195) */
+  fassung?: Fassung;
 };
 
 export function kandidatAusRaw(wurzel: string, pfad: string): Kandidat {

@@ -20,7 +20,8 @@ function repoMitAblage(dateien: Record<string, string>): string {
     writeFileSync(join(ordner, pfad), inhalt);
   }
   const repo = neuesRepo();
-  schreibe(repo, { ".local/externe-quellen.txt": `ablage ${ordner}\n` });
+  // ablage:kopie: Dieser Test prüft, dass die Fassung als Kopie in raw/ liegt; referenz ist der Default (Spec #195).
+  schreibe(repo, { ".local/externe-quellen.txt": `ablage ablage:kopie ${ordner}\n` });
   return repo;
 }
 

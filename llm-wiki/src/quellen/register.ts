@@ -5,6 +5,9 @@ import { basename, extname } from "node:path";
 import { QUELLENREGISTER, absolut } from "../wurzel.ts";
 import { ohneRandStriche } from "../striche.ts";
 
+/** Ablage einer Fassung: kopie (Bytes in raw/), referenz (nur Pointer auf das externe Original), inhalt (nur extrahierter Inhalt) — Spec #195. */
+export type Ablage = "kopie" | "referenz" | "inhalt";
+
 export type Fassung = {
   /** SHA-256 der Datei, hexadezimal */
   pruefsumme: string;
@@ -12,6 +15,8 @@ export type Fassung = {
   datei: string;
   /** Zeitpunkt, zu dem die Fassung erkannt wurde (ISO 8601) */
   erkannt: string;
+  /** Ablage der Fassung; fehlt das Feld, gilt „kopie“ (Bestandsregister bleiben gültig, Spec #195) */
+  ablage?: Ablage;
 };
 
 export type Quelle = {
@@ -19,11 +24,16 @@ export type Quelle = {
   id: string;
   /** Ort der Quelle, relativ zur Wurzel */
   pfad: string;
+  /** Portabler Verweis auf das Original: URL, DOI, ISBN oder relativer Pfad ab Nextcloud-Root — nie ein absoluter lokaler Pfad (Spec #195) */
+  locator?: string;
   /** Älteste zuerst */
   fassungen: Fassung[];
 };
 
 export type Register = { quellen: Quelle[] };
+
+/** Warum das Speichern des Registers abgelehnt wird: `art` ist maschinenlesbar, `grund` der Meldungstext für Menschen. */
+export type Ablehnung = { art: "ungueltiger-locator"; grund: string };
 
 export function ladeRegister(wurzel: string): Register {
   const datei = absolut(wurzel, QUELLENREGISTER);
@@ -31,9 +41,52 @@ export function ladeRegister(wurzel: string): Register {
   return JSON.parse(readFileSync(datei, "utf8")) as Register;
 }
 
-export function speichereRegister(wurzel: string, register: Register): void {
+/**
+ * Speichert das Register (Quellen aufsteigend nach id). Ein ungültiger locator (vom Menschen
+ * editierbare Registerdaten) ist ein erwartbarer Fehler und wird als Ablehnung zurückgegeben,
+ * statt zu werfen; ohne Ablehnung ist gespeichert (undefined).
+ */
+export function speichereRegister(wurzel: string, register: Register): Ablehnung | undefined {
+  for (const quelle of register.quellen) {
+    if (quelle.locator !== undefined && !istZulaessigerLocator(quelle.locator)) {
+      return {
+        art: "ungueltiger-locator",
+        grund:
+          `Ungültiger locator für Quelle „${quelle.id}“: „${quelle.locator}“ — nur URL, DOI, ISBN oder relativer ` +
+          `Pfad ab Nextcloud-Root, keine absoluten lokalen Pfade (Spec #195)`,
+      };
+    }
+  }
   register.quellen.sort((a, b) => a.id.localeCompare(b.id));
   writeFileSync(absolut(wurzel, QUELLENREGISTER), JSON.stringify(register, null, 2) + "\n");
+  return undefined;
+}
+
+/** Ablage einer Fassung; ein älterer Eintrag ohne das Feld ist eine kopie (Spec #195). */
+export function ablageDer(fassung: Fassung): Ablage {
+  return fassung.ablage ?? "kopie";
+}
+
+const LOCATOR_URL = /^https?:\/\/\S+$/i;
+const LOCATOR_DOI = /^(?:doi:\s*)?10\.\d{4,9}\/\S+$/i;
+
+/** ISBN-10 oder ISBN-13, mit oder ohne Trennstriche. */
+function istIsbn(text: string): boolean {
+  const norm = text.replace(/[- ]/g, "").toUpperCase();
+  return /^97[89]\d{10}$/.test(norm) || /^\d{9}[\dX]$/.test(norm);
+}
+
+/** Relativer Pfad ab Nextcloud-Root: kein absoluter lokaler Pfad, kein „..“, keine Windows-Sonderfälle. */
+function istRelativerPfad(text: string): boolean {
+  if (text.length === 0 || text.includes("\\") || text.includes(":") || text.includes("\0")) return false;
+  if (text.startsWith("/") || text.startsWith("~")) return false;
+  if (/^[A-Za-z]:/.test(text)) return false;
+  return text.split("/").every((teil) => teil !== "" && teil !== "..");
+}
+
+/** Whitelist für portable Locatoren (Spec #195): URL, DOI, ISBN oder relativer Pfad ab Nextcloud-Root. */
+export function istZulaessigerLocator(locator: string): boolean {
+  return LOCATOR_URL.test(locator) || LOCATOR_DOI.test(locator) || istIsbn(locator) || istRelativerPfad(locator);
 }
 
 export function letzteFassung(quelle: Quelle): Fassung | undefined {

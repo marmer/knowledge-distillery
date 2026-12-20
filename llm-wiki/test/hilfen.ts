@@ -1,7 +1,8 @@
 // Testhilfen: Einzige Nahtstelle ist ./brain. Jeder Test baut ein kleines Repo
 // mit synthetischen Dateien in einem temporären Verzeichnis und ruft ./brain darin auf.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -70,6 +71,33 @@ export function brainCliEnv(wurzel: string, env: Record<string, string>, ...argu
     env: { ...process.env, BRAIN_REGISTRY: frischeRegistry(), BRAIN_WURZEL: wurzel, ...env },
   });
   return { code: r.status ?? -1, stdout: r.stdout, stderr: r.stderr };
+}
+
+/** Registriert alle Dateien unter raw/fassungen im Quellenregister: Quelle je Ordner (id = Ordnername, wie in Produktion), Fassung als Kopie mit Prüfsumme. */
+export function registriereFassungen(wurzel: string): void {
+  const fassungen = join(wurzel, "raw/fassungen");
+  const quellen: unknown[] = [];
+  if (existsSync(fassungen)) {
+    for (const eintrag of readdirSync(fassungen, { withFileTypes: true })) {
+      if (!eintrag.isDirectory()) continue;
+      const ordner = join(fassungen, eintrag.name);
+      const fassungenListe = readdirSync(ordner, { withFileTypes: true })
+        .filter((d) => d.isFile())
+        .map((d) => {
+          const datei = `raw/fassungen/${eintrag.name}/${d.name}`;
+          return {
+            pruefsumme: createHash("sha256")
+              .update(readFileSync(join(ordner, d.name)))
+              .digest("hex"),
+            datei,
+            erkannt: "2026-01-01T00:00:00.000Z",
+            ablage: "kopie",
+          };
+        });
+      quellen.push({ id: eintrag.name, pfad: `raw/fassungen/${eintrag.name}`, fassungen: fassungenListe });
+    }
+  }
+  writeFileSync(join(wurzel, "raw/quellenregister.json"), JSON.stringify({ quellen }, null, 2) + "\n");
 }
 
 /** Wie brainCli(), erwartet Exit-Code 0 und JSON auf stdout. */

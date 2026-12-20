@@ -12,6 +12,7 @@ Knowledge Distillery: Die Befehle arbeiten auf der Wurzel eines Brains (BRAIN_WU
 gesetzt). Nur typecheck, stil, test und mutation betreffen die Engine selbst und brauchen kein Brain.
 
   fassungen [--extern [--nur-zuordnen | --offen | --bekannte] [<auswahl>… [--kennung <kennung>]]]
+                       [--ablage <referenz|kopie|inhalt>]
                        Quellen in raw/ prüfen: neu | geändert | unverändert | doppelt (JSON);
                        mit --extern auch die externen Quellen aus .local/externe-quellen.txt
                        (nur lesbar eingehängt) und bestehende Quellen per Prüfsumme ihrem
@@ -21,7 +22,14 @@ gesetzt). Nur typecheck, stil, test und mutation betreffen die Engine selbst und
                        (unverändert | geändert | unlesbar) und legt nichts Neues an;
                        <auswahl> (<name>, <name>/<relativer Pfad>, quelle:<id> oder extern:…):
                        nur diese externen Dateien, raw/ wird dann nicht gelesen;
-                       --kennung: neutrale Kennung für die eine gewählte Datei (neue Quelle)
+                       --kennung: neutrale Kennung für die eine gewählte Datei (neue Quelle);
+                       --ablage: Ablage-Modus neuer Fassungen für diesen Lauf (referenz: keine
+                       Bytes in raw/, nur Prüfsumme + Pointer; kopie: Bytes nach raw/fassungen/;
+                       inhalt: nur extrahierter Inhalt in raw/); Default: referenz bei --extern,
+                       sonst kopie; pro Eintrag ablage:<modus> in .local/externe-quellen.txt;
+                       --materialisieren <id> (Quellen-ID oder Fassungs-Datei): eine als Referenz
+                       erfasste Fassung als Kopie nach raw/ ziehen und ablage auf „kopie“ setzen
+                       (Belege bleiben gültig; Spec #195, Ticket #199)
   auszug <fassung>     Markdown-Auszug mit Stellenmarken erzeugen, gibt den Pfad aus;
                        --stellen: Stellenliste mit Größe je Stelle (JSON),
                        --stelle <stelle>: nur diese Stelle samt Unterstellen (große Quellen)
@@ -337,11 +345,19 @@ fi
 tty=()
 [ -t 0 ] && [ -t 1 ] && tty=(--tty --interactive)
 
-# Externe Quellen (.local/externe-quellen.txt, Zeilen „<name> [variante-von:<name>] <absoluter Pfad>“) nur bei
-# --extern einhängen: schreibgeschützt (:ro) und unter demselben Pfad wie auf dem Rechner.
-# Fehlt ein Pfad, bricht das Skript ab, bevor Docker ihn als leeren Ordner anlegen könnte.
+# Externe Quellen (.local/externe-quellen.txt, Zeilen „<name> [variante-von:<name>] [ablage:<modus>] <absoluter Pfad>“) bei
+# --extern einhängen und bei den lesenden Befehlen, die Fassungs-Bytes on-demand über den Lese-Seam
+# vom externen Original auflösen (Spec #195): auszug, vergleich, transkription, pruefen, hinweise —
+# sowie fassungen --materialisieren, das eine Referenz-Fassung als Kopie nach raw/ zieht (Ticket #199).
+# Schreibgeschützt (:ro) und unter demselben Pfad wie auf dem Rechner.
+# Fehlt ein Pfad, bricht nur --extern ab, bevor Docker ihn als leeren Ordner anlegen könnte; die lesenden
+# Befehle hängen vorhandene Pfade ein und lassen fehlende weg (die Engine meldet sie als Hinweis
+# herkunft-nicht-aufloesbar, statt still nicht auflösen zu können).
 extern=()
-if [[ " $* " == *" --extern "* ]] && [ -f "${BRAIN_WURZEL:-$repo}/.local/externe-quellen.txt" ]; then
+lesend=" auszug vergleich transkription pruefen hinweise "
+materialisieren=0
+[ "${1:-}" = "fassungen" ] && [[ " $* " == *" --materialisieren "* ]] && materialisieren=1
+if [[ " $* " == *" --extern "* || " $lesend " == *" ${1:-} "* || "$materialisieren" == 1 ]] && [ -f "${BRAIN_WURZEL:-$repo}/.local/externe-quellen.txt" ]; then
   nr=0
   while IFS= read -r zeile || [ -n "$zeile" ]; do
     nr=$((nr + 1))
@@ -351,23 +367,28 @@ if [[ " $* " == *" --extern "* ]] && [ -f "${BRAIN_WURZEL:-$repo}/.local/externe
     pfad="${zeile#"$name"}"
     pfad="${pfad#"${pfad%%[![:space:]]*}"}"
     pfad="${pfad%"${pfad##*[![:space:]]}"}"
-    # Format-Paket: „<name> variante-von:<name> <Pfad>“; das Kennzeichen gehört nicht zum Pfad.
-    if [[ "$pfad" == variante-von:* ]]; then
-      rest="${pfad#variante-von:}"
+    # Optionale Leit-Tokens vor dem Pfad: „variante-von:<name>“ (Format-Paket) und
+    # „ablage:<modus>“ (Ablage-Modus neuer Fassungen, Spec #195, Ticket #198); in beliebiger
+    # Reihenfolge; die Kennzeichen gehören nicht zum Pfad.
+    while [[ "$pfad" == variante-von:* || "$pfad" == ablage:* ]]; do
+      rest="${pfad#*:}"
       if [[ "$rest" == *[[:space:]]* ]]; then
         pfad="${rest#*[[:space:]]}"
         pfad="${pfad#"${pfad%%[![:space:]]*}"}"
       else
         pfad=""
       fi
-    fi
+    done
     if [ "${pfad:0:1}" != "/" ] || [[ "$pfad" == *:* ]]; then
       echo "Fehler: .local/externe-quellen.txt, Zeile $nr: erwartet „<name> <absoluter Pfad>“ (ohne „:“)." >&2
       exit 2
     fi
     if [ ! -e "$pfad" ]; then
-      echo "Fehler: Externe Quelle „$name“: Pfad fehlt auf dem Rechner ($pfad; Eintrag in .local/externe-quellen.txt)." >&2
-      exit 1
+      if [[ " $* " == *" --extern "* ]]; then
+        echo "Fehler: Externe Quelle „$name“: Pfad fehlt auf dem Rechner ($pfad; Eintrag in .local/externe-quellen.txt)." >&2
+        exit 1
+      fi
+      continue
     fi
     extern+=(--volume "$pfad:$pfad:ro")
   done < "${BRAIN_WURZEL:-$repo}/.local/externe-quellen.txt"

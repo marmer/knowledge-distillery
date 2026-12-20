@@ -37,7 +37,8 @@ test("layout(2) kennt kein arc42: der Bereich entsteht erst beim ersten Aufruf d
 test("layout(2) enthält Launcher, Konfiguration mit Engine-Quelle, Vorlage-AGENTS.md und je Engine-Skill einen Stub", () => {
   const dateien = Object.keys(layout(2).dateien);
 
-  for (const pfad of ["brain", "brain-konfig.json", "AGENTS.md", ".gitignore"]) assert.ok(dateien.includes(pfad), pfad);
+  for (const pfad of ["brain", "brain-konfig.json", "AGENTS.md", ".gitignore", ".gitattributes"])
+    assert.ok(dateien.includes(pfad), pfad);
   assert.deepEqual(JSON.parse(layout(2).dateien["brain-konfig.json"] as string), { format: 2, "engine-quelle": "" });
   const namen = readdirSync(join(FIXTURES, "..", "skills"));
   const stubs = dateien.filter((p) => p.startsWith(".agents/skills/"));
@@ -47,6 +48,12 @@ test("layout(2) enthält Launcher, Konfiguration mit Engine-Quelle, Vorlage-AGEN
     Object.fromEntries(namen.map((n) => [`.claude/skills/${n}`, `../../.agents/skills/${n}`])),
     "je Stub ein Softlink unter .claude/skills auf den Stub unter .agents/skills",
   );
+});
+
+test("layout(2) enthält .gitattributes mit raw/** unter Git LFS (Spec #195, Ticket #199; ADR 0003)", () => {
+  const gitattributes = layout(2).dateien[".gitattributes"] as string;
+
+  assert.match(gitattributes, /^raw\/\*\* filter=lfs diff=lfs merge=lfs -text$/m);
 });
 
 test("layout kennt nur das aktuelle Format; Format 1 gibt es nur noch als Migrationsquelle", () => {

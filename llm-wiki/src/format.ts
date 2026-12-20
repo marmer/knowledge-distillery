@@ -9,6 +9,7 @@ import { AKTUELLE_FORMAT_VERSION, KONFIGURATION } from "./brain.ts";
 import { readFileSync } from "node:fs";
 import { format1Nach2, type Schrittergebnis } from "./migration/format-1-nach-2.ts";
 import { fileURLToPath } from "node:url";
+import { GITATTRIBUTES } from "./gitattributes.ts";
 import { GITIGNORE } from "./gitignore.ts";
 import { katalog, linkPfad, linkZiel, stubInhalt, stubPfad } from "./skills.ts";
 import { CONTENT, RAW } from "./wurzel.ts";
@@ -39,6 +40,8 @@ export function layout(version: number): Layout {
     [LAUNCHER_NAME]: readFileSync(LAUNCHER, "utf8"),
     "AGENTS.md": readFileSync(VORLAGE_AGENTS, "utf8"),
     ".gitignore": GITIGNORE,
+    // raw/** unter Git LFS (ADR 0003, Spec #195 Ticket #199); nur für neue Brains, bestehende bleiben unangetastet.
+    ".gitattributes": GITATTRIBUTES,
     ...Object.fromEntries(katalog().map((name) => [stubPfad(name), stubInhalt(name)])),
   };
   const links = Object.fromEntries(katalog().map((name) => [linkPfad(name), linkZiel(name)]));

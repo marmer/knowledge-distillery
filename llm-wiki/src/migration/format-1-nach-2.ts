@@ -6,6 +6,7 @@
 //   - Frontmatter in content/: Felder x-wiki-<name> → x-brain-<name> (Werte, auch Skill-Namen, bleiben)
 //   - Launcher wiki → brain (neuer Launcher), Skill-Stubs init/ingest/query/wiki-* → brain-* (alte Stub-Ordner weg)
 //   - .gitignore: Standard-Inhalt (inkl. IDE-Ignores), .wiki/ → .brain/, eigene Zeilen bleiben erhalten;
+//     .gitattributes: fehlend → Vorlage (raw/** unter Git LFS, ADR 0003, Ticket #199), vorhanden → unberührt;
 //     AGENTS.md: fehlend → Vorlage, unverändert alt → Vorlage, sonst unberührt
 //   - lokaler Ordner .wiki/ → .brain/ (nicht versioniert, daher nicht Teil des Commits)
 // Nicht angefasst: raw/, protokoll/, Werte in Seiten, alles andere im Brain.
@@ -23,6 +24,7 @@ import {
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { KONFIGURATION, KONFIGURATION_FORMAT_1 } from "../brain.ts";
+import { GITATTRIBUTES } from "../gitattributes.ts";
 import { GITIGNORE_ZEILEN } from "../gitignore.ts";
 import { erzeugeStubs, LINK_ORDNER, linkPfad, stubPfad } from "../skills.ts";
 import { CONTENT } from "../wurzel.ts";
@@ -142,6 +144,14 @@ function gitignoreUmstellen(wurzel: string, geaendert: string[]): void {
   }
 }
 
+/** Legt die .gitattributes der Vorlage an, wenn sie fehlt; eine vorhandene bleibt unberührt (Spec #195, Ticket #199). */
+function gitattributesAnlegen(wurzel: string, geaendert: string[]): void {
+  const pfad = join(wurzel, ".gitattributes");
+  if (existsSync(pfad)) return;
+  writeFileSync(pfad, GITATTRIBUTES);
+  geaendert.push(".gitattributes");
+}
+
 function agentsUmstellen(wurzel: string, geaendert: string[], hinweise: string[]): void {
   const pfad = join(wurzel, "AGENTS.md");
   const vorlage = readFileSync(VORLAGE_AGENTS, "utf8");
@@ -183,6 +193,7 @@ export function format1Nach2(wurzel: string): Schrittergebnis {
 
   stubsUmstellen(wurzel, geaendert);
   gitignoreUmstellen(wurzel, geaendert);
+  gitattributesAnlegen(wurzel, geaendert);
   agentsUmstellen(wurzel, geaendert, hinweise);
 
   if (existsSync(join(wurzel, LOKAL_FORMAT_1)) && !existsSync(join(wurzel, LOKAL))) {

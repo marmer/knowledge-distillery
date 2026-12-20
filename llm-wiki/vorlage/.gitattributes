@@ -1,0 +1,2 @@
+# Fassungs-Kopien in raw/ liegen als Git-LFS-Pointer im Repo (ADR 0003)
+raw/** filter=lfs diff=lfs merge=lfs -text

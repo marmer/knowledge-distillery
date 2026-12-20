@@ -28,6 +28,22 @@ _Avoid_: ID (allein), Dateiname, Pfad
 Ein durch seine Prüfsumme bestimmter, unveränderlicher Stand einer **Quelle**; jede erkannte Änderung erzeugt eine neue **Fassung**, ältere bleiben erhalten.
 _Avoid_: Version, Revision, Snapshot
 
+**Ablage**:
+Wo die Bytes einer **Fassung** liegen: `kopie` (vollständige Kopie in `raw/`), `referenz` (nur Prüfsumme und Pointer auf das externe Original, die Bytes bleiben extern) oder `inhalt` (nur Prüfsumme und extrahierter Inhalt); fehlt das Feld im Quellenregister, gilt `kopie`.
+_Avoid_: Speicherort, Modus (allein)
+
+**Locator**:
+Portabler Verweis auf das Original einer **Quelle** im Quellenregister — URL, DOI, ISBN oder relativer Pfad ab Nextcloud-Root; absolute lokale Pfade sind nicht erlaubt, damit das Repo portabel bleibt.
+_Avoid_: Pfad, Adresse, Link (allein)
+
+**Lese-Seam**:
+Die eine Nahtstelle, über die Fassungs-Bytes gelesen werden (`liesFassung`/`istFassungErreichbar`): je nach **Ablage** als Kopie aus `raw/` oder on-demand vom externen Original (per Prüfsumme verifiziert); keine Byte-Call-Site liest am Ablageort vorbei.
+_Avoid_: Direktzugriff, datei lesen
+
+**Schreib-Seam**:
+Die eine Nahtstelle, über die eine neue **Fassung** abgelegt wird (`legeFassungAb`): je nach **Ablage** als Referenz (keine Bytes ins Repo, nur Prüfsumme und Pointer auf das externe Original; Default bei `extern:…`), als Kopie in `raw/` oder als extrahierter Inhalt; der Modus steht pro Eintrag in `.local/externe-quellen.txt` (`ablage:<modus>`) und kann pro Ingest-Lauf mit `--ablage <modus>` überschrieben werden.
+_Avoid_: direkt speichern, Datei schreiben
+
 **Format-Paket**:
 Mehrere Dateien desselben Werks in verschiedenen Formaten (etwa EPUB und PDF), die die **Kuratierenden** lokal zusammenfassen: Eine **Hauptdatei** steht für das Werk, jede weitere Datei ist eine **Variante**. Nur die am besten lesbare Datei ist **Quelle**; die übrigen werden nie als eigene Quelle erfasst. Nicht zu verwechseln mit dem **Paket** (Menge von Quellen eines Ingest-Laufs).
 _Avoid_: Paket (allein), Formatgruppe
