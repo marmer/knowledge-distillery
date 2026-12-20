@@ -196,6 +196,10 @@ _Avoid_: Wächter, Prozessmanager
 Der Zustand der **Wiki-Oberfläche** eines Brains im **Portal**: gestoppt, startet, läuft oder abgestürzt (mit Ursache). Ein abgestürztes Brain startet nie von selbst neu, sondern nur nach einer Dateiänderung im Brain (entprellt, bei wiederholten Fehlstarts mit Backoff) oder per Knopf.
 _Avoid_: Status, Health
 
+**Startfrist**:
+Die Zeit, die der **Supervisor** einem startenden Brain bis zur Bereitschaft einräumt, bevor er den Prozess beendet und das Brain als abgestürzt meldet („Start nicht rechtzeitig bereit“); Standard 120 s, pro Brain über `oberflaeche.startFristSekunden` in der Brain-Konfiguration anhebbar. Große Brains brauchen mehr, weil die Wiki-Oberfläche (Quartz 5) serverseitig erst nach dem vollen Build antwortet.
+_Avoid_: Timeout (allein), Wartezeit, Frist (allein)
+
 **Brain-Port**:
 Der Port, unter dem die **Wiki-Oberfläche** eines Brains erreichbar ist; ein Brain bekommt ihn beim Einrichten, er steht in der **Registry** und bleibt danach stabil, damit Lesezeichen halten. Ein belegter Brain-Port führt zu einer Meldung, nie zum stillen Ausweichen.
 _Avoid_: Oberflächen-Port, Wunsch-Port

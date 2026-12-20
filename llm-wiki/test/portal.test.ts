@@ -87,6 +87,34 @@ test("portal nimmt ein Brain im alten Format (im Fenster) weiter als lesbar auf"
   assert.equal((konfig.brains.find((x) => x.name === "alt") as Record<string, unknown>).port, 39002);
 });
 
+test("portal schreibt die Startfrist je Brain in die Dienst-Konfiguration: Default 120 s, Override aus oberflaeche.startFristSekunden", () => {
+  const gross = brainMit({ format: 2, oberflaeche: { startFristSekunden: 600 } });
+  const schlicht = brainMit({ format: 2 });
+  const datei = registryDatei([
+    { name: "gross", wurzel: gross, port: 39002 },
+    { name: "schlicht", wurzel: schlicht, port: 39003 },
+  ]);
+
+  const { konfig } = dienst(portal(datei));
+
+  const start = (name: string) =>
+    (konfig.brains.find((x) => x.name === name) as Record<string, unknown>).startFristSekunden;
+  assert.equal(start("gross"), 600);
+  assert.equal(start("schlicht"), 120, "ohne Angabe der Default");
+  assert.equal(start("leitstand-sued"), 120, "die Beispiel-Instanz hat nur den Standard");
+});
+
+test("portal meldet eine ungültige Startfrist als Hinweis statt Oberfläche", () => {
+  const kaputt = brainMit({ format: 2, oberflaeche: { startFristSekunden: 0 } });
+
+  const { konfig } = dienst(portal(registryDatei([{ name: "b", wurzel: kaputt, port: 39003 }])));
+
+  assert.match(
+    String((konfig.brains.find((x) => x.name === "b") as Record<string, unknown>).hinweis),
+    /oberflaeche\.startFristSekunden/,
+  );
+});
+
 test("portal meldet ungültige Oberflächen-Konfiguration als Hinweis", () => {
   const kaputt = brainMit({ format: 2, oberflaeche: { port: "x" } });
 

@@ -33,7 +33,7 @@ test("darfGemeinsam: gleiche Gruppe ja; andere Gruppe, ohne Gruppe oder unbekann
   assert.equal(darfGemeinsam(REGISTRY, "d", "d"), true);
 });
 
-const STANDARD = { titel: "Brain", port: 39080, wsPort: 3001, styling: {} };
+const STANDARD = { titel: "Brain", port: 39080, wsPort: 3001, styling: {}, startFristSekunden: 120 };
 
 test("mischeOberflaeche: ohne Brain-Angaben gilt der Standard", () => {
   assert.deepEqual(mischeOberflaeche(STANDARD, { format: 2 }), STANDARD);
@@ -62,6 +62,27 @@ test("mischeOberflaeche: ein ausdrücklicher wsPort gewinnt; ungültige Angaben 
   assert.throws(() => mischeOberflaeche(STANDARD, { oberflaeche: [] }), /oberflaeche/);
 });
 
+test("mischeOberflaeche: Startfrist default 120 s, pro Brain über oberflaeche.startFristSekunden anhebbar", () => {
+  assert.equal(mischeOberflaeche(STANDARD, { format: 2 }).startFristSekunden, 120);
+  assert.equal(mischeOberflaeche(STANDARD, { oberflaeche: { startFristSekunden: 600 } }).startFristSekunden, 600);
+  assert.throws(
+    () => mischeOberflaeche(STANDARD, { oberflaeche: { startFristSekunden: 0 } }),
+    /oberflaeche\.startFristSekunden/,
+  );
+  assert.throws(
+    () => mischeOberflaeche(STANDARD, { oberflaeche: { startFristSekunden: 1.5 } }),
+    /oberflaeche\.startFristSekunden/,
+  );
+  assert.throws(
+    () => mischeOberflaeche(STANDARD, { oberflaeche: { startFristSekunden: "600" } }),
+    /oberflaeche\.startFristSekunden/,
+  );
+  assert.throws(
+    () => mischeOberflaeche(STANDARD, { oberflaeche: { startFristSekunden: 86401 } }),
+    /oberflaeche\.startFristSekunden/,
+  );
+});
+
 test("quartzKonfiguration: Titel, Adresse und Styling kommen in die Basis, der Rest bleibt", () => {
   const basis = "extends: default\nconfiguration:\n  pageTitle: Alt\n  locale: de-DE\n  baseUrl: localhost:1\n";
   const text = quartzKonfiguration(basis, {
@@ -69,6 +90,7 @@ test("quartzKonfiguration: Titel, Adresse und Styling kommen in die Basis, der R
     port: 40000,
     wsPort: 41000,
     styling: { theme: { fontOrigin: "local" } },
+    startFristSekunden: 120,
   });
   assert.match(text, /pageTitle: Kunde A/);
   assert.match(text, /baseUrl: localhost:40000/);
