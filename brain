@@ -12,6 +12,7 @@ Knowledge Distillery: Die Befehle arbeiten auf der Wurzel eines Brains (BRAIN_WU
 gesetzt). Nur typecheck, stil, test und mutation betreffen die Engine selbst und brauchen kein Brain.
 
   fassungen [--extern [--nur-zuordnen | --offen | --bekannte] [<auswahl>… [--kennung <kennung>]]]
+                       [--ablage <referenz|kopie|inhalt>]
                        Quellen in raw/ prüfen: neu | geändert | unverändert | doppelt (JSON);
                        mit --extern auch die externen Quellen aus .local/externe-quellen.txt
                        (nur lesbar eingehängt) und bestehende Quellen per Prüfsumme ihrem
@@ -21,7 +22,11 @@ gesetzt). Nur typecheck, stil, test und mutation betreffen die Engine selbst und
                        (unverändert | geändert | unlesbar) und legt nichts Neues an;
                        <auswahl> (<name>, <name>/<relativer Pfad>, quelle:<id> oder extern:…):
                        nur diese externen Dateien, raw/ wird dann nicht gelesen;
-                       --kennung: neutrale Kennung für die eine gewählte Datei (neue Quelle)
+                       --kennung: neutrale Kennung für die eine gewählte Datei (neue Quelle);
+                       --ablage: Ablage-Modus neuer Fassungen für diesen Lauf (referenz: keine
+                       Bytes in raw/, nur Prüfsumme + Pointer; kopie: Bytes nach raw/fassungen/;
+                       inhalt: nur extrahierter Inhalt in raw/); Default: referenz bei --extern,
+                       sonst kopie; pro Eintrag ablage:<modus> in .local/externe-quellen.txt
   auszug <fassung>     Markdown-Auszug mit Stellenmarken erzeugen, gibt den Pfad aus;
                        --stellen: Stellenliste mit Größe je Stelle (JSON),
                        --stelle <stelle>: nur diese Stelle samt Unterstellen (große Quellen)
@@ -337,7 +342,7 @@ fi
 tty=()
 [ -t 0 ] && [ -t 1 ] && tty=(--tty --interactive)
 
-# Externe Quellen (.local/externe-quellen.txt, Zeilen „<name> [variante-von:<name>] <absoluter Pfad>“) bei
+# Externe Quellen (.local/externe-quellen.txt, Zeilen „<name> [variante-von:<name>] [ablage:<modus>] <absoluter Pfad>“) bei
 # --extern einhängen und bei den lesenden Befehlen, die Fassungs-Bytes on-demand über den Lese-Seam
 # vom externen Original auflösen (Spec #195): auszug, vergleich, transkription, pruefen, hinweise.
 # Schreibgeschützt (:ro) und unter demselben Pfad wie auf dem Rechner.
@@ -356,16 +361,18 @@ if [[ " $* " == *" --extern "* || " $lesend " == *" ${1:-} "* ]] && [ -f "${BRAI
     pfad="${zeile#"$name"}"
     pfad="${pfad#"${pfad%%[![:space:]]*}"}"
     pfad="${pfad%"${pfad##*[![:space:]]}"}"
-    # Format-Paket: „<name> variante-von:<name> <Pfad>“; das Kennzeichen gehört nicht zum Pfad.
-    if [[ "$pfad" == variante-von:* ]]; then
-      rest="${pfad#variante-von:}"
+    # Optionale Leit-Tokens vor dem Pfad: „variante-von:<name>“ (Format-Paket) und
+    # „ablage:<modus>“ (Ablage-Modus neuer Fassungen, Spec #195, Ticket #198); in beliebiger
+    # Reihenfolge; die Kennzeichen gehören nicht zum Pfad.
+    while [[ "$pfad" == variante-von:* || "$pfad" == ablage:* ]]; do
+      rest="${pfad#*:}"
       if [[ "$rest" == *[[:space:]]* ]]; then
         pfad="${rest#*[[:space:]]}"
         pfad="${pfad#"${pfad%%[![:space:]]*}"}"
       else
         pfad=""
       fi
-    fi
+    done
     if [ "${pfad:0:1}" != "/" ] || [[ "$pfad" == *:* ]]; then
       echo "Fehler: .local/externe-quellen.txt, Zeile $nr: erwartet „<name> <absoluter Pfad>“ (ohne „:“)." >&2
       exit 2

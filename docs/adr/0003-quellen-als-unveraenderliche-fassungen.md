@@ -14,3 +14,13 @@ Echte Quellen kommen nicht mehr per Handkopie nach `raw/`. Eine Kopie verliert i
 - **Auswahl:** Mit `--extern <auswahl>…` kommen nur die gewählten Dateien ins Repo, nicht jeder Ordner ganz. Gewählt wird nach Ort im eingetragenen Ordner oder nach einer schon erfassten Quelle (`quelle:<id>`, `extern:…`). So lässt sich eine bestehende Quelle gezielt auf Änderungen prüfen, ohne ihren echten Pfad zu kennen. `--offen` listet, was noch nicht erfasst ist, ohne etwas anzulegen.
 - **Zuordnung bestehender Kopien:** `--nur-zuordnen` stellt Quellen, die schon als Kopie in `raw/` erfasst waren, per Prüfsumme auf ihr Original um. Fassungen und Belege bleiben gültig, weil Belege auf Fassungen zeigen, nicht auf das Original. Eine lose Kopie mit nicht erfasstem Stand verhindert die Zuordnung (`kopie-abweichend`), statt still zu einer zweiten Quelle zu werden. Gibt es dasselbe Original in mehreren Ordnern, entscheidet die Reihenfolge der Einträge.
 - Damit gilt die Prüfung externer Pfade weiterhin nur auf ausdrückliche Anweisung (`--extern`), ist für echte Quellen aber der einzige Weg ins Repo.
+
+## Nachtrag: Schreib-Seam mit wählbarem Ablage-Modus (Spec #195, Ticket #198)
+
+Beim Ingest entscheidet ein Schreib-Seam (`legeFassungAb` in `llm-wiki/src/quellen/ablage.ts`), wo eine neue Fassung landet — die Bytes werden nicht mehr an der Call-Site geschrieben:
+
+- **referenz** (Default bei Quellen mit `extern:…`): keine Bytes in `raw/`; das Register hält Prüfsumme und den stabilen Datei-Identifikator `raw/fassungen/<id>/<hash12><endung>`, die Bytes bleiben am externen Original. Lesen löst der Lese-Seam on-demand auf und verifiziert die Prüfsumme. Belege und Fassungs-IDs bleiben gültig, weil sie auf die Fassung zeigen, nicht auf die Bytes.
+- **kopie** (Default sonst, bisheriges Verhalten): Bytes nach `raw/fassungen/<id>/<hash12><endung>`.
+- **inhalt**: nur Prüfsumme (des Originals) und der extrahierte Inhalt als Markdown in `raw/` — für Originale, die nicht dauerhaft erreichbar, aber zu groß für eine Kopie sind.
+
+Der Modus steht pro Eintrag als `ablage:<modus>` in `.local/externe-quellen.txt` (gitignored, rückwärtskompatibel: alte Zeilen ohne das Token gelten weiter) und kann pro Ingest-Lauf mit `./brain fassungen --ablage <modus>` überschrieben werden. `referenz` ohne `extern:…`-Original wird abgelehnt, damit keine Bytes verloren gehen.

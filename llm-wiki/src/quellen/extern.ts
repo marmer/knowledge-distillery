@@ -1,14 +1,16 @@
 // Externe Quellen: Dateien oder Ordner außerhalb des Repos (z. B. synchronisierte Ordner).
 // Sie stehen nur lokal in .local/externe-quellen.txt (gitignored), eine Zeile je Eintrag:
-//   <name> <absoluter Pfad>
+//   <name> [variante-von:<name>] [ablage:<referenz|kopie|inhalt>] <absoluter Pfad>
 // Der Name ist neutral und landet im Quellenregister; der echte Pfad nie. Externe Pfade
 // werden ausschließlich gelesen (im Container zusätzlich nur lesbar eingehängt).
+// Das optionale ablage:<modus> wählt den Ablage-Modus neuer Fassungen dieses Eintrags
+// (Spec #195, Ticket #198); fehlt es, gilt der Standard (referenz bei extern:…).
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { Abbruch } from "../abbruch.ts";
 import { absolut } from "../wurzel.ts";
 import { bildePakete } from "./pakete.ts";
-import { type Register, externerOrt, istExtern, pruefsumme } from "./register.ts";
+import { type Ablage, type Register, externerOrt, istExtern, pruefsumme } from "./register.ts";
 
 export const EXTERNE_QUELLEN = ".local/externe-quellen.txt";
 
@@ -23,9 +25,17 @@ export type ExterneDatei = {
   ort: string;
 };
 
-export type Eintrag = { name: string; pfad: string; variante?: string };
+export type Eintrag = {
+  name: string;
+  pfad: string;
+  variante?: string;
+  /** Ablage-Modus neuer Fassungen dieses Eintrags (Spec #195); fehlt das Feld, gilt der Standard. */
+  modus?: Ablage;
+};
 
 const VARIANTE = "variante-von:";
+const ABLAGE = "ablage:";
+const MODI: readonly Ablage[] = ["referenz", "kopie", "inhalt"];
 
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -40,23 +50,41 @@ export function ladeEintraege(wurzel: string): Eintrag[] {
       if (text === "" || text.startsWith("#")) return;
       const leer = text.search(/\s/);
       const name = leer < 0 ? text : text.slice(0, leer);
-      let pfad = leer < 0 ? "" : text.slice(leer).trim();
+      let rest = leer < 0 ? "" : text.slice(leer).trim();
       let variante: string | undefined;
-      if (pfad.startsWith(VARIANTE)) {
-        const ende = pfad.search(/\s/);
-        variante = pfad.slice(VARIANTE.length, ende < 0 ? undefined : ende);
-        pfad = ende < 0 ? "" : pfad.slice(ende).trim();
+      let modus: Ablage | undefined;
+      // Optionale Leit-Tokens vor dem absoluten Pfad, in beliebiger Reihenfolge; ohne sie bleibt die Zeile gültig.
+      while (rest.startsWith(VARIANTE) || rest.startsWith(ABLAGE)) {
+        const ende = rest.search(/\s/);
+        const token = ende < 0 ? rest : rest.slice(0, ende);
+        rest = ende < 0 ? "" : rest.slice(ende).trim();
+        if (token.startsWith(VARIANTE)) variante = token.slice(VARIANTE.length);
+        else {
+          const wert = token.slice(ABLAGE.length) as Ablage;
+          if (!MODI.includes(wert)) {
+            throw new Abbruch(
+              `${EXTERNE_QUELLEN}, Zeile ${i + 1}: „${token}“ ist kein Ablage-Modus (erwartet ablage:referenz, ablage:kopie oder ablage:inhalt).`,
+              2,
+            );
+          }
+          modus = wert;
+        }
       }
-      if (!NAME.test(name) || !isAbsolute(pfad)) {
+      if (!NAME.test(name) || !isAbsolute(rest)) {
         throw new Abbruch(
-          `${EXTERNE_QUELLEN}, Zeile ${i + 1}: erwartet „<name> [variante-von:<name>] <absoluter Pfad>“, name aus a-z, 0-9 und „-“.`,
+          `${EXTERNE_QUELLEN}, Zeile ${i + 1}: erwartet „<name> [variante-von:<name>] [ablage:<referenz|kopie|inhalt>] <absoluter Pfad>“, name aus a-z, 0-9 und „-“.`,
           2,
         );
       }
       if (eintraege.some((e) => e.name === name)) {
         throw new Abbruch(`${EXTERNE_QUELLEN}, Zeile ${i + 1}: Name „${name}“ ist doppelt.`, 2);
       }
-      eintraege.push({ name, pfad, ...(variante === undefined ? {} : { variante }) });
+      eintraege.push({
+        name,
+        pfad: rest,
+        ...(variante === undefined ? {} : { variante }),
+        ...(modus === undefined ? {} : { modus }),
+      });
     });
   pruefeVarianten(eintraege);
   return eintraege;
