@@ -24,3 +24,11 @@ Beim Ingest entscheidet ein Schreib-Seam (`legeFassungAb` in `llm-wiki/src/quell
 - **inhalt**: nur Prüfsumme (des Originals) und der extrahierte Inhalt als Markdown in `raw/` — für Originale, die nicht dauerhaft erreichbar, aber zu groß für eine Kopie sind.
 
 Der Modus steht pro Eintrag als `ablage:<modus>` in `.local/externe-quellen.txt` (gitignored, rückwärtskompatibel: alte Zeilen ohne das Token gelten weiter) und kann pro Ingest-Lauf mit `./brain fassungen --ablage <modus>` überschrieben werden. `referenz` ohne `extern:…`-Original wird abgelehnt, damit keine Bytes verloren gehen.
+
+## Nachtrag: Referenz-Modus produktiv und LFS-Realität (Spec #195, Ticket #200)
+
+Der Referenz-Modus ist im Pilot-Brain `global-knowledge` produktiv ausgerollt: Alle 65 Fassungen mit erreichbarem externem Original wurden auf `ablage: "referenz"` umgestellt und ihre Bytes aus `raw/` entfernt (`raw/` schrumpft von 3.9 G auf Register-Größe, ~24 K). Per `git filter-repo --path-glob 'raw/fassungen/*' --invert-paths` wurde `raw/fassungen/**` aus der gesamten Historie genau dieses Brains entfernt und per Force-Push auf dessen Nextcloud-Remote veröffentlicht; andere Brains bleiben unangetastet. Fassungen ohne erreichbares Original bleiben Kopie in `raw/` (Belege bleiben nachprüfbar); einzelne Referenz-Fassungen lassen sich bei Bedarf mit `./brain fassungen --materialisieren <id>` retten (Ticket #199). Belege und Fassungs-IDs bleiben beim Moduswechsel gültig, keine Wiki-Seite ändert sich.
+
+Zur LFS-Konfiguration: Das ursprüngliche „per Git LFS in `raw/` kopiert“ war nie konfiguriert worden. Die tatsächliche Konfiguration steht seit Ticket #199 in der Engine-Vorlage (`llm-wiki/vorlage/.gitattributes`: `raw/** filter=lfs diff=lfs merge=lfs -text`) und greift damit in jedem neu angelegten Brain für künftige Kopien im Modus `kopie`. Im Referenz-Modus gelangen ohnehin keine Bytes ins Repo, dort ist LFS gegenstandslos.
+
+Damit ist die ursprünglich verworfene Option „nur Prüfsumme, keine Kopie“ doch nachprüfbar geworden: nicht durch eine Kopie im Repo, sondern durch das versionierte externe Original, das der Lese-Seam on-demand auflöst und per Prüfsumme verifiziert.
