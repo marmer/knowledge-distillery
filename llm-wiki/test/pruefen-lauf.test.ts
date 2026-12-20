@@ -5,7 +5,7 @@ import { mock, test } from "node:test";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 import { type Blatt, xlsx } from "./xlsx.ts";
-import { lies, neuesRepo, schreibe } from "./hilfen.ts";
+import { lies, neuesRepo, schreibe, registriereFassungen } from "./hilfen.ts";
 import { adapterFuer } from "../src/auszug/adapter.ts";
 import type { Befund, Regel, Wiki } from "../src/pruefen/regel.ts";
 import type { Auswertung } from "../src/wiki/auswertung.ts";
@@ -41,6 +41,7 @@ function seite(belege: [string, string][], koerper: string): string {
 async function prueflauf(wurzel: string): Promise<Befund[]> {
   const konsole = mock.method(console, "log", () => {});
   try {
+    registriereFassungen(wurzel);
     const regeln: Regel[] = [stellen, woertlich];
     return await werteAus(
       wurzel,
@@ -124,6 +125,7 @@ test("werteAus sollte bei unverändertem Inhalt den Cache nutzen und bei Änderu
     [PLAN]: xlsx([blatt("Kataster", 3)]),
     "content/ziel.md": ziel(),
   });
+  registriereFassungen(repo);
   const auswertungen = [stellen.pruefe, woertlich.pruefe];
 
   const erster = await werteAus(repo, [], auswertungen, "pruefen");

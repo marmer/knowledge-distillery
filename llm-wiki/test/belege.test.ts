@@ -1,7 +1,7 @@
 // Belegprüfung in `./brain pruefen`: Fußnote ↔ sources[].id, Stelle im Auszug, wörtliche Übereinstimmung.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { neuesRepo, brainCli, schreibe } from "./hilfen.ts";
+import { neuesRepo, brainCli, schreibe, registriereFassungen } from "./hilfen.ts";
 import { aufbereiten } from "../src/befehle/aufbereiten.ts";
 import { REGELN } from "../src/pruefen/regeln/index.ts";
 import { werteAus } from "../src/wiki/auswertung.ts";
@@ -63,6 +63,7 @@ ${koerper}`;
  */
 async function pruefe(belege: Beleg[], koerper: string): Promise<Befund[]> {
   const repo = neuesRepo({ [FASSUNG]: QUELLE, "content/quellen/workshop.md": seite(belege, koerper) });
+  registriereFassungen(repo);
   aufbereiten(repo, []);
   return werteAus(
     repo,
@@ -602,6 +603,7 @@ test("woertlich sollte bei vielen Seiten jede Seite genau einmal prüfen", async
     );
   }
   const repo = neuesRepo(dateien);
+  registriereFassungen(repo);
   aufbereiten(repo, []);
   const befunde = await werteAus(
     repo,

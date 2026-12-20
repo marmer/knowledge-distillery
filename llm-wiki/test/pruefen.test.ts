@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lies, neuesRepo, schreibe, brainCli } from "./hilfen.ts";
+import { lies, neuesRepo, schreibe, brainCli, registriereFassungen } from "./hilfen.ts";
 import { quellenPfade } from "../src/pruefen/regeln/quellen-pfade.ts";
 import { ladeSeite } from "../src/wiki/seiten.ts";
 
@@ -28,6 +28,7 @@ function gueltigesWiki(): string {
     "raw/fassungen/q/abc.md": "Quelle\n",
     "content/quellen/beispiel.md": seite({ koerper: "Siehe [Start](/index.md).\n" }),
   });
+  registriereFassungen(repo);
   assert.equal(brainCli(repo, "aufbereiten").code, 0);
   return repo;
 }
@@ -262,6 +263,7 @@ Es gibt ein [System](/komponenten/system.md).[^q-1]
 [^q-1]: Quelle, Abschnitt 0
 `,
   });
+  registriereFassungen(repo);
   assert.equal(brainCli(repo, "aufbereiten").code, 0);
 
   const { code, befunde: liste } = befunde(repo);
@@ -315,6 +317,7 @@ Nichts.
 Keine offenen Vorschläge.
 `,
   });
+  registriereFassungen(repo);
   assert.equal(brainCli(repo, "aufbereiten").code, 0);
 
   const { code, befunde: liste } = befunde(repo);
