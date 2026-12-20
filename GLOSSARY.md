@@ -28,6 +28,14 @@ _Avoid_: ID (allein), Dateiname, Pfad
 Ein durch seine Prüfsumme bestimmter, unveränderlicher Stand einer **Quelle**; jede erkannte Änderung erzeugt eine neue **Fassung**, ältere bleiben erhalten.
 _Avoid_: Version, Revision, Snapshot
 
+**Ablage**:
+Wo die Bytes einer **Fassung** liegen: `kopie` (vollständige Kopie in `raw/`), `referenz` (nur Prüfsumme und Pointer auf das externe Original, die Bytes bleiben extern) oder `inhalt` (nur Prüfsumme und extrahierter Inhalt); fehlt das Feld im Quellenregister, gilt `kopie`.
+_Avoid_: Speicherort, Modus (allein)
+
+**Locator**:
+Portabler Verweis auf das Original einer **Quelle** im Quellenregister — URL, DOI, ISBN oder relativer Pfad ab Nextcloud-Root; absolute lokale Pfade sind nicht erlaubt, damit das Repo portabel bleibt.
+_Avoid_: Pfad, Adresse, Link (allein)
+
 **Format-Paket**:
 Mehrere Dateien desselben Werks in verschiedenen Formaten (etwa EPUB und PDF), die die **Kuratierenden** lokal zusammenfassen: Eine **Hauptdatei** steht für das Werk, jede weitere Datei ist eine **Variante**. Nur die am besten lesbare Datei ist **Quelle**; die übrigen werden nie als eigene Quelle erfasst. Nicht zu verwechseln mit dem **Paket** (Menge von Quellen eines Ingest-Laufs).
 _Avoid_: Paket (allein), Formatgruppe
