@@ -26,7 +26,10 @@ gesetzt). Nur typecheck, stil, test und mutation betreffen die Engine selbst und
                        --ablage: Ablage-Modus neuer Fassungen für diesen Lauf (referenz: keine
                        Bytes in raw/, nur Prüfsumme + Pointer; kopie: Bytes nach raw/fassungen/;
                        inhalt: nur extrahierter Inhalt in raw/); Default: referenz bei --extern,
-                       sonst kopie; pro Eintrag ablage:<modus> in .local/externe-quellen.txt
+                       sonst kopie; pro Eintrag ablage:<modus> in .local/externe-quellen.txt;
+                       --materialisieren <id> (Quellen-ID oder Fassungs-Datei): eine als Referenz
+                       erfasste Fassung als Kopie nach raw/ ziehen und ablage auf „kopie“ setzen
+                       (Belege bleiben gültig; Spec #195, Ticket #199)
   auszug <fassung>     Markdown-Auszug mit Stellenmarken erzeugen, gibt den Pfad aus;
                        --stellen: Stellenliste mit Größe je Stelle (JSON),
                        --stelle <stelle>: nur diese Stelle samt Unterstellen (große Quellen)
@@ -344,14 +347,17 @@ tty=()
 
 # Externe Quellen (.local/externe-quellen.txt, Zeilen „<name> [variante-von:<name>] [ablage:<modus>] <absoluter Pfad>“) bei
 # --extern einhängen und bei den lesenden Befehlen, die Fassungs-Bytes on-demand über den Lese-Seam
-# vom externen Original auflösen (Spec #195): auszug, vergleich, transkription, pruefen, hinweise.
+# vom externen Original auflösen (Spec #195): auszug, vergleich, transkription, pruefen, hinweise —
+# sowie fassungen --materialisieren, das eine Referenz-Fassung als Kopie nach raw/ zieht (Ticket #199).
 # Schreibgeschützt (:ro) und unter demselben Pfad wie auf dem Rechner.
 # Fehlt ein Pfad, bricht nur --extern ab, bevor Docker ihn als leeren Ordner anlegen könnte; die lesenden
 # Befehle hängen vorhandene Pfade ein und lassen fehlende weg (die Engine meldet sie als Hinweis
 # herkunft-nicht-aufloesbar, statt still nicht auflösen zu können).
 extern=()
 lesend=" auszug vergleich transkription pruefen hinweise "
-if [[ " $* " == *" --extern "* || " $lesend " == *" ${1:-} "* ]] && [ -f "${BRAIN_WURZEL:-$repo}/.local/externe-quellen.txt" ]; then
+materialisieren=0
+[ "${1:-}" = "fassungen" ] && [[ " $* " == *" --materialisieren "* ]] && materialisieren=1
+if [[ " $* " == *" --extern "* || " $lesend " == *" ${1:-} "* || "$materialisieren" == 1 ]] && [ -f "${BRAIN_WURZEL:-$repo}/.local/externe-quellen.txt" ]; then
   nr=0
   while IFS= read -r zeile || [ -n "$zeile" ]; do
     nr=$((nr + 1))

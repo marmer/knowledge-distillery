@@ -11,8 +11,22 @@
 // extern:…, keine Bytes in raw/), kopie (Bytes nach raw/fassungen/, Default sonst) oder inhalt
 // (nur extrahierter Inhalt in raw/); pro Eintrag ablage:<modus> in .local/externe-quellen.txt,
 // pro Lauf --ablage <modus> als Override.
-import { closeSync, openSync, readFileSync, readSync, readdirSync, unlinkSync } from "node:fs";
-import { extname } from "node:path";
+// Mit --materialisieren <id> (Quellen-ID oder Fassungs-Datei) wird eine einzelne als Referenz
+// erfasste Fassung explizit als Kopie nach raw/ gezogen und ihre ablage auf „kopie“ gesetzt —
+// für Fassungen, deren externes Original derzeit nicht erreichbar ist, deren Belege aber gerettet
+// werden sollen (kein Auto-Copy; Spec #195, Ticket #199). Die Fassungs-Datei ändert sich nicht,
+// Belege bleiben gültig.
+import {
+  closeSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readSync,
+  readdirSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, extname } from "node:path";
 import { Abbruch } from "../abbruch.ts";
 import { legeFassungAb } from "../quellen/ablage.ts";
 import { type ExterneDatei, externeDateien, waehleAus } from "../quellen/extern.ts";
@@ -20,8 +34,10 @@ import { istFassungErreichbar, liesFassung } from "../quellen/fassung.ts";
 import { type Kandidat, kandidatAusExtern, kandidatAusRaw } from "../quellen/kandidat.ts";
 import {
   type Ablage,
+  type Fassung,
   type Quelle,
   type Register,
+  ablageDer,
   kennungAusText,
   istExtern,
   ladeRegister,
@@ -43,6 +59,7 @@ export const FASSUNGS_STATUS = [
   "unlesbar",
   "zugeordnet",
   "kopie-abweichend",
+  "materialisiert",
 ] as const;
 
 /** Je Status die Felder, die nur dort vorkommen. */
@@ -57,7 +74,9 @@ type Befund =
   /** `vorher`: bisheriger Ort in raw/; `entfernt`: entfernte lose Arbeitskopie (ihr Inhalt liegt als Fassung vor) */
   | { status: "zugeordnet"; fassung: string; vorher: string; entfernt?: string }
   /** Die lose Kopie `vorher` hat einen nicht erfassten Stand; `meldung` sagt, was zu tun ist */
-  | { status: "kopie-abweichend"; vorher: string; meldung: string };
+  | { status: "kopie-abweichend"; vorher: string; meldung: string }
+  /** Die Referenz-Fassung `fassung` liegt jetzt als Kopie in raw/ (ablage „kopie“), Ticket #199 */
+  | { status: "materialisiert"; fassung: string };
 
 /** `original` (echter Pfad) steht nur bei externen Quellen und nie im Register. */
 type Eintrag = { quelle: string; pfad: string; original?: string } & Befund;
@@ -77,9 +96,19 @@ type Modus = {
   kennung?: string;
   /** Ablage-Modus für diesen Lauf; überschreibt ablage:<modus> des Eintrags (Spec #195, Ticket #198) */
   ablage?: Ablage;
+  /** Eine einzelne Referenz-Fassung materialisieren: Quellen-ID oder Fassungs-Datei (Spec #195, Ticket #199) */
+  materialisieren?: string;
 };
 
-const OPTIONEN = new Set(["--extern", "--nur-zuordnen", "--offen", "--bekannte", "--kennung", "--ablage"]);
+const OPTIONEN = new Set([
+  "--extern",
+  "--nur-zuordnen",
+  "--offen",
+  "--bekannte",
+  "--kennung",
+  "--ablage",
+  "--materialisieren",
+]);
 
 const ABLAGEN: readonly Ablage[] = ["referenz", "kopie", "inhalt"];
 
@@ -105,13 +134,27 @@ function kennungAus(alle: string[]): { stelle: number; wert: string } | undefine
   return { stelle, wert };
 }
 
+/** Wert und Position von `--materialisieren`; undefined ohne die Option. Fehlt der Wert, bricht der Aufruf ab. */
+function materialisierenAus(alle: string[]): { stelle: number; wert: string } | undefined {
+  const stelle = alle.indexOf("--materialisieren");
+  if (stelle < 0) return undefined;
+  const wert = alle[stelle + 1];
+  if (wert === undefined || wert.startsWith("--")) {
+    throw new Abbruch(
+      "--materialisieren braucht eine Quellen-ID oder Fassungs-Datei (z. B. --materialisieren workshop).",
+    );
+  }
+  return { stelle, wert };
+}
+
 function parseOptionen(alle: string[]): Modus {
   const unbekannt = alle.filter((a) => a.startsWith("--") && !OPTIONEN.has(a));
   if (unbekannt.length > 0) throw new Abbruch(`Unbekannte Argumente: ${unbekannt.join(" ")}`);
   const kennung = kennungAus(alle);
   const ablage = ablageAus(alle);
+  const materialisieren = materialisierenAus(alle);
   const auszulassen = new Set<number>();
-  for (const paar of [kennung, ablage]) {
+  for (const paar of [kennung, ablage, materialisieren]) {
     if (paar) {
       auszulassen.add(paar.stelle);
       auszulassen.add(paar.stelle + 1);
@@ -123,15 +166,34 @@ function parseOptionen(alle: string[]): Modus {
     auswahl: argumente.filter((a) => !a.startsWith("--")),
     ...(kennung === undefined ? {} : { kennung: kennung.wert }),
     ...(ablage === undefined ? {} : { ablage: ablage.wert }),
+    ...(materialisieren === undefined ? {} : { materialisieren: materialisieren.wert }),
     nurZuordnen: argumente.includes("--nur-zuordnen"),
     offen: argumente.includes("--offen"),
     bekannte: argumente.includes("--bekannte"),
   };
+  pruefeMaterialisieren(modus);
   pruefeOhneExtern(modus);
   pruefeKennung(modus);
   pruefeKombination(modus);
   pruefeAblage(modus);
   return modus;
+}
+
+/** --materialisieren steht allein: Es liest nur das Register und schreibt eine Kopie, kein Lauf über raw/ oder externe Quellen. */
+function pruefeMaterialisieren(modus: Modus): void {
+  if (modus.materialisieren === undefined) return;
+  const kombiniertes = [
+    modus.extern && "--extern",
+    modus.nurZuordnen && "--nur-zuordnen",
+    modus.offen && "--offen",
+    modus.bekannte && "--bekannte",
+    modus.kennung !== undefined && "--kennung",
+    modus.ablage !== undefined && "--ablage",
+    modus.auswahl.length > 0 && `Auswahl ${modus.auswahl.join(", ")}`,
+  ].filter(Boolean);
+  if (kombiniertes.length > 0) {
+    throw new Abbruch(`--materialisieren ist nicht kombinierbar mit ${kombiniertes.join(", ")}.`);
+  }
 }
 
 /** „referenz“ ohne --extern gäbe bei Quellen aus raw/ keine Bytes mehr her. */
@@ -174,9 +236,56 @@ function pruefeKombination(modus: Modus): void {
 /** Zustand eines Laufs. `abweichend`: lose Kopien mit nicht erfasstem Stand, deren Original gefunden wurde. */
 type Lauf = { wurzel: string; register: Register; modus: Modus; abweichend: Set<string> };
 
+/**
+ * Materialisiert eine einzelne als Referenz erfasste Fassung (Ticket #199): `id` ist die Quellen-ID
+ * (dann die neueste Fassung) oder die Fassungs-Datei. Die Bytes kommen über den Lese-Seam vom
+ * externen Original (Prüfsumme verifiziert) und landen als Kopie bei der Fassungs-Datei in raw/;
+ * ablage wird auf „kopie“ gesetzt. Die Fassungs-Datei ändert sich nicht, Belege bleiben gültig.
+ * Ist das Original derzeit nicht erreichbar, bricht der Lese-Seam mit herkunft-nicht-aufloesbar ab.
+ */
+function materialisiere(wurzel: string, register: Register, id: string): Eintrag {
+  const quelle = register.quellen.find((q) => q.id === id);
+  const fassung: Fassung | undefined = quelle
+    ? letzteFassung(quelle)
+    : register.quellen.flatMap((q) => q.fassungen).find((f) => f.datei === id);
+  const quelleDerFassung = quelle ?? register.quellen.find((q) => q.fassungen.includes(fassung as Fassung));
+  if (!quelleDerFassung || !fassung) {
+    throw new Abbruch(`Keine Quelle oder Fassung „${id}“ im Quellenregister.`, 2);
+  }
+  const ablage = ablageDer(fassung);
+  if (ablage === "kopie") {
+    throw new Abbruch(
+      `Die neueste Fassung von Quelle „${quelleDerFassung.id}“ (${fassung.datei}) liegt schon als Kopie in raw/; nichts zu materialisieren.`,
+      2,
+    );
+  }
+  if (ablage !== "referenz") {
+    throw new Abbruch(
+      `Die Fassung ${fassung.datei} ist als „${ablage}“ abgelegt; materialisieren kann nur Referenz-Fassungen als Kopie nach raw/ ziehen.`,
+      2,
+    );
+  }
+  // Bytes über den Lese-Seam: nur erreichbar, wenn das externe Original lesbar ist und die Prüfsumme passt.
+  const inhalt = liesFassung(wurzel, register, fassung).inhalt;
+  if (pruefsumme(inhalt) !== fassung.pruefsumme) {
+    throw new Abbruch(`Prüfsumme der Fassung ${fassung.datei} weicht ab; nichts wird abgelegt.`, 1);
+  }
+  const ziel = absolut(wurzel, fassung.datei);
+  mkdirSync(dirname(ziel), { recursive: true });
+  writeFileSync(ziel, inhalt);
+  fassung.ablage = "kopie";
+  return { quelle: quelleDerFassung.id, pfad: quelleDerFassung.pfad, status: "materialisiert", fassung: fassung.datei };
+}
+
 export async function fassungen(wurzel: string, argumente: string[]): Promise<number> {
   const modus = parseOptionen(argumente);
   const register = ladeRegister(wurzel);
+  if (modus.materialisieren !== undefined) {
+    const eintrag = materialisiere(wurzel, register, modus.materialisieren);
+    speichereRegister(wurzel, register);
+    console.log(JSON.stringify([eintrag], null, 2));
+    return 0;
+  }
   if (modus.offen) {
     const offen = modus.extern
       ? nichtErfasst(waehleAus(externeDateien(wurzel, register), modus.auswahl, register), register)
