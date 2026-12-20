@@ -88,61 +88,102 @@ function ablagen(repo: string): string[] {
   return register.quellen.find((q) => q.id === "ablage")!.fassungen.map((f) => `${f.datei}:${f.ablage}`);
 }
 
-test("Ende-zu-Ende: nicht erreichbare Referenz-Fassung wird gemeldet, materialisiert und ist danach auszug-/vergleichbar", () => {
-  const { repo, ordner, quelle, alt, neu } = brainMitReferenz();
-
-  // Original vorübergehend nicht erreichbar: pruefen meldet die Referenz-Fassung als nicht auflösbar,
-  // hinweise ebenso, und der Auszug bricht mit dem Hinweis ab.
+test("pruefen sollte eine nicht erreichbare Referenz-Fassung als nicht auflösbar melden", () => {
+  const { repo, ordner } = brainMitReferenz();
+  // Original vorübergehend nicht erreichbar:
   rmSync(join(ordner, "workshop.md"));
+
   const befunde = pruefenBefunde(repo).filter((b) => b.regel === "quellen-pfade");
+
   assert.equal(befunde.length, 1, JSON.stringify(befunde));
   assert.equal(befunde[0].datei, "content/quellen/workshop.md");
   assert.match(befunde[0].meldung, /nicht auflösbar/);
   assert.match(befunde[0].meldung, /--materialisieren/);
+});
+
+test("hinweise sollte eine nicht erreichbare Referenz-Fassung mit herkunft-nicht-aufloesbar melden", () => {
+  const { repo, ordner } = brainMitReferenz();
+  rmSync(join(ordner, "workshop.md"));
+
   const hinweise = hinweiseOf(repo, "herkunft-nicht-aufloesbar");
+
   assert.equal(hinweise.length, 1, JSON.stringify(hinweise));
   assert.match(hinweise[0].meldung, /ablage/);
   assert.match(hinweise[0].meldung, /--materialisieren/);
-  const auszugVorher = brainCli(repo, "auszug", neu);
-  assert.notEqual(auszugVorher.code, 0);
-  assert.match(auszugVorher.stderr, /herkunft-nicht-aufloesbar/);
+});
 
-  // Original wieder erreichbar, dann materialisieren: die Quelle (neueste Fassung) und die ältere
-  // Fassung einzeln per Datei. Die ältere Fassung löst sich nur auf, solange das Original ihren
-  // Stand (ALT) enthält — danach wieder den neuen Stand zurückschreiben.
+test("auszug sollte bei nicht erreichbarem Original mit herkunft-nicht-aufloesbar abbrechen", () => {
+  const { repo, ordner, neu } = brainMitReferenz();
+  rmSync(join(ordner, "workshop.md"));
+
+  const r = brainCli(repo, "auszug", neu);
+
+  assert.notEqual(r.code, 0);
+  assert.match(r.stderr, /herkunft-nicht-aufloesbar/);
+});
+
+test("fassungen --materialisieren sollte die neueste Referenz-Fassung als Kopie nach raw/ ziehen und ablage auf kopie setzen", () => {
+  const { repo, ordner, quelle, alt, neu } = brainMitReferenz();
   writeFileSync(join(ordner, "workshop.md"), NEU);
-  const rNeu = brainCliJson<Eintrag[]>(repo, "fassungen", "--materialisieren", quelle);
-  assert.equal(rNeu.length, 1);
-  assert.equal(rNeu[0].status, "materialisiert");
-  assert.equal(rNeu[0].quelle, quelle);
-  assert.equal(rNeu[0].fassung, neu, "die Fassungs-Datei bleibt — Belege bleiben gültig");
+
+  const r = brainCliJson<Eintrag[]>(repo, "fassungen", "--materialisieren", quelle);
+
+  assert.equal(r.length, 1);
+  assert.equal(r[0].status, "materialisiert");
+  assert.equal(r[0].quelle, quelle);
+  assert.equal(r[0].fassung, neu, "die Fassungs-Datei bleibt — Belege bleiben gültig");
+  assert.equal(lies(repo, neu), NEU, "die Bytes liegen jetzt als Kopie in raw/");
+  assert.deepEqual(ablagen(repo), [`${alt}:referenz`, `${neu}:kopie`]);
+});
+
+test("auszug sollte nach dem Materialisieren auch ohne externes Original die Kopie in raw/ liefern", () => {
+  const { repo, ordner, quelle, neu } = brainMitReferenz();
+  writeFileSync(join(ordner, "workshop.md"), NEU);
+  brainCliJson<Eintrag[]>(repo, "fassungen", "--materialisieren", quelle);
+  rmSync(join(ordner, "workshop.md"));
+
+  const r = brainCli(repo, "auszug", neu);
+
+  assert.equal(r.code, 0, r.stderr);
+  assert.ok(lies(repo, r.stdout.trim()).includes("13.03.2026"));
+});
+
+test("pruefen sollte nach dem Materialisieren auch ohne externes Original keine Befunde melden", () => {
+  const { repo, ordner, quelle } = brainMitReferenz();
+  writeFileSync(join(ordner, "workshop.md"), NEU);
+  brainCliJson<Eintrag[]>(repo, "fassungen", "--materialisieren", quelle);
+  rmSync(join(ordner, "workshop.md"));
+
+  assert.deepEqual(pruefenBefunde(repo), [], "Belege bleiben gültig und prüfbar");
+});
+
+test("vergleich sollte nach dem Materialisieren beider Fassungen auch ohne externes Original beide Stände vergleichen", () => {
+  const { repo, ordner, quelle, alt, neu } = brainMitReferenz();
+  // Beide Referenz-Fassungen materialisieren: die ältere löst sich nur auf, solange das Original ihren Stand (ALT) enthält.
+  writeFileSync(join(ordner, "workshop.md"), NEU);
+  brainCliJson<Eintrag[]>(repo, "fassungen", "--materialisieren", quelle);
   writeFileSync(join(ordner, "workshop.md"), ALT);
   const rAlt = brainCliJson<Eintrag[]>(repo, "fassungen", "--materialisieren", alt);
-  assert.equal(rAlt[0].status, "materialisiert");
-  assert.equal(rAlt[0].fassung, alt);
   writeFileSync(join(ordner, "workshop.md"), NEU);
-  assert.equal(lies(repo, neu), NEU, "die Bytes liegen jetzt als Kopie in raw/");
-  assert.equal(lies(repo, alt), ALT);
-  assert.deepEqual(ablagen(repo), [`${alt}:kopie`, `${neu}:kopie`]);
-
-  // Selbst ohne externes Original bleiben Belege gültig und Auszug/Vergleich funktionieren.
   rmSync(join(ordner, "workshop.md"));
-  assert.deepEqual(pruefenBefunde(repo), [], "Belege bleiben gültig und prüfbar");
-  const auszugNachher = brainCli(repo, "auszug", neu);
-  assert.equal(auszugNachher.code, 0, auszugNachher.stderr);
-  assert.ok(lies(repo, auszugNachher.stdout.trim()).includes("13.03.2026"));
+
   const vergleich = brainCliJson<{ stellen: { status: string; hinzugefuegt: string[] }[] }>(
     repo,
     "vergleich",
     alt,
     neu,
   );
+
+  assert.equal(rAlt[0].status, "materialisiert");
+  assert.equal(rAlt[0].fassung, alt);
+  assert.equal(lies(repo, alt), ALT);
+  assert.deepEqual(ablagen(repo), [`${alt}:kopie`, `${neu}:kopie`]);
   const geaendert = vergleich.stellen.find((s) => s.status === "geändert");
   assert.ok(geaendert, JSON.stringify(vergleich.stellen));
   assert.deepEqual(geaendert.hinzugefuegt, ["Der Workshop fand am 13.03.2026 statt."]);
 });
 
-test("--materialisieren <fassung> materialisiert genau die benannte Fassung, nicht die neueste", () => {
+test("fassungen --materialisieren sollte genau die benannte Fassung materialisieren, nicht die neueste", () => {
   const { repo, ordner, alt, neu } = brainMitReferenz();
   // Die ältere Fassung ist nur auflösbar, solange das Original ihren Stand (ALT) enthält.
   writeFileSync(join(ordner, "workshop.md"), ALT);
@@ -156,7 +197,7 @@ test("--materialisieren <fassung> materialisiert genau die benannte Fassung, nic
   assert.equal(gibtEs(repo, neu), false);
 });
 
-test("pruefen: erreichbare Referenz-Fassung in sources ist kein Befund (kein False Positive im Referenz-Modus)", () => {
+test("pruefen sollte eine erreichbare Referenz-Fassung in sources nicht als Befund melden (kein False Positive im Referenz-Modus)", () => {
   const { repo, alt } = brainMitReferenz();
 
   // Die belegte neueste Fassung ist über das externe Original auflösbar: kein Befund in pruefen.
@@ -174,7 +215,7 @@ test("pruefen: erreichbare Referenz-Fassung in sources ist kein Befund (kein Fal
   );
 });
 
-test("--materialisieren mit unbekannter ID bricht ab, ohne etwas zu ändern", () => {
+test("fassungen --materialisieren sollte mit unbekannter ID abbrechen, ohne etwas zu ändern", () => {
   const { repo } = brainMitReferenz();
   const vorher = lies(repo, "raw/quellenregister.json");
 
@@ -186,7 +227,7 @@ test("--materialisieren mit unbekannter ID bricht ab, ohne etwas zu ändern", ()
   assert.equal(lies(repo, "raw/quellenregister.json"), vorher);
 });
 
-test("--materialisieren einer Quelle, deren neueste Fassung schon Kopie ist, bricht ab", () => {
+test("fassungen --materialisieren sollte bei einer Quelle, deren neueste Fassung schon Kopie ist, abbrechen", () => {
   const { repo, ordner, quelle, neu } = brainMitReferenz();
   writeFileSync(join(ordner, "workshop.md"), NEU);
   const r = brainCli(repo, "fassungen", "--materialisieren", quelle);
@@ -199,7 +240,7 @@ test("--materialisieren einer Quelle, deren neueste Fassung schon Kopie ist, bri
   assert.match(danach.stderr, /Kopie/);
 });
 
-test("--materialisieren bei nicht erreichbarem Original bricht mit herkunft-nicht-aufloesbar ab und ändert nichts", () => {
+test("fassungen --materialisieren sollte bei nicht erreichbarem Original mit herkunft-nicht-aufloesbar abbrechen und nichts ändern", () => {
   const { repo, ordner, neu } = brainMitReferenz();
   rmSync(join(ordner, "workshop.md"));
   const vorher = lies(repo, "raw/quellenregister.json");
@@ -212,7 +253,7 @@ test("--materialisieren bei nicht erreichbarem Original bricht mit herkunft-nich
   assert.equal(gibtEs(repo, neu), false, "keine Bytes in raw/");
 });
 
-test("--materialisieren einer Fassung, deren Original sich inzwischen geändert hat, bricht mit Prüfsummen-Hinweis ab", () => {
+test("fassungen --materialisieren sollte bei inzwischen geändertem Original mit Prüfsummen-Hinweis abbrechen", () => {
   const { repo, ordner, alt } = brainMitReferenz();
   // Das Original enthält inzwischen NEU; die ältere Fassung erwartet ALT → nicht auflösbar.
   writeFileSync(join(ordner, "workshop.md"), NEU);
@@ -225,7 +266,7 @@ test("--materialisieren einer Fassung, deren Original sich inzwischen geändert 
   assert.equal(gibtEs(repo, alt), false, "keine Bytes in raw/");
 });
 
-test("--materialisieren ohne Wert oder mit anderen Schaltern bricht ab", () => {
+test("fassungen --materialisieren sollte ohne Wert oder mit anderen Schaltern abbrechen", () => {
   const { repo, quelle } = brainMitReferenz();
 
   const ohneWert = brainCli(repo, "fassungen", "--materialisieren");

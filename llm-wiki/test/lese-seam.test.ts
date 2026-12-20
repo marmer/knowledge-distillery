@@ -72,7 +72,7 @@ function lade(repo: string): Register {
   return JSON.parse(lies(repo, "raw/quellenregister.json")) as Register;
 }
 
-test("Kopie: liesFassung liest die Bytes aus raw/, herkunft „kopie“", () => {
+test("liesFassung sollte die Bytes einer als Kopie abgelegten Fassung aus raw/ lesen und herkunft „kopie“ melden", () => {
   const { quelle, fassung, repo } = kopieQuelle(ALT);
 
   const { inhalt, herkunft } = liesFassung(repo, lade(repo), fassung);
@@ -83,7 +83,7 @@ test("Kopie: liesFassung liest die Bytes aus raw/, herkunft „kopie“", () => 
   assert.equal(quelle.id, "buch");
 });
 
-test("Kopie: Datei in raw/ fehlt → Abbruch, nicht erreichbar", () => {
+test("liesFassung sollte bei fehlender Kopie in raw/ abbrechen und istFassungErreichbar sollte false liefern", () => {
   const { fassung, repo } = kopieQuelle(ALT);
   const register = lade(repo);
   // Kopie entfernen, Register bleibt:
@@ -96,7 +96,7 @@ test("Kopie: Datei in raw/ fehlt → Abbruch, nicht erreichbar", () => {
   );
 });
 
-test("Extern (Ordner-Eintrag): Bytes nur extern → aufgelöst und verifiziert, herkunft „extern“", () => {
+test("liesFassung sollte Bytes, die nur extern liegen, über den Ordner-Eintrag auflösen, verifizieren und herkunft „extern“ melden", () => {
   const ordner = externerOrdner({ "unter/notiz.md": ALT });
   const { quelle, fassung } = externeQuelle("unter/notiz.md", ALT);
   const repo = neuesRepo({ ".local/externe-quellen.txt": `ablage ${ordner}\n` });
@@ -109,7 +109,7 @@ test("Extern (Ordner-Eintrag): Bytes nur extern → aufgelöst und verifiziert, 
   assert.equal(istFassungErreichbar(repo, lade(repo), fassung), true);
 });
 
-test("Extern (Datei-Eintrag extern:<name>): Auflösung über die eingetragene Datei", () => {
+test("liesFassung sollte bei einem Datei-Eintrag extern:<name> über die eingetragene Datei auflösen", () => {
   const ordner = externerOrdner({ "notiz.md": NEU });
   const datei = join(ordner, "notiz.md");
   const summe = pruefsumme(NEU);
@@ -129,7 +129,7 @@ test("Extern (Datei-Eintrag extern:<name>): Auflösung über die eingetragene Da
   assert.equal(herkunft, "extern");
 });
 
-test("Extern: Name nicht in externe-quellen.txt → Abbruch mit Hinweis herkunft-nicht-aufloesbar", () => {
+test("liesFassung sollte bei einem Namen, der nicht in externe-quellen.txt steht, mit herkunft-nicht-aufloesbar abbrechen", () => {
   const ordner = externerOrdner({ "notiz.md": ALT });
   const { quelle, fassung } = externeQuelle("notiz.md", ALT);
   const repo = neuesRepo({}); // kein .local/externe-quellen.txt
@@ -146,7 +146,7 @@ test("Extern: Name nicht in externe-quellen.txt → Abbruch mit Hinweis herkunft
   );
 });
 
-test("Extern: Original fehlt → Abbruch mit Hinweis herkunft-nicht-aufloesbar, nicht erreichbar", () => {
+test("liesFassung sollte bei fehlendem Original mit herkunft-nicht-aufloesbar abbrechen und istFassungErreichbar sollte false liefern", () => {
   const ordner = externerOrdner({ "notiz.md": ALT });
   const { quelle, fassung } = externeQuelle("notiz.md", ALT);
   const repo = neuesRepo({ ".local/externe-quellen.txt": `ablage ${join(ordner, "fehlt.md")}\n` });
@@ -159,7 +159,7 @@ test("Extern: Original fehlt → Abbruch mit Hinweis herkunft-nicht-aufloesbar, 
   );
 });
 
-test("Extern: Prüfsumme weicht ab → Abbruch mit Hinweis herkunft-nicht-aufloesbar, nicht erreichbar", () => {
+test("liesFassung sollte bei abweichender Prüfsumme mit herkunft-nicht-aufloesbar abbrechen und istFassungErreichbar sollte false liefern", () => {
   const ordner = externerOrdner({ "notiz.md": ALT });
   const { quelle, fassung } = externeQuelle("notiz.md", ALT);
   const repo = neuesRepo({ ".local/externe-quellen.txt": `ablage ${ordner}\n` });
@@ -176,7 +176,7 @@ test("Extern: Prüfsumme weicht ab → Abbruch mit Hinweis herkunft-nicht-aufloe
   );
 });
 
-test("Referenz ohne extern:…-Pfad (Herkunft unbekannt) → Abbruch, nicht erreichbar", () => {
+test("liesFassung sollte eine Referenz-Fassung ohne extern:…-Pfad abbrechen und istFassungErreichbar sollte false liefern", () => {
   const { quelle, fassung, repo } = kopieQuelle(ALT);
   const register = lade(repo);
   register.quellen[0].fassungen[0].ablage = "referenz"; // Bytes sollen extern liegen, sind es aber nicht
@@ -242,7 +242,7 @@ function externOnlyBrain(): { repo: string; ordner: string; alt: Fassung; neu: F
   return { repo, ordner, alt, neu };
 }
 
-test("Ende-zu-Ende: Auszug der nur extern liegenden newest Fassung funktioniert", () => {
+test("auszug sollte die nur extern liegende neueste Fassung über den Lese-Seam auflösen", () => {
   const { repo, neu } = externOnlyBrain();
 
   const r = brainCli(repo, "auszug", neu.datei);
@@ -252,7 +252,7 @@ test("Ende-zu-Ende: Auszug der nur extern liegenden newest Fassung funktioniert"
   assert.ok(auszug.includes("13.03.2026"), auszug);
 });
 
-test("Ende-zu-Ende: Vergleich zwischen Kopie (alt) und nur extern liegender Fassung (neu)", () => {
+test("vergleich sollte eine Kopie (alter Stand) mit einer nur extern liegenden Fassung (neuer Stand) vergleichen", () => {
   const { repo, alt, neu } = externOnlyBrain();
 
   const ergebnis = brainCliJson<{
@@ -270,7 +270,7 @@ test("Ende-zu-Ende: Vergleich zwischen Kopie (alt) und nur extern liegender Fass
   assert.deepEqual(geaendert.hinzugefuegt, ["Der Workshop fand am 13.03.2026 statt."]);
 });
 
-test("Ende-zu-Ende: Transkription einer nur extern liegenden Bild-Fassung", () => {
+test("transkription sollte eine nur extern liegende Bild-Fassung über den Lese-Seam auflösen", () => {
   const ordner = externerOrdner({ "flipchart.png": png() });
   const repo = neuesRepo({ ".local/externe-quellen.txt": `ablage ${ordner}\n` });
   const summe = pruefsumme(png());
@@ -295,7 +295,7 @@ test("Ende-zu-Ende: Transkription einer nur extern liegenden Bild-Fassung", () =
   assert.ok(auszug.includes("Das Flipchart zeigt drei Ziele."), auszug);
 });
 
-test("Ende-zu-Ende: abweichende externe Fassung bricht Auszug mit klarem Hinweis ab (kein stilles Ergebnis)", () => {
+test("auszug sollte bei einer abweichenden externen Fassung mit herkunft-nicht-aufloesbar abbrechen statt ein stilles Ergebnis zu liefern", () => {
   const { repo, ordner, neu } = externOnlyBrain();
   writeFileSync(join(ordner, "workshop.md"), "heimlich geändert\n");
 
@@ -306,7 +306,7 @@ test("Ende-zu-Ende: abweichende externe Fassung bricht Auszug mit klarem Hinweis
   assert.match(r.stderr, /Prüfsumme/i);
 });
 
-test("Ende-zu-Ende: nicht erreichbare alte externe Fassung bricht Vergleich ab", () => {
+test("vergleich sollte bei einer nicht erreichbaren alten externen Fassung mit herkunft-nicht-aufloesbar abbrechen", () => {
   const { repo, ordner, alt, neu } = externOnlyBrain();
   // Alten Stand ebenfalls extern referenzieren; das Original hat sich aber weiter geändert:
   const register = lade(repo);

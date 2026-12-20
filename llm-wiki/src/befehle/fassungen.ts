@@ -16,28 +16,17 @@
 // für Fassungen, deren externes Original derzeit nicht erreichbar ist, deren Belege aber gerettet
 // werden sollen (kein Auto-Copy; Spec #195, Ticket #199). Die Fassungs-Datei ändert sich nicht,
 // Belege bleiben gültig.
-import {
-  closeSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  readSync,
-  readdirSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname, extname } from "node:path";
+import { closeSync, openSync, readFileSync, readSync, readdirSync, unlinkSync } from "node:fs";
+import { extname } from "node:path";
 import { Abbruch } from "../abbruch.ts";
-import { legeFassungAb } from "../quellen/ablage.ts";
+import { legeFassungAb, materialisiereFassung } from "../quellen/ablage.ts";
 import { type ExterneDatei, externeDateien, waehleAus } from "../quellen/extern.ts";
 import { istFassungErreichbar, liesFassung } from "../quellen/fassung.ts";
 import { type Kandidat, kandidatAusExtern, kandidatAusRaw } from "../quellen/kandidat.ts";
 import {
   type Ablage,
-  type Fassung,
   type Quelle,
   type Register,
-  ablageDer,
   kennungAusText,
   istExtern,
   ladeRegister,
@@ -236,54 +225,18 @@ function pruefeKombination(modus: Modus): void {
 /** Zustand eines Laufs. `abweichend`: lose Kopien mit nicht erfasstem Stand, deren Original gefunden wurde. */
 type Lauf = { wurzel: string; register: Register; modus: Modus; abweichend: Set<string> };
 
-/**
- * Materialisiert eine einzelne als Referenz erfasste Fassung (Ticket #199): `id` ist die Quellen-ID
- * (dann die neueste Fassung) oder die Fassungs-Datei. Die Bytes kommen über den Lese-Seam vom
- * externen Original (Prüfsumme verifiziert) und landen als Kopie bei der Fassungs-Datei in raw/;
- * ablage wird auf „kopie“ gesetzt. Die Fassungs-Datei ändert sich nicht, Belege bleiben gültig.
- * Ist das Original derzeit nicht erreichbar, bricht der Lese-Seam mit herkunft-nicht-aufloesbar ab.
- */
-function materialisiere(wurzel: string, register: Register, id: string): Eintrag {
-  const quelle = register.quellen.find((q) => q.id === id);
-  const fassung: Fassung | undefined = quelle
-    ? letzteFassung(quelle)
-    : register.quellen.flatMap((q) => q.fassungen).find((f) => f.datei === id);
-  const quelleDerFassung = quelle ?? register.quellen.find((q) => q.fassungen.includes(fassung as Fassung));
-  if (!quelleDerFassung || !fassung) {
-    throw new Abbruch(`Keine Quelle oder Fassung „${id}“ im Quellenregister.`, 2);
-  }
-  const ablage = ablageDer(fassung);
-  if (ablage === "kopie") {
-    throw new Abbruch(
-      `Die neueste Fassung von Quelle „${quelleDerFassung.id}“ (${fassung.datei}) liegt schon als Kopie in raw/; nichts zu materialisieren.`,
-      2,
-    );
-  }
-  if (ablage !== "referenz") {
-    throw new Abbruch(
-      `Die Fassung ${fassung.datei} ist als „${ablage}“ abgelegt; materialisieren kann nur Referenz-Fassungen als Kopie nach raw/ ziehen.`,
-      2,
-    );
-  }
-  // Bytes über den Lese-Seam: nur erreichbar, wenn das externe Original lesbar ist und die Prüfsumme passt.
-  const inhalt = liesFassung(wurzel, register, fassung).inhalt;
-  if (pruefsumme(inhalt) !== fassung.pruefsumme) {
-    throw new Abbruch(`Prüfsumme der Fassung ${fassung.datei} weicht ab; nichts wird abgelegt.`, 1);
-  }
-  const ziel = absolut(wurzel, fassung.datei);
-  mkdirSync(dirname(ziel), { recursive: true });
-  writeFileSync(ziel, inhalt);
-  fassung.ablage = "kopie";
-  return { quelle: quelleDerFassung.id, pfad: quelleDerFassung.pfad, status: "materialisiert", fassung: fassung.datei };
-}
-
 export async function fassungen(wurzel: string, argumente: string[]): Promise<number> {
   const modus = parseOptionen(argumente);
   const register = ladeRegister(wurzel);
   if (modus.materialisieren !== undefined) {
-    const eintrag = materialisiere(wurzel, register, modus.materialisieren);
-    speichereRegister(wurzel, register);
-    console.log(JSON.stringify([eintrag], null, 2));
+    const { quelle, fassung } = materialisiereFassung(wurzel, register, modus.materialisieren);
+    console.log(
+      JSON.stringify(
+        [{ quelle: quelle.id, pfad: quelle.pfad, status: "materialisiert", fassung: fassung.datei }],
+        null,
+        2,
+      ),
+    );
     return 0;
   }
   if (modus.offen) {
@@ -299,7 +252,8 @@ export async function fassungen(wurzel: string, argumente: string[]): Promise<nu
     const eintrag = await pruefe(lauf, kandidat);
     if (eintrag) ergebnis.push(eintrag);
   }
-  speichereRegister(wurzel, register);
+  const ablehnung = speichereRegister(wurzel, register);
+  if (ablehnung) throw new Abbruch(ablehnung.grund, 1);
   console.log(JSON.stringify(ergebnis, null, 2));
   return 0;
 }

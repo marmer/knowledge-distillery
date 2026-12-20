@@ -32,22 +32,34 @@ export type Quelle = {
 
 export type Register = { quellen: Quelle[] };
 
+/** Warum das Speichern des Registers abgelehnt wird: `art` ist maschinenlesbar, `grund` der Meldungstext für Menschen. */
+export type Ablehnung = { art: "ungueltiger-locator"; grund: string };
+
 export function ladeRegister(wurzel: string): Register {
   const datei = absolut(wurzel, QUELLENREGISTER);
   if (!existsSync(datei)) return { quellen: [] };
   return JSON.parse(readFileSync(datei, "utf8")) as Register;
 }
 
-export function speichereRegister(wurzel: string, register: Register): void {
+/**
+ * Speichert das Register (Quellen aufsteigend nach id). Ein ungültiger locator (vom Menschen
+ * editierbare Registerdaten) ist ein erwartbarer Fehler und wird als Ablehnung zurückgegeben,
+ * statt zu werfen; ohne Ablehnung ist gespeichert (undefined).
+ */
+export function speichereRegister(wurzel: string, register: Register): Ablehnung | undefined {
   for (const quelle of register.quellen) {
     if (quelle.locator !== undefined && !istZulaessigerLocator(quelle.locator)) {
-      throw new Error(
-        `Ungültiger locator für Quelle „${quelle.id}“: „${quelle.locator}“ — nur URL, DOI, ISBN oder relativer Pfad ab Nextcloud-Root, keine absoluten lokalen Pfade (Spec #195)`,
-      );
+      return {
+        art: "ungueltiger-locator",
+        grund:
+          `Ungültiger locator für Quelle „${quelle.id}“: „${quelle.locator}“ — nur URL, DOI, ISBN oder relativer ` +
+          `Pfad ab Nextcloud-Root, keine absoluten lokalen Pfade (Spec #195)`,
+      };
     }
   }
   register.quellen.sort((a, b) => a.id.localeCompare(b.id));
   writeFileSync(absolut(wurzel, QUELLENREGISTER), JSON.stringify(register, null, 2) + "\n");
+  return undefined;
 }
 
 /** Ablage einer Fassung; ein älterer Eintrag ohne das Feld ist eine kopie (Spec #195). */

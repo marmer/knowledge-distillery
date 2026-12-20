@@ -8,20 +8,24 @@
 // (ablage:<modus>), ein CLI-Override pro Lauf überschreibt ihn. fassung.datei bleibt der stabile
 // Identifikator (Belege zeigen darauf), auch wenn keine Kopie in raw/ existiert.
 import { mkdirSync, writeFileSync } from "node:fs";
-import { extname } from "node:path";
+import { dirname, extname } from "node:path";
 import { Abbruch } from "../abbruch.ts";
 import { adapterFuer, transkriptionsDatei } from "../auszug/adapter.ts";
 import { EXCEL_ZEILEN_STANDARD } from "../wiki/excel-zeilen.ts";
 import { FASSUNGEN, absolut } from "../wurzel.ts";
 import { ladeEintraege } from "./extern.ts";
+import { liesFassung } from "./fassung.ts";
 import {
   type Ablage,
   type Fassung,
   type Quelle,
   type Register,
+  ablageDer,
   externerName,
   istExtern,
+  letzteFassung,
   pruefsumme,
+  speichereRegister,
 } from "./register.ts";
 
 /**
@@ -77,6 +81,54 @@ export function standardModus(wurzel: string, pfad: string): Ablage {
 function schreibeDatei(wurzel: string, quelleId: string, datei: string, inhalt: Buffer | string): void {
   mkdirSync(absolut(wurzel, `${FASSUNGEN}/${quelleId}`), { recursive: true });
   writeFileSync(absolut(wurzel, datei), inhalt);
+}
+
+/**
+ * Materialisiert eine einzelne als Referenz erfasste Fassung (Ticket #199): `id` ist die Quellen-ID
+ * (dann die neueste Fassung) oder die Fassungs-Datei. Die Bytes kommen über den Lese-Seam vom
+ * externen Original (Prüfsumme verifiziert) und landen als Kopie bei der Fassungs-Datei in raw/;
+ * ablage wird auf „kopie“ gesetzt und das Register gespeichert. Die Fassungs-Datei ändert sich
+ * nicht, Belege bleiben gültig. Ist das Original derzeit nicht erreichbar, bricht der Lese-Seam
+ * mit herkunft-nicht-aufloesbar ab; die übrigen erwartbaren Fehler werfen Abbruch (Abbruch des Befehls).
+ */
+export function materialisiereFassung(
+  wurzel: string,
+  register: Register,
+  id: string,
+): { quelle: Quelle; fassung: Fassung } {
+  const quelle = register.quellen.find((q) => q.id === id);
+  const fassung: Fassung | undefined = quelle
+    ? letzteFassung(quelle)
+    : register.quellen.flatMap((q) => q.fassungen).find((f) => f.datei === id);
+  const quelleDerFassung = quelle ?? register.quellen.find((q) => q.fassungen.includes(fassung as Fassung));
+  if (!quelleDerFassung || !fassung) {
+    throw new Abbruch(`Keine Quelle oder Fassung „${id}“ im Quellenregister.`, 2);
+  }
+  const ablage = ablageDer(fassung);
+  if (ablage === "kopie") {
+    throw new Abbruch(
+      `Die neueste Fassung von Quelle „${quelleDerFassung.id}“ (${fassung.datei}) liegt schon als Kopie in raw/; nichts zu materialisieren.`,
+      2,
+    );
+  }
+  if (ablage !== "referenz") {
+    throw new Abbruch(
+      `Die Fassung ${fassung.datei} ist als „${ablage}“ abgelegt; materialisieren kann nur Referenz-Fassungen als Kopie nach raw/ ziehen.`,
+      2,
+    );
+  }
+  // Bytes über den Lese-Seam: nur erreichbar, wenn das externe Original lesbar ist und die Prüfsumme passt.
+  const inhalt = liesFassung(wurzel, register, fassung).inhalt;
+  if (pruefsumme(inhalt) !== fassung.pruefsumme) {
+    throw new Abbruch(`Prüfsumme der Fassung ${fassung.datei} weicht ab; nichts wird abgelegt.`, 1);
+  }
+  const ziel = absolut(wurzel, fassung.datei);
+  mkdirSync(dirname(ziel), { recursive: true });
+  writeFileSync(ziel, inhalt);
+  fassung.ablage = "kopie";
+  const ablehnung = speichereRegister(wurzel, register);
+  if (ablehnung) throw new Abbruch(ablehnung.grund, 1);
+  return { quelle: quelleDerFassung, fassung };
 }
 
 /** Extrahierter Inhalt einer Fassung als Markdown, über denselben Adapter wie der Auszug. */

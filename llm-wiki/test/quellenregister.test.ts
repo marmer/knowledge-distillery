@@ -103,7 +103,7 @@ test("register sollte absolute lokale Pfade und Ausreißer nicht als locator zul
   }
 });
 
-test("register sollte beim Speichern einen ungültigen locator ablehnen und nichts schreiben", () => {
+test("register sollte beim Speichern einen ungültigen locator als Ablehnung mit art und grund melden und nichts schreiben", () => {
   const repo = neuesRepo();
   const register: Register = {
     quellen: [
@@ -111,6 +111,9 @@ test("register sollte beim Speichern einen ungültigen locator ablehnen und nich
     ],
   };
 
-  assert.throws(() => speichereRegister(repo, register), /locator.*geheime-quelle/);
+  const ablehnung = speichereRegister(repo, register);
+
+  assert.equal(ablehnung?.art, "ungueltiger-locator");
+  assert.match(ablehnung?.grund ?? "", /locator.*geheime-quelle/);
   assert.equal(gibtEs(repo, "raw/quellenregister.json"), false);
 });
