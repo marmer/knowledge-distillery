@@ -36,6 +36,10 @@ _Avoid_: Speicherort, Modus (allein)
 Portabler Verweis auf das Original einer **Quelle** im Quellenregister — URL, DOI, ISBN oder relativer Pfad ab Nextcloud-Root; absolute lokale Pfade sind nicht erlaubt, damit das Repo portabel bleibt.
 _Avoid_: Pfad, Adresse, Link (allein)
 
+**Lese-Seam**:
+Die eine Nahtstelle, über die Fassungs-Bytes gelesen werden (`liesFassung`/`istFassungErreichbar`): je nach **Ablage** als Kopie aus `raw/` oder on-demand vom externen Original (per Prüfsumme verifiziert); keine Byte-Call-Site liest am Ablageort vorbei.
+_Avoid_: Direktzugriff, datei lesen
+
 **Format-Paket**:
 Mehrere Dateien desselben Werks in verschiedenen Formaten (etwa EPUB und PDF), die die **Kuratierenden** lokal zusammenfassen: Eine **Hauptdatei** steht für das Werk, jede weitere Datei ist eine **Variante**. Nur die am besten lesbare Datei ist **Quelle**; die übrigen werden nie als eigene Quelle erfasst. Nicht zu verwechseln mit dem **Paket** (Menge von Quellen eines Ingest-Laufs).
 _Avoid_: Paket (allein), Formatgruppe

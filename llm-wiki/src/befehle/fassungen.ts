@@ -9,7 +9,6 @@
 // unter raw/fassungen/, die lose Datei entfällt; --offen ohne --extern listet sie lesend (#386).
 import {
   closeSync,
-  existsSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -21,6 +20,7 @@ import {
 import { extname } from "node:path";
 import { Abbruch } from "../abbruch.ts";
 import { type ExterneDatei, externeDateien, waehleAus } from "../quellen/extern.ts";
+import { istFassungErreichbar, liesFassung } from "../quellen/fassung.ts";
 import { type Kandidat, kandidatAusExtern, kandidatAusRaw } from "../quellen/kandidat.ts";
 import {
   type Quelle,
@@ -201,8 +201,9 @@ function* erfassteLoseKandidaten({ wurzel, register }: Lauf, lose: string[]): Ge
   for (const quelle of register.quellen) {
     const fassung = letzteFassung(quelle);
     if (!fassung || istExtern(quelle.pfad) || lose.includes(quelle.pfad)) continue;
-    const quelldatei = absolut(wurzel, fassung.datei);
-    if (existsSync(quelldatei)) yield { ...kandidatAusRaw(wurzel, quelle.pfad), quelldatei };
+    // Erreichbarkeit über den Lese-Seam: Kopie in raw/ oder externes Original (Spec #195).
+    if (!istFassungErreichbar(wurzel, register, fassung)) continue;
+    yield { ...kandidatAusRaw(wurzel, quelle.pfad), quelldatei: absolut(wurzel, fassung.datei), fassung };
   }
 }
 
@@ -213,12 +214,15 @@ function eintrag(kandidat: Kandidat, quelle: string, befund: Befund): Eintrag {
 
 /** Prüft eine Datei gegen das Register und erfasst sie bei Bedarf; undefined, wenn nichts zu melden ist. */
 function pruefe(lauf: Lauf, kandidat: Kandidat): Eintrag | undefined {
-  const { register, modus } = lauf;
+  const { wurzel, register, modus } = lauf;
   const quelle = register.quellen.find((q) => q.pfad === kandidat.pfad);
   // Externe Dateien können unlesbar sein (z. B. nur in der Cloud liegende Platzhalter): melden, weiter.
+  // Fassungs-Bytes liest der Lese-Seam (Kopie oder externes Original, Spec #195).
   let inhalt: Buffer;
   try {
-    inhalt = readFileSync(kandidat.quelldatei);
+    inhalt = kandidat.fassung
+      ? liesFassung(wurzel, register, kandidat.fassung).inhalt
+      : readFileSync(kandidat.quelldatei);
   } catch (error) {
     if (!kandidat.herkunft) throw error;
     return eintrag(kandidat, quelle?.id ?? "", { status: "unlesbar", fehler: (error as Error).message });

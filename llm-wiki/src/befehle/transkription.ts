@@ -2,8 +2,8 @@
 // geschrieben hat (bei Folien und PDF-Seiten je Stelle, mit Marken `[Stelle: Folie 3]`), versioniert neben der
 // Fassung ab (raw/fassungen/<quelle>/<prüfsumme12>.transkription.md).
 // Danach enthält der Auszug der Fassung den Text, und Belege auf das Bild sind prüfbar.
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { extname } from "node:path";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, extname } from "node:path";
 import { Abbruch } from "../abbruch.ts";
 import { adapterFuer, transkriptionsDatei } from "../auszug/adapter.ts";
 import { erzeugeAuszug } from "../auszug/erzeugen.ts";
@@ -29,6 +29,8 @@ export async function transkription(wurzel: string, argumente: string[]): Promis
 
   const ablage = absolut(wurzel, transkriptionsDatei(fassung.datei));
   const vorher = existsSync(ablage) ? readFileSync(ablage, "utf8") : null;
+  // Liegen die Fassungs-Bytes nur extern, existiert der Ordner der Fassung in raw/ nicht (Spec #195):
+  mkdirSync(dirname(ablage), { recursive: true });
   writeFileSync(ablage, text);
   try {
     console.log(await erzeugeAuszug(wurzel, quelle.id, fassung.datei));

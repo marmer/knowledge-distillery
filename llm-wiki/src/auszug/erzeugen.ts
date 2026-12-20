@@ -6,6 +6,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, extname } from "node:path";
 import { Abbruch } from "../abbruch.ts";
 import { adapterFuer, hinweisFuer, transkriptionsDatei } from "./adapter.ts";
+import { liesFassung } from "../quellen/fassung.ts";
+import { ladeRegister } from "../quellen/register.ts";
 import { excelZeilen } from "../wiki/excel-zeilen.ts";
 import { ladeSeiten } from "../wiki/seiten.ts";
 import { AUSZUEGE, absolut } from "../wurzel.ts";
@@ -40,7 +42,12 @@ export async function erzeugeAuszug(
   ) {
     const ablage = transkriptionsDatei(datei);
     const transkription = existsSync(absolut(wurzel, ablage)) ? readFileSync(absolut(wurzel, ablage), "utf8") : null;
-    const rohdaten = readFileSync(absolut(wurzel, datei));
+    // Fassungs-Bytes nur über den Lese-Seam (Kopie aus raw/ oder externes Original, Spec #195):
+    const register = ladeRegister(wurzel);
+    const fassung = register.quellen.find((q) => q.id === quelle)?.fassungen.find((f) => f.datei === datei);
+    if (!fassung)
+      throw new Abbruch(`Unbekannte Fassung: ${datei} (Quelle ${quelle}). Zuerst ./brain fassungen aufrufen.`);
+    const rohdaten = liesFassung(wurzel, register, fassung).inhalt;
     const text = await adapter.auszug(rohdaten, {
       datei,
       transkriptionsDatei: ablage,

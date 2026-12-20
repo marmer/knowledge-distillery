@@ -2,7 +2,8 @@
 // gemeinsame Ermittlung für `./brain hinweise` und die Direktmeldung von `./brain auszug`.
 import { existsSync, readFileSync } from "node:fs";
 import { extname } from "node:path";
-import type { Fassung } from "../quellen/register.ts";
+import { istFassungErreichbar, liesFassung } from "../quellen/fassung.ts";
+import { type Fassung, ladeRegister } from "../quellen/register.ts";
 import { adapterFuer, transkriptionsDatei } from "./adapter.ts";
 import { zerlegeTranskription } from "./stellentranskription.ts";
 import { absolut } from "../wurzel.ts";
@@ -20,10 +21,14 @@ export type Bildlastig = {
 export async function bildlastigOffen(wurzel: string, fassung: Fassung): Promise<Bildlastig | null> {
   const adapter = adapterFuer(extname(fassung.datei));
   const art = adapter?.transkriptionJeStelle;
-  if (!adapter?.bildlastig || !art || !existsSync(absolut(wurzel, fassung.datei))) return null;
+  if (!adapter?.bildlastig || !art) return null;
+  // Fassungs-Bytes nur über den Lese-Seam (Spec #195); nicht erreichbare Fassungen meldet `auszug`.
+  const register = ladeRegister(wurzel);
+  if (!istFassungErreichbar(wurzel, register, fassung)) return null;
+  const rohdaten = liesFassung(wurzel, register, fassung).inhalt;
   let nummern: number[];
   try {
-    nummern = await adapter.bildlastig(readFileSync(absolut(wurzel, fassung.datei)));
+    nummern = await adapter.bildlastig(rohdaten);
   } catch {
     return null; // unlesbare Dateien meldet `auszug`, nicht dieser Hinweis
   }
