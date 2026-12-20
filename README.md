@@ -80,6 +80,16 @@ Das **Portal** startet `./startBrainUI.sh` ohne Argument als ein Container (Port
 docker compose -f brain-ui/compose.yaml up --force-recreate
 ```
 
+#### Bedarfsorientierte Transformer in der Engine-Default-Konfiguration
+
+`brain-ui/quartz.config.yaml` schaltet teure Quartz-Transformer und Indizes nach dem tatsächlichen Bedarf ab (Spec #189 Hebel 4, Ticket #188; Recherche: `.scratch/quartz5-performance.md` Abschnitt 3). Bedarf geprüft gegen das Brain `global-knowledge` (1837 Seiten, Stand 2026-12-19):
+
+- **Syntax-Highlighting bleibt an**: Code kommt im Wiki vor (Inline-Code in 378 Dateien; Codeblöcke sind jederzeit erwartbar).
+- **LaTeX (KaTeX) ist aus**: keine Formeln im Wiki — die einzigen `$`-Paare sind Währungsbeträge und `$$.Task.Token` in Inline-Code, keine Mathematik.
+- **RSS und Sitemap sind aus** (`contentIndex.enableRSS/enableSiteMap: false`): das Wiki läuft lokal auf `localhost`, kein Konsument liest `rss.xml`/`sitemap.xml`.
+
+Per Brain lassen sich `configuration`-Werte weiterhin über `oberflaeche.styling` in der `brain-konfig.json` überschreiben (z. B. `contentIndex: {enableRSS: true}`); Plugin-Einträge (an/aus) kommen nur aus der Engine-Default-Datei. Build-Zeit-Evidence (Kaltstart global-knowledge) steht im PR-Body des Tickets.
+
 ### Mit dem Agenten arbeiten
 
 Die Abläufe sind Skills; man ruft sie im Agenten beim Namen auf (z. B. „Ingest starten“ oder `/brain-ingest`).
