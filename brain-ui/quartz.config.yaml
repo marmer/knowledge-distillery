@@ -11,6 +11,14 @@ configuration:
   analytics: null
   links:
     markdownLinkResolution: absolute
+  # Sitemap und RSS kosten pro Build einen eigenen Emitter-Lauf und haben im
+  # lokalen Wiki keine Konsumenten (keine Verweise auf rss.xml/sitemap.xml im
+  # Brain global-knowledge, 1837 Seiten, geprüft 2026-12-19) → abgeschaltet
+  # (Ticket #188, Spec #189 Hebel 4). Pro Brain wieder einschaltbar über
+  # oberflaeche.styling.contentIndex (z. B. enableRSS: true).
+  contentIndex:
+    enableSiteMap: false
+    enableRSS: false
   # Theme: dunkles "Distillery"-Design passend zum Portal (Quartz-5-Standard theme.colors / theme.typography).
   theme:
     typography:
@@ -60,3 +68,16 @@ plugins:
   # geändert?" ab (Research-Notiz docs/research/quartz-plugins-nicht-im-einsatz.md).
   - source: "@quartz-community/recent-notes"
     enabled: true
+  # Teure Transformer bedarfsorientiert (Ticket #188, Spec #189 Hebel 4;
+  # Bedarf geprüft gegen das Brain global-knowledge, 1837 Seiten, 2026-12-19):
+  # - Syntax-Highlighting bleibt AN: Code kommt im Wiki vor (Inline-Code in
+  #   378 Dateien; Codeblöcke jederzeit erwartbar). Ohne Codeblöcke kostet der
+  #   Transformer im Build faktisch nichts.
+  # - LaTeX (KaTeX) ist AUS: keine Formeln im Wiki (die einzigen "$"-Paare sind
+  #   Währungsbeträge und `$$.Task.Token` in Inline-Code, keine Mathematik).
+  #   Plugin-Einträge kommen nur aus dieser Engine-Default-Datei (oberflaeche.styling
+  #   der Brain-Konfiguration mischt nur in "configuration"), daher hier global aus.
+  - source: "@quartz-community/syntax-highlighting"
+    enabled: true
+  - source: "@quartz-community/latex"
+    enabled: false
