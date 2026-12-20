@@ -13,14 +13,16 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpus, tmpdir } from "node:os";
 import { join } from "node:path";
-import { quartzStarter } from "../src/laufzeit/quartz.ts";
+import { quartzConcurrency, quartzStarter } from "../src/laufzeit/quartz.ts";
 import { erzeugeLaufzeit, type Laufzeit } from "../src/laufzeit/supervisor.ts";
 import { freierPort } from "./hilfen.ts";
 
 const DUMMY_QUARTZ = `
 import { createServer } from "node:http";
+import { writeFileSync } from "node:fs";
+writeFileSync("argv.json", JSON.stringify(process.argv.slice(2)));
 const port = Number(process.argv[process.argv.indexOf("--port") + 1]);
 createServer((_q, r) => r.end("quartz")).listen(port, "127.0.0.1", () => console.log("serviert"));
 `;
@@ -120,6 +122,26 @@ test("quartz sollte bei jedem Start Konfiguration und Inhalt frisch übernehmen 
 
   assert.equal(readFileSync(join(kopie, "quartz.config.yaml"), "utf8"), "konfig: zwei\n");
   assert.equal(existsSync(join(kopie, "public")), false);
+});
+
+test("quartz sollte --concurrency min(Kernzahl, 8) explizit im Startbefehl setzen (Quartz-Issue #2784)", async (t) => {
+  const platz = bauplatz();
+  const laufzeit = await laufzeitFuer(platz, t);
+
+  laufzeit.starte("alpha");
+  await warteAuf(laufzeit, "laeuft");
+
+  const argv = JSON.parse(readFileSync(join(platz.arbeit, "alpha", "argv.json"), "utf8")) as string[];
+  const stelle = argv.indexOf("--concurrency");
+  assert.ok(stelle >= 0, "--concurrency fehlt im Startbefehl");
+  assert.equal(argv[stelle + 1], String(Math.min(cpus().length, 8)));
+  assert.equal(argv[stelle + 1], String(quartzConcurrency()));
+});
+
+test("quartzConcurrency sollte min(Kernzahl, 8) liefern und nie über 8 liegen", () => {
+  assert.equal(quartzConcurrency(), Math.min(cpus().length, 8));
+  assert.ok(quartzConcurrency() >= 1);
+  assert.ok(quartzConcurrency() <= 8);
 });
 
 test("quartz sollte ohne Konfiguration nicht starten, sondern mit Ursache abstürzen", async (t) => {

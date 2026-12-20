@@ -3,6 +3,7 @@
 // (schreibgeschützt eingehängt, Quartz schreibt nur in die Arbeitskopie), die Konfiguration des Brains hineinkopiert.
 // Start direkt mit node (ein einziger Prozess), Bereitschaft = die Seite antwortet auf dem internen Port.
 import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
+import { cpus } from "node:os";
 import { join } from "node:path";
 import { prozessStarter } from "./prozess.ts";
 import type { Prozessstarter } from "./supervisor.ts";
@@ -15,6 +16,17 @@ export type QuartzOrte = {
 };
 
 const NICHT_KOPIEREN = new Set(["node_modules", "content", "public", ".quartz-cache", ".git"]);
+
+/** Obergrenze der Worker-Threads für Parse/Render (docs/cli/build.md: max. 8). */
+const CONCURRENCY_OBERGRENZE = 8;
+
+/**
+ * Explizites `--concurrency` für den Quartz-Build: min(Kernzahl, 8). Der Default ist unzuverlässig
+ * (Quartz-Issue #2784, offen: "builds single-threaded by default"), daher setzen wir ihn selbst.
+ */
+export function quartzConcurrency(): number {
+  return Math.min(cpus().length, CONCURRENCY_OBERGRENZE);
+}
 
 export function quartzStarter(orte: QuartzOrte): Prozessstarter {
   const kopie = (name: string) => join(orte.arbeit, name);
@@ -47,6 +59,8 @@ export function quartzStarter(orte: QuartzOrte): Prozessstarter {
         String(anschluss.port),
         "--wsPort",
         String(anschluss.wsPort),
+        "--concurrency",
+        String(quartzConcurrency()),
       ],
       cwd: kopie(brain.name),
     }),
