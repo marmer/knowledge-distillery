@@ -48,46 +48,58 @@ export function ladeEintraege(wurzel: string): Eintrag[] {
     .forEach((zeile, i) => {
       const text = zeile.trim();
       if (text === "" || text.startsWith("#")) return;
-      const leer = text.search(/\s/);
-      const name = leer < 0 ? text : text.slice(0, leer);
-      let rest = leer < 0 ? "" : text.slice(leer).trim();
-      let variante: string | undefined;
-      let modus: Ablage | undefined;
-      // Optionale Leit-Tokens vor dem absoluten Pfad, in beliebiger Reihenfolge; ohne sie bleibt die Zeile gültig.
-      while (rest.startsWith(VARIANTE) || rest.startsWith(ABLAGE)) {
-        const ende = rest.search(/\s/);
-        const token = ende < 0 ? rest : rest.slice(0, ende);
-        rest = ende < 0 ? "" : rest.slice(ende).trim();
-        if (token.startsWith(VARIANTE)) variante = token.slice(VARIANTE.length);
-        else {
-          const wert = token.slice(ABLAGE.length) as Ablage;
-          if (!MODI.includes(wert)) {
-            throw new Abbruch(
-              `${EXTERNE_QUELLEN}, Zeile ${i + 1}: „${token}“ ist kein Ablage-Modus (erwartet ablage:referenz, ablage:kopie oder ablage:inhalt).`,
-              2,
-            );
-          }
-          modus = wert;
-        }
+      const eintrag = parseZeile(text, i);
+      if (eintraege.some((e) => e.name === eintrag.name)) {
+        throw new Abbruch(`${EXTERNE_QUELLEN}, Zeile ${i + 1}: Name „${eintrag.name}“ ist doppelt.`, 2);
       }
-      if (!NAME.test(name) || !isAbsolute(rest)) {
-        throw new Abbruch(
-          `${EXTERNE_QUELLEN}, Zeile ${i + 1}: erwartet „<name> [variante-von:<name>] [ablage:<referenz|kopie|inhalt>] <absoluter Pfad>“, name aus a-z, 0-9 und „-“.`,
-          2,
-        );
-      }
-      if (eintraege.some((e) => e.name === name)) {
-        throw new Abbruch(`${EXTERNE_QUELLEN}, Zeile ${i + 1}: Name „${name}“ ist doppelt.`, 2);
-      }
-      eintraege.push({
-        name,
-        pfad: rest,
-        ...(variante === undefined ? {} : { variante }),
-        ...(modus === undefined ? {} : { modus }),
-      });
+      eintraege.push(eintrag);
     });
   pruefeVarianten(eintraege);
   return eintraege;
+}
+
+/** Eine Zeile in einen Eintrag zerlegen: Name, optionale Leit-Tokens, absoluter Pfad. */
+function parseZeile(text: string, i: number): Eintrag {
+  const leer = text.search(/\s/);
+  const name = leer < 0 ? text : text.slice(0, leer);
+  const { rest, variante, modus } = parseLeitTokens(leer < 0 ? "" : text.slice(leer).trim(), i);
+  if (!NAME.test(name) || !isAbsolute(rest)) {
+    throw new Abbruch(
+      `${EXTERNE_QUELLEN}, Zeile ${i + 1}: erwartet „<name> [variante-von:<name>] [ablage:<referenz|kopie|inhalt>] <absoluter Pfad>“, name aus a-z, 0-9 und „-“.`,
+      2,
+    );
+  }
+  return {
+    name,
+    pfad: rest,
+    ...(variante === undefined ? {} : { variante }),
+    ...(modus === undefined ? {} : { modus }),
+  };
+}
+
+// Optionale Leit-Tokens vor dem absoluten Pfad, in beliebiger Reihenfolge; ohne sie bleibt die Zeile gültig.
+function parseLeitTokens(rest: string, i: number): { rest: string; variante?: string; modus?: Ablage } {
+  let variante: string | undefined;
+  let modus: Ablage | undefined;
+  while (rest.startsWith(VARIANTE) || rest.startsWith(ABLAGE)) {
+    const ende = rest.search(/\s/);
+    const token = ende < 0 ? rest : rest.slice(0, ende);
+    rest = ende < 0 ? "" : rest.slice(ende).trim();
+    if (token.startsWith(VARIANTE)) variante = token.slice(VARIANTE.length);
+    else modus = pruefeModus(token, i);
+  }
+  return { rest, ...(variante === undefined ? {} : { variante }), ...(modus === undefined ? {} : { modus }) };
+}
+
+function pruefeModus(token: string, i: number): Ablage {
+  const wert = token.slice(ABLAGE.length) as Ablage;
+  if (!MODI.includes(wert)) {
+    throw new Abbruch(
+      `${EXTERNE_QUELLEN}, Zeile ${i + 1}: „${token}“ ist kein Ablage-Modus (erwartet ablage:referenz, ablage:kopie oder ablage:inhalt).`,
+      2,
+    );
+  }
+  return wert;
 }
 
 /** Varianten: Der Haupteintrag muss vorher stehen, keine Variante sein; beide müssen Dateien sein (kein Ordner). */
