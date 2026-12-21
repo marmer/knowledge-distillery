@@ -93,6 +93,28 @@ export function letzteFassung(quelle: Quelle): Fassung | undefined {
   return quelle.fassungen.at(-1);
 }
 
+/**
+ * Die Quelle, zu der die Fassung im Register gehört (an der Objekt-Identität oder an datei +
+ * Prüfsumme). Die eine Naht für den Lookup „Fassung → Quelle“ (Spec #202, Ticket #206).
+ */
+export function quelleZuFassung(register: Register, fassung: Fassung): Quelle | undefined {
+  return register.quellen.find((q) =>
+    q.fassungen.some((f) => f === fassung || (f.datei === fassung.datei && f.pruefsumme === fassung.pruefsumme)),
+  );
+}
+
+/**
+ * Quelle und Fassung zur Fassungs-Datei (registerweit eindeutiger Identifikator der Fassung).
+ * Die eine Naht für den Lookup „Datei → Quelle/Fassung“ (Spec #202, Ticket #206).
+ */
+export function fassungZuDatei(register: Register, datei: string): { quelle: Quelle; fassung: Fassung } | undefined {
+  for (const quelle of register.quellen) {
+    const fassung = quelle.fassungen.find((f) => f.datei === datei);
+    if (fassung) return { quelle, fassung };
+  }
+  return undefined;
+}
+
 /** SHA-256 eines Inhalts, hexadezimal: Grundlage für Fassungen, Zuordnung und „doppelt“. */
 export function pruefsumme(inhalt: Buffer | string): string {
   return createHash("sha256").update(inhalt).digest("hex");

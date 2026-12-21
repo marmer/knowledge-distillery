@@ -3,9 +3,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   ablageDer,
+  fassungZuDatei,
   istZulaessigerLocator,
   ladeRegister,
+  quelleZuFassung,
   speichereRegister,
+  type Fassung,
   type Register,
 } from "../src/quellen/register.ts";
 import { gibtEs, lies, neuesRepo } from "./hilfen.ts";
@@ -101,6 +104,32 @@ test("register sollte absolute lokale Pfade und Ausreißer nicht als locator zul
   for (const locator of unzulaessig) {
     assert.equal(istZulaessigerLocator(locator), false, `sollte abgelehnt werden: ${locator}`);
   }
+});
+
+test("register sollte eine fassung über ihre quelle und über datei plus prüfsumme ihrer quelle zuordnen", () => {
+  const fassung: Fassung = BESTAND.quellen[0].fassungen[0];
+  const register: Register = { quellen: [BESTAND.quellen[0], { id: "leer", pfad: "raw/leer.md", fassungen: [] }] };
+
+  assert.equal(quelleZuFassung(register, fassung), register.quellen[0]);
+  assert.equal(quelleZuFassung(register, { ...fassung }), register.quellen[0]);
+  assert.equal(
+    quelleZuFassung(register, {
+      pruefsumme: "unbekannt",
+      datei: "raw/fassungen/x/unbekannt.md",
+      erkannt: "2026-03-01T00:00:00Z",
+    }),
+    undefined,
+  );
+});
+
+test("register sollte zu einer fassungs-datei quelle und fassung liefern und bei unbekannter datei undefined", () => {
+  const register: Register = { quellen: [BESTAND.quellen[0], { id: "leer", pfad: "raw/leer.md", fassungen: [] }] };
+
+  const gefunden = fassungZuDatei(register, "raw/fassungen/workshop/abc123def456.md");
+
+  assert.equal(gefunden?.quelle, register.quellen[0]);
+  assert.equal(gefunden?.fassung, BESTAND.quellen[0].fassungen[0]);
+  assert.equal(fassungZuDatei(register, "raw/fassungen/leer/xyz.md"), undefined);
 });
 
 test("register sollte beim Speichern einen ungültigen locator als Ablehnung mit art und grund melden und nichts schreiben", () => {

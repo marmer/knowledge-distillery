@@ -22,6 +22,7 @@ import {
   type Register,
   ablageDer,
   externerName,
+  fassungZuDatei,
   istExtern,
   letzteFassung,
   pruefsumme,
@@ -97,13 +98,12 @@ export function materialisiereFassung(
   id: string,
 ): { quelle: Quelle; fassung: Fassung } {
   const quelle = register.quellen.find((q) => q.id === id);
-  const fassung: Fassung | undefined = quelle
-    ? letzteFassung(quelle)
-    : register.quellen.flatMap((q) => q.fassungen).find((f) => f.datei === id);
-  const quelleDerFassung = quelle ?? register.quellen.find((q) => q.fassungen.includes(fassung as Fassung));
-  if (!quelleDerFassung || !fassung) {
+  const gefunden = quelle ? { quelle, fassung: letzteFassung(quelle) } : fassungZuDatei(register, id);
+  if (!gefunden?.fassung) {
     throw new Abbruch(`Keine Quelle oder Fassung „${id}“ im Quellenregister.`, 2);
   }
+  const quelleDerFassung = gefunden.quelle;
+  const fassung = gefunden.fassung;
   const ablage = ablageDer(fassung);
   if (ablage === "kopie") {
     throw new Abbruch(

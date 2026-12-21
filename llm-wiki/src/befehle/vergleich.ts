@@ -15,7 +15,7 @@ import {
 } from "../auszug/stellen.ts";
 import { parseStellenangabe } from "../auszug/stellenangabe.ts";
 import { belegeAufFassungen } from "../wiki/belege.ts";
-import { type Fassung, type Quelle, type Register, ladeRegister } from "../quellen/register.ts";
+import { type Fassung, type Quelle, type Register, fassungZuDatei, ladeRegister } from "../quellen/register.ts";
 import { excelZeilen } from "../wiki/excel-zeilen.ts";
 import { istInhaltsseite, ladeSeiten } from "../wiki/seiten.ts";
 
@@ -197,10 +197,11 @@ function waehle(register: Register, argumente: string[]): { quelle: Quelle; alt:
     return { quelle, alt: quelle.fassungen.at(-2)!, neu: quelle.fassungen.at(-1)! };
   }
   if (argumente.length === 2) {
-    for (const quelle of register.quellen) {
-      const alt = quelle.fassungen.find((f) => f.datei === argumente[0]);
-      const neu = quelle.fassungen.find((f) => f.datei === argumente[1]);
-      if (alt && neu) return { quelle, alt, neu };
+    // Eine Fassungs-Datei gehört genau einer Quelle (raw/fassungen/<id>/…): beide Treffer müssen dieselbe Quelle sein.
+    const altGefunden = fassungZuDatei(register, argumente[0]);
+    const neuGefunden = fassungZuDatei(register, argumente[1]);
+    if (altGefunden && neuGefunden && altGefunden.quelle === neuGefunden.quelle) {
+      return { quelle: altGefunden.quelle, alt: altGefunden.fassung, neu: neuGefunden.fassung };
     }
     throw new Abbruch(`Keine Quelle mit beiden Fassungen: ${argumente.join(" ")}`);
   }
