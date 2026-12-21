@@ -10,7 +10,7 @@ import { aehnlichMeldung, aehnliche } from "../auszug/aehnlich.ts";
 import { erzeugeAuszug } from "../auszug/erzeugen.ts";
 import { bildlastigOffen } from "../auszug/bildlastig.ts";
 import { markeVon, stelleMitUnterstellen, stelleOhneUnterstellen, zerlege } from "../auszug/stellen.ts";
-import { type Fassung, type Quelle, ladeRegister, letzteFassung } from "../quellen/register.ts";
+import { type Fassung, type Quelle, fassungZuDatei, ladeRegister, letzteFassung } from "../quellen/register.ts";
 
 const AUFRUF = "Aufruf: ./brain auszug <fassung|quelle> [--stellen | --stelle <stelle> [--ohne-unterstellen]]";
 
@@ -110,13 +110,13 @@ function hatText(auszug: string): boolean {
 /** Akzeptiert den Pfad einer Fassung oder die Kennung einer Quelle (dann die neueste Fassung). */
 export function finde(wurzel: string, angabe: string): { quelle: Quelle; fassung: Fassung } {
   const register = ladeRegister(wurzel);
-  for (const quelle of register.quellen) {
-    if (quelle.id === angabe) {
-      const fassung = letzteFassung(quelle);
-      if (fassung) return { quelle, fassung };
-    }
-    const fassung = quelle.fassungen.find((f) => f.datei === angabe);
+  // Quelle und Fassungs-Datei sind disjoint (eine id hat keinen „/“, eine datei schon) — die Reihenfolge der Prüfung ist egal.
+  const quelle = register.quellen.find((q) => q.id === angabe);
+  if (quelle) {
+    const fassung = letzteFassung(quelle);
     if (fassung) return { quelle, fassung };
   }
+  const gefunden = fassungZuDatei(register, angabe);
+  if (gefunden) return gefunden;
   throw new Abbruch(`Unbekannte Fassung oder Quelle: ${angabe}. Zuerst ./brain fassungen aufrufen.`);
 }

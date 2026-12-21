@@ -6,7 +6,7 @@
 import { existsSync } from "node:fs";
 import type { Befund, Regel } from "../regel.ts";
 import { istFassungErreichbar } from "../../quellen/fassung.ts";
-import { type Quelle, ablageDer, ladeRegister } from "../../quellen/register.ts";
+import { ablageDer, fassungZuDatei, ladeRegister } from "../../quellen/register.ts";
 import { istInhaltsseite } from "../../wiki/seiten.ts";
 import { absolut } from "../../wurzel.ts";
 
@@ -29,9 +29,9 @@ export const quellenPfade: Regel = {
         }
         if (MIT_SCHEMA.test(resource)) return;
         const pfad = resource.replace(/^\/+/, "");
-        const fassung = register.quellen.flatMap((q) => q.fassungen).find((f) => f.datei === pfad);
-        if (fassung) {
-          const quelleDerFassung = register.quellen.find((q: Quelle) => q.fassungen.includes(fassung))!;
+        const gefunden = fassungZuDatei(register, pfad);
+        if (gefunden) {
+          const { quelle: quelleDerFassung, fassung } = gefunden;
           // Erreichbarkeit allein über den Lese-Seam: Kopie (Datei in raw/) wie Referenz (externes Original).
           if (!istFassungErreichbar(wurzel, register, fassung)) {
             melde(

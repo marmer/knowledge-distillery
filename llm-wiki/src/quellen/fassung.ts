@@ -20,6 +20,7 @@ import {
   externerOrt,
   istExtern,
   pruefsumme,
+  quelleZuFassung,
 } from "./register.ts";
 
 /** Ergebnis von liesFassung: die Bytes und woher sie kamen. */
@@ -33,7 +34,7 @@ export type FassungInhalt = {
  * wenn die Herkunft das Original nicht hergibt), wenn die Fassung nicht erreichbar ist.
  */
 export function liesFassung(wurzel: string, register: Register, fassung: Fassung): FassungInhalt {
-  const quelle = quelleDerFassung(register, fassung);
+  const quelle = quelleZuFassung(register, fassung);
   // Das Register ist maßgeblich für die Ablage: zum übergebenen Stand den eigenen Eintrag nehmen.
   const eigene =
     quelle?.fassungen.find((f) => f.datei === fassung.datei && f.pruefsumme === fassung.pruefsumme) ?? fassung;
@@ -101,13 +102,6 @@ function liesExtern(wurzel: string, quelle: Quelle | undefined, fassung: Fassung
 /** Meldung für den Abbruch bei nicht auflösbarer Herkunft (bestehender Hinweis herkunft-nicht-aufloesbar). */
 function nichtAufloesbar(meldung: string): string {
   return `Herkunft nicht auflösbar (Hinweis „herkunft-nicht-aufloesbar“): ${meldung}`;
-}
-
-/** Die Quelle, zu der die Fassung im Register gehört (an der Objekt-Identität oder an datei + Prüfsumme). */
-function quelleDerFassung(register: Register, fassung: Fassung): Quelle | undefined {
-  return register.quellen.find((q) =>
-    q.fassungen.some((f) => f === fassung || (f.datei === fassung.datei && f.pruefsumme === fassung.pruefsumme)),
-  );
 }
 
 /**
