@@ -31,11 +31,12 @@ const HINWEISSUCHEN: Hinweissuche[] = [
   abloesung,
 ];
 export async function hinweise(wurzel: string, argumente: string[]): Promise<number> {
-  await werteAus(
+  const befunde = await werteAus(
     wurzel,
     argumente,
     HINWEISSUCHEN.map((suche) => (wiki) => suche.finde(wiki)),
     "hinweise",
   );
+  console.log(JSON.stringify(befunde, null, 2));
   return 0;
 }
