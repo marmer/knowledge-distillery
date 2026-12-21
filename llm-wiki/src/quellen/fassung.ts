@@ -6,10 +6,10 @@
 //   Fehlt das Original oder weicht die Prüfsumme ab → Abbruch mit dem Hinweis herkunft-nicht-aufloesbar.
 // fassung.datei bleibt der stabile Identifikator der Fassung (Belege zeigen darauf), auch wenn
 // die Bytes extern liegen und keine Kopie in raw/ existiert.
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { Abbruch } from "../abbruch.ts";
-import { absolut } from "../wurzel.ts";
+import { absolut, listeDateien } from "../wurzel.ts";
 import { EXTERNE_QUELLEN, ladeEintraege } from "./extern.ts";
 import {
   type Fassung,
@@ -132,7 +132,7 @@ function originalDerQuelle(wurzel: string, quelle: Quelle): string {
       1,
     );
   }
-  const gefunden = sucheInOrdner(eintrag.pfad, eintrag.pfad, kennung);
+  const gefunden = sucheInOrdner(eintrag.pfad, kennung);
   if (!gefunden) {
     throw new Abbruch(
       nichtAufloesbar(
@@ -145,17 +145,9 @@ function originalDerQuelle(wurzel: string, quelle: Quelle): string {
 }
 
 /** Rekursive Suche nach der Datei, deren relativer Pfad ab `wurzelOrdner` die Kennung (hash12) hat. */
-function sucheInOrdner(wurzelOrdner: string, ordner: string, kennung: string): string | undefined {
-  for (const e of readdirSync(ordner, { withFileTypes: true })) {
-    if (e.name.startsWith(".") || e.name.startsWith("~$")) continue;
-    const voll = join(ordner, e.name);
-    if (e.isDirectory()) {
-      const treffer = sucheInOrdner(wurzelOrdner, voll, kennung);
-      if (treffer) return treffer;
-    } else if (e.isFile()) {
-      const rel = relative(wurzelOrdner, voll).split(sep).join("/");
-      if (pruefsumme(rel).slice(0, 12) === kennung) return voll;
-    }
+function sucheInOrdner(wurzelOrdner: string, kennung: string): string | undefined {
+  for (const rel of listeDateien(wurzelOrdner, "")) {
+    if (pruefsumme(rel).slice(0, 12) === kennung) return join(wurzelOrdner, ...rel.split("/"));
   }
   return undefined;
 }

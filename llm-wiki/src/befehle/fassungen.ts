@@ -16,7 +16,7 @@
 // für Fassungen, deren externes Original derzeit nicht erreichbar ist, deren Belege aber gerettet
 // werden sollen (kein Auto-Copy; Spec #195, Ticket #199). Die Fassungs-Datei ändert sich nicht,
 // Belege bleiben gültig.
-import { closeSync, openSync, readFileSync, readSync, readdirSync, unlinkSync } from "node:fs";
+import { closeSync, openSync, readFileSync, readSync, unlinkSync } from "node:fs";
 import { extname } from "node:path";
 import { Abbruch } from "../abbruch.ts";
 import { legeFassungAb, materialisiereFassung } from "../quellen/ablage.ts";
@@ -37,7 +37,7 @@ import {
 } from "../quellen/register.ts";
 import { gleicheFassung, kopieMitInhalt, ordneZu } from "../quellen/zuordnung.ts";
 import { MARKENREGISTER } from "../wiki/pruefkorb.ts";
-import { FASSUNGEN, QUELLENREGISTER, RAW, absolut } from "../wurzel.ts";
+import { FASSUNGEN, QUELLENREGISTER, RAW, absolut, istAusgelassen, listeDateien } from "../wurzel.ts";
 
 /** Alle Status, die `fassungen` melden kann (das Schema beschreibt jeden). */
 export const FASSUNGS_STATUS = [
@@ -436,15 +436,5 @@ function lesefehler(datei: string): string | undefined {
 /** Alle Quelldateien in raw/, ohne Fassungen, Quellen- und Markenregister und versteckte Dateien. */
 function quellenInRaw(wurzel: string): string[] {
   const ausgenommen = new Set([FASSUNGEN, QUELLENREGISTER, MARKENREGISTER]);
-  const gefunden: string[] = [];
-  const besuche = (ordner: string) => {
-    for (const eintrag of readdirSync(absolut(wurzel, ordner), { withFileTypes: true })) {
-      const pfad = `${ordner}/${eintrag.name}`;
-      if (eintrag.name.startsWith(".") || ausgenommen.has(pfad)) continue;
-      if (eintrag.isDirectory()) besuche(pfad);
-      else if (eintrag.isFile()) gefunden.push(pfad);
-    }
-  };
-  besuche(RAW);
-  return gefunden.sort((a, b) => a.localeCompare(b));
+  return listeDateien(wurzel, RAW, (name, pfad) => istAusgelassen(name) || ausgenommen.has(pfad));
 }
