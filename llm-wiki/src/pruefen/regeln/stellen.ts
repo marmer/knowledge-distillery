@@ -3,6 +3,7 @@
 import { felder } from "../../felder.ts";
 import { type Befund, type Regel, laufVon } from "../regel.ts";
 import { ladeStellen, textDerStelle } from "../../auszug/stellen.ts";
+import { ladeRegister } from "../../quellen/register.ts";
 import { belegeAufFassungen } from "../../wiki/belege.ts";
 import { istInhaltsseite } from "../../wiki/seiten.ts";
 
@@ -11,10 +12,11 @@ export const stellen: Regel = {
   async pruefe(wiki) {
     const { wurzel, seiten } = wiki;
     const lauf = laufVon(wiki);
+    const register = ladeRegister(wurzel);
     const befunde: Befund[] = [];
     for (const seite of seiten.filter(istInhaltsseite)) {
       const melde = (meldung: string) => befunde.push({ regel: "stellen", datei: seite.datei, meldung });
-      for (const beleg of belegeAufFassungen(wurzel, seite.frontmatter?.sources)) {
+      for (const beleg of belegeAufFassungen(wurzel, register, seite.frontmatter?.sources)) {
         if (!beleg.stelle) {
           melde(`Beleg ${beleg.id} ohne ${felder.stelle} (Stelle aus der Stellenmarke des Auszugs)`);
           continue;

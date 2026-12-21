@@ -1,10 +1,22 @@
 // Belegprüfung in `./brain pruefen`: Fußnote ↔ sources[].id, Stelle im Auszug, wörtliche Übereinstimmung.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { neuesRepo, brainCli, schreibe, registriereFassungen } from "./hilfen.ts";
 import { aufbereiten } from "../src/befehle/aufbereiten.ts";
 import { REGELN } from "../src/pruefen/regeln/index.ts";
 import { werteAus } from "../src/wiki/auswertung.ts";
+import { belegeAufFassungen } from "../src/wiki/belege.ts";
+import {
+  type Fassung,
+  type Quelle,
+  externerOrt,
+  ladeRegister,
+  pruefsumme,
+  speichereRegister,
+} from "../src/quellen/register.ts";
 
 type Befund = { regel: string; datei: string; meldung: string };
 
@@ -247,6 +259,7 @@ test("woertlich sollte eine Belegstelle, die sich nicht lesen lässt, nicht als 
       "Es nahmen 14 Personen teil.[^ws-kaputt]\n\n[^ws-kaputt]: Workshop, Abschnitt 1\n",
     ),
   });
+  registriereFassungen(repo); // ohne Register-Eintrag fällt der Beleg am Lese-Seam weg (Ticket #203)
   assert.equal(brainCli(repo, "aufbereiten").code, 0);
 
   const liste = JSON.parse(brainCli(repo, "pruefen").stdout) as Befund[];
@@ -617,4 +630,112 @@ test("woertlich sollte bei vielen Seiten jede Seite genau einmal prüfen", async
     woertlichBefunde.map((b) => b.datei),
     erwartet,
   );
+});
+
+/** Externe Quelle mit referenz-Fassung (Spec #195): Bytes liegen nur im externen Original, nicht in raw/. */
+function externeReferenzFassung(repo: string, inhalt: string): { fassung: string; original: string } {
+  const ordner = mkdtempSync(join(tmpdir(), "belege-extern-"));
+  const original = join(ordner, "notiz.md");
+  writeFileSync(original, inhalt);
+  schreibe(repo, { ".local/externe-quellen.txt": `ablage ${ordner}\n` });
+  const summe = pruefsumme(inhalt);
+  const fassung: Fassung = {
+    pruefsumme: summe,
+    datei: `raw/fassungen/externes/${summe.slice(0, 12)}.md`,
+    erkannt: "2026-03-12T10:00:00.000Z",
+    ablage: "referenz",
+  };
+  const quelle: Quelle = {
+    id: "externes",
+    pfad: externerOrt("ablage", pruefsumme("notiz.md").slice(0, 12)),
+    fassungen: [fassung],
+  };
+  speichereRegister(repo, { quellen: [quelle] });
+  return { fassung: fassung.datei, original };
+}
+
+test("belegeAufFassungen sollte einen Beleg auf eine erreichbare Referenz-Fassung ohne Bytes in raw/ übernehmen", () => {
+  const repo = neuesRepo();
+  const { fassung } = externeReferenzFassung(repo, QUELLE);
+
+  const belege = belegeAufFassungen(repo, ladeRegister(repo), [
+    { id: "ws-1", resource: `/${fassung}`, "x-brain-stelle": "Abschnitt 1" },
+  ]);
+
+  assert.deepEqual(
+    belege.map((b) => [b.id, b.resource, b.stelle]),
+    [["ws-1", `/${fassung}`, "Abschnitt 1"]],
+  );
+});
+
+test("belegeAufFassungen sollte einen Beleg auf eine nicht erreichbare Referenz-Fassung weiterhin falllassen", () => {
+  const repo = neuesRepo();
+  const { fassung, original } = externeReferenzFassung(repo, QUELLE);
+  rmSync(original); // externes Original nicht mehr erreichbar
+
+  const belege = belegeAufFassungen(repo, ladeRegister(repo), [
+    { id: "ws-1", resource: `/${fassung}`, "x-brain-stelle": "Abschnitt 1" },
+  ]);
+
+  assert.deepEqual(belege, []);
+});
+
+/** Befunde aller Regeln für eine Seite mit einem Beleg auf die externe Referenz-Fassung. */
+async function pruefeExtern(belege: Beleg[], koerper: string, originalWeg?: (original: string) => void) {
+  const repo = neuesRepo();
+  const { fassung, original } = externeReferenzFassung(repo, QUELLE);
+  originalWeg?.(original);
+  schreibe(repo, {
+    "content/quellen/workshop.md": seite(
+      belege.map((b) => ({ ...b, resource: b.resource ?? fassung })),
+      koerper,
+    ),
+  });
+  aufbereiten(repo, []);
+  return werteAus(
+    repo,
+    [],
+    REGELN.map((regel) => (wiki) => regel.pruefe(wiki)),
+  );
+}
+
+test("stellen sollte einen Beleg auf eine erreichbare Referenz-Fassung prüfen statt ihn fallenzulassen", async () => {
+  const liste = await pruefeExtern(
+    [{ id: "ws-1", stelle: "Abschnitt 7" }],
+    "Es gab einen Workshop.[^ws-1]\n\n[^ws-1]: Workshop, Abschnitt 7\n",
+  );
+
+  const stellen = liste.filter((b) => b.regel === "stellen");
+  assert.equal(stellen.length, 1, JSON.stringify(liste));
+  assert.match(stellen[0].meldung, /ws-1/);
+  assert.match(stellen[0].meldung, /Abschnitt 7/);
+});
+
+test("woertlich sollte einen Beleg auf eine erreichbare Referenz-Fassung wörtlich prüfen statt ihn fallenzulassen", async () => {
+  const liste = await pruefeExtern(
+    [{ id: "ws-1", stelle: "Abschnitt 1" }],
+    "Es nahmen 15 Personen teil.[^ws-1]\n\n[^ws-1]: Workshop, Abschnitt 1\n",
+  );
+
+  const woertlich = liste.filter((b) => b.regel === "woertlich");
+  assert.equal(woertlich.length, 1, JSON.stringify(liste));
+  assert.match(woertlich[0].meldung, /ws-1/);
+  assert.match(woertlich[0].meldung, /15/);
+});
+
+test("stellen und woertlich sollten einen Beleg auf eine nicht erreichbare Referenz-Fassung falllassen und quellen-pfade ihn melden", async () => {
+  const liste = await pruefeExtern(
+    [{ id: "ws-1", stelle: "Abschnitt 7" }],
+    "Es nahmen 15 Personen teil.[^ws-1]\n\n[^ws-1]: Workshop, Abschnitt 7\n",
+    (original) => rmSync(original),
+  );
+
+  assert.deepEqual(
+    liste.filter((b) => b.regel === "stellen" || b.regel === "woertlich"),
+    [],
+    JSON.stringify(liste),
+  );
+  const pfade = liste.filter((b) => b.regel === "quellen-pfade");
+  assert.equal(pfade.length, 1, JSON.stringify(liste));
+  assert.match(pfade[0].meldung, /nicht auflösbar/);
 });

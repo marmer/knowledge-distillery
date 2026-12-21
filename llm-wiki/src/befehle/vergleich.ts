@@ -15,7 +15,7 @@ import {
 } from "../auszug/stellen.ts";
 import { parseStellenangabe } from "../auszug/stellenangabe.ts";
 import { belegeAufFassungen } from "../wiki/belege.ts";
-import { type Fassung, type Quelle, ladeRegister } from "../quellen/register.ts";
+import { type Fassung, type Quelle, type Register, ladeRegister } from "../quellen/register.ts";
 import { excelZeilen } from "../wiki/excel-zeilen.ts";
 import { istInhaltsseite, ladeSeiten } from "../wiki/seiten.ts";
 
@@ -35,7 +35,8 @@ type StellenUnterschied = {
 };
 
 export async function vergleich(wurzel: string, argumente: string[]): Promise<number> {
-  const { quelle, alt, neu } = waehle(wurzel, argumente);
+  const register = ladeRegister(wurzel);
+  const { quelle, alt, neu } = waehle(register, argumente);
   const lauf = neuerLaufspeicher(wurzel, excelZeilen(ladeSeiten(wurzel)));
   const [alte, neue] = await Promise.all([ladeStellen(lauf, alt.datei), ladeStellen(lauf, neu.datei)]);
   const { paare, entfernt } = paareStellen(alte, neue);
@@ -44,7 +45,7 @@ export async function vergleich(wurzel: string, argumente: string[]): Promise<nu
   for (const a of entfernt)
     stellen.push({ stelle: marke(a), status: "entfernt", entfernt: zeilen(a), hinzugefuegt: [] });
 
-  const seiten = await betroffeneSeiten(wurzel, lauf, quelle, neu, neue);
+  const seiten = await betroffeneSeiten(wurzel, register, lauf, quelle, neu, neue);
   console.log(
     JSON.stringify(
       { quelle: quelle.id, vorige: alt.datei, fassung: neu.datei, unveraendert, stellen, seiten },
@@ -106,11 +107,18 @@ type BelegErgebnis = Pick<BelegStatus, "status" | "neueStelle">;
  * mehr (entfernt)? Eine Seite ist betroffen, sobald ein Beleg geändert oder entfernt ist; unveränderte und verschobene
  * Belege auf die alte Fassung bleiben gültig (Fassungen sind unveränderlich).
  */
-async function betroffeneSeiten(wurzel: string, lauf: Laufspeicher, quelle: Quelle, neu: Fassung, neue: Stelle[]) {
+async function betroffeneSeiten(
+  wurzel: string,
+  register: Register,
+  lauf: Laufspeicher,
+  quelle: Quelle,
+  neu: Fassung,
+  neue: Stelle[],
+) {
   const ergebnis: { seite: string; betroffen: boolean; belege: BelegStatus[] }[] = [];
   for (const seite of ladeSeiten(wurzel).filter(istInhaltsseite)) {
     const belege: BelegStatus[] = [];
-    for (const b of belegeAufFassungen(wurzel, seite.frontmatter?.sources)) {
+    for (const b of belegeAufFassungen(wurzel, register, seite.frontmatter?.sources)) {
       const resource = b.resource.replace(/^\/+/, "");
       if (quelleDerFassung(resource) !== quelle.id || resource === neu.datei || !b.stelle) continue;
       belege.push({ id: b.id, resource, stelle: b.stelle, ...(await belegStatus(lauf, resource, b.stelle, neue)) });
@@ -180,8 +188,7 @@ function sortiert(zeilen: string[]): string {
   return [...zeilen].sort((a, b) => a.localeCompare(b)).join("\n");
 }
 
-function waehle(wurzel: string, argumente: string[]): { quelle: Quelle; alt: Fassung; neu: Fassung } {
-  const register = ladeRegister(wurzel);
+function waehle(register: Register, argumente: string[]): { quelle: Quelle; alt: Fassung; neu: Fassung } {
   if (argumente.length === 1) {
     const quelle = register.quellen.find((q) => q.id === argumente[0]);
     if (!quelle) throw new Abbruch(`Unbekannte Quelle: ${argumente[0]}. Zuerst ./brain fassungen aufrufen.`);
