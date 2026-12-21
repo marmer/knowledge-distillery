@@ -37,20 +37,15 @@ function seite(belege: [string, string][], koerper: string): string {
   return `---\ntype: quelle\ntitle: Plan\ndescription: D\nsources:\n${sources}\ngenerated:\n  by: test/0\n  at: 2026-01-01T00:00:00Z\n---\n\n${koerper}`;
 }
 
-/** Ein Prüflauf in-Prozess: woertlich und stellen auf das Wiki unter `wurzel`, Konsolenausgabe unterdrückt. */
+/** Ein Prüflauf in-Prozess: woertlich und stellen auf das Wiki unter `wurzel`. */
 async function prueflauf(wurzel: string): Promise<Befund[]> {
-  const konsole = mock.method(console, "log", () => {});
-  try {
-    registriereFassungen(wurzel);
-    const regeln: Regel[] = [stellen, woertlich];
-    return await werteAus(
-      wurzel,
-      [],
-      regeln.map((regel) => (wiki) => regel.pruefe(wiki)),
-    );
-  } finally {
-    konsole.mock.restore();
-  }
+  registriereFassungen(wurzel);
+  const regeln: Regel[] = [stellen, woertlich];
+  return await werteAus(
+    wurzel,
+    [],
+    regeln.map((regel) => (wiki) => regel.pruefe(wiki)),
+  );
 }
 
 test("woertlich sollte eine belegte Stelle je Prüflauf nur einmal extrahieren, auch bei vielen Aussagen", async () => {
@@ -140,14 +135,9 @@ test("werteAus sollte bei unverändertem Inhalt den Cache nutzen und bei Änderu
   assert.deepEqual(dritter, erster);
 });
 
-/** Vollauf mit Puffer-Namen, Konsolenausgabe unterdrückt. */
+/** Vollauf mit Puffer-Namen. */
 async function vollauf(wurzel: string, auswertungen: Auswertung[]): Promise<Befund[]> {
-  const konsole = mock.method(console, "log", () => {});
-  try {
-    return await werteAus(wurzel, [], auswertungen, "pruefen");
-  } finally {
-    konsole.mock.restore();
-  }
+  return await werteAus(wurzel, [], auswertungen, "pruefen");
 }
 
 /** Eine Auswertung je Seite: der Befund-Text ist der Seitentext, Inhaltsänderung ändert den Befund. */
@@ -155,12 +145,7 @@ const seitenText: Auswertung = (wiki) => wiki.seiten.map((s) => ({ regel: "test"
 
 /** Befund-Liste ohne Puffer (Referenz für den ungepufferten Vollauf). */
 async function ungepuffert(wurzel: string, auswertungen: Auswertung[]): Promise<Befund[]> {
-  const konsole = mock.method(console, "log", () => {});
-  try {
-    return await werteAus(wurzel, [], auswertungen);
-  } finally {
-    konsole.mock.restore();
-  }
+  return await werteAus(wurzel, [], auswertungen);
 }
 
 /** Verändert die gepufferten Befunde einer Seite im Puffer (Vergiftung), damit sichtbar wird, was aus dem Puffer kommt. */
@@ -269,17 +254,12 @@ test("werteAus sollte einen Puffer mit abweichender Schema-Version verwerfen und
 
 test("werteAus sollte bei Seitenauswahl keinen Puffer anlegen", async () => {
   const repo = neuesRepo({ "content/a.md": "Alpha\n", "content/b.md": "Beta\n" });
-  const konsole = mock.method(console, "log", () => {});
-  try {
-    const funde = await werteAus(repo, ["content/a.md"], [seitenText], "pruefen");
-    assert.deepEqual(
-      funde.map((f) => f.datei),
-      ["content/a.md"],
-    );
-  } finally {
-    konsole.mock.restore();
-  }
+  const funde = await werteAus(repo, ["content/a.md"], [seitenText], "pruefen");
 
+  assert.deepEqual(
+    funde.map((f) => f.datei),
+    ["content/a.md"],
+  );
   assert.ok(!existsSync(`${repo}/.brain/werte-aus-puffer.json`), "Seitenauswahl legte einen Puffer an");
 });
 
@@ -301,12 +281,7 @@ function seitenAuswertung(protokoll: string[]): (wiki: Wiki) => Befund[] {
 }
 
 async function laufMitPuffer(wurzel: string, auswertungen: ((wiki: Wiki) => Befund[])[]): Promise<Befund[]> {
-  const konsole = mock.method(console, "log", () => {});
-  try {
-    return await werteAus(wurzel, [], auswertungen, "pruefen");
-  } finally {
-    konsole.mock.restore();
-  }
+  return await werteAus(wurzel, [], auswertungen, "pruefen");
 }
 
 test("seitenpuffer sollte bei unverändertem Brain keine Seite neu auswerten", async () => {

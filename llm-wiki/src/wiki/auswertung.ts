@@ -1,5 +1,5 @@
 // Gemeinsame Form von ./brain pruefen und ./brain hinweise: Seiten laden, alle Auswertungen
-// anwenden, auf die angegebenen Seiten einschränken und die Funde als JSON-Liste ausgeben.
+// anwenden, auf die angegebenen Seiten einschränken und die Funde zurückliefern (Ausgabe am Rand).
 // Mit --geaendert nur auf Seiten, die sich seit dem letzten Commit geändert haben (oder neu sind).
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -247,7 +247,7 @@ async function vollaufGepuffert(
   return funde;
 }
 
-/** Gibt die Funde aus (JSON) und liefert sie zurück; `argumente`: Seiten oder --geaendert, leer = alle Seiten. */
+/** Liefert die Funde; `argumente`: Seiten oder --geaendert, leer = alle Seiten. Ausgabe am Rand (JSON) macht der aufrufende Befehl. */
 export async function werteAus(
   wurzel: string,
   argumente: string[],
@@ -271,6 +271,5 @@ export async function werteAus(
     alle && pufferName
       ? await vollaufGepuffert(wurzel, wiki, alleSeiten, auswertungen, pufferName)
       : (await Promise.all(auswertungen.map(async (a) => a(wiki)))).flat().filter((f) => alle || auswahl.has(f.datei));
-  console.log(JSON.stringify(funde, null, 2));
   return funde;
 }

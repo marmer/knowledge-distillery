@@ -10,5 +10,6 @@ export async function pruefen(wurzel: string, argumente: string[]): Promise<numb
     REGELN.map((regel) => (wiki) => regel.pruefe(wiki)),
     "pruefen",
   );
+  console.log(JSON.stringify(befunde, null, 2));
   return befunde.length === 0 ? 0 : 1;
 }
