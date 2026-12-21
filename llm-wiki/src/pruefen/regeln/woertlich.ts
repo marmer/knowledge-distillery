@@ -12,6 +12,7 @@ import { type Befund, type Regel, laufVon } from "../regel.ts";
 import { type Laufspeicher, ladeStellen, textDerStelle } from "../../auszug/stellen.ts";
 import { type Seite, istInhaltsseite } from "../../wiki/seiten.ts";
 import { type Beleg, belegeAufFassungen } from "../../wiki/belege.ts";
+import { type Register, ladeRegister } from "../../quellen/register.ts";
 
 /** Zahlen und Daten: 14, 3,5, 1.200, 12.03.2026, 2026 */
 const ZAHL = /\d+(?:[.,:/]\d+)*/g;
@@ -38,6 +39,7 @@ export const woertlich: Regel = {
   async pruefe(wiki) {
     const { wurzel, seiten } = wiki;
     const lauf = laufVon(wiki);
+    const register = ladeRegister(wurzel);
     const seitenGeprueft = seiten.filter(istInhaltsseite);
     // Seiten begrenzt parallel prüfen (Stellen-Laden ist I/O-lastig); Ergebnisse bleiben seitenweise in Reihenfolge.
     const proSeite: Befund[][] = new Array(seitenGeprueft.length);
@@ -45,7 +47,7 @@ export const woertlich: Regel = {
     const arbeiter = Array.from({ length: Math.min(8, seitenGeprueft.length) }, async () => {
       while (naechste < seitenGeprueft.length) {
         const i = naechste++;
-        proSeite[i] = await pruefeSeite(wurzel, lauf, seitenGeprueft[i]);
+        proSeite[i] = await pruefeSeite(wurzel, register, lauf, seitenGeprueft[i]);
       }
     });
     await Promise.all(arbeiter);
@@ -53,8 +55,10 @@ export const woertlich: Regel = {
   },
 };
 
-async function pruefeSeite(wurzel: string, lauf: Laufspeicher, seite: Seite): Promise<Befund[]> {
-  const belege = new Map<string, Beleg>(belegeAufFassungen(wurzel, seite.frontmatter?.sources).map((b) => [b.id, b]));
+async function pruefeSeite(wurzel: string, register: Register, lauf: Laufspeicher, seite: Seite): Promise<Befund[]> {
+  const belege = new Map<string, Beleg>(
+    belegeAufFassungen(wurzel, register, seite.frontmatter?.sources).map((b) => [b.id, b]),
+  );
   const befunde: Befund[] = [];
   for (const aussage of aussagen(seite.baum)) {
     const stellen = await stellenDerAussage(lauf, aussage, belege);

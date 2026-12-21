@@ -3,10 +3,11 @@
 // Objekten liefern nicht mehr „[object Object]“, sondern den Ersatz des jeweiligen Aufrufers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { neuesRepo } from "./hilfen.ts";
+import { neuesRepo, registriereFassungen } from "./hilfen.ts";
 import { felder } from "../src/felder.ts";
 import { suche } from "../src/befehle/suche.ts";
 import { belegeAufFassungen } from "../src/wiki/belege.ts";
+import { ladeRegister } from "../src/quellen/register.ts";
 import { ladeSeiten } from "../src/wiki/seiten.ts";
 import { textfeld, nachfolgerVon } from "../src/wiki/abloesung.ts";
 import { seitentyp } from "../src/wiki/seiten.ts";
@@ -53,7 +54,10 @@ test("suche sollte eine Titel-Liste aus Text wie vor #99 als kommagetrennten Tex
 
 test("belegeAufFassungen sollte eine id als Liste aus Text wie vor #99 übernehmen", () => {
   const repo = neuesRepo({ "raw/fassungen/quelle/datei.md": "Inhalt" });
-  const belege = belegeAufFassungen(repo, [{ id: ["beleg-a"], resource: "/raw/fassungen/quelle/datei.md" }]);
+  registriereFassungen(repo);
+  const belege = belegeAufFassungen(repo, ladeRegister(repo), [
+    { id: ["beleg-a"], resource: "/raw/fassungen/quelle/datei.md" },
+  ]);
 
   assert.deepEqual(
     belege.map((b) => b.id),
