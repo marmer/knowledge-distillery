@@ -5,10 +5,10 @@
 // werden ausschließlich gelesen (im Container zusätzlich nur lesbar eingehängt).
 // Das optionale ablage:<modus> wählt den Ablage-Modus neuer Fassungen dieses Eintrags
 // (Spec #195, Ticket #198); fehlt es, gilt der Standard (referenz bei extern:…).
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
 import { Abbruch } from "../abbruch.ts";
-import { absolut } from "../wurzel.ts";
+import { absolut, listeDateien } from "../wurzel.ts";
 import { bildePakete } from "./pakete.ts";
 import { type Ablage, type Register, externerOrt, istExtern, pruefsumme } from "./register.ts";
 
@@ -147,22 +147,11 @@ export function externeDateien(wurzel: string, register: Register): ExterneDatei
       gefunden.push({ pfad: externerOrt(name), name, original: pfad, ort: name });
       continue;
     }
-    const dateien: string[] = [];
-    const besuche = (ordner: string) => {
-      for (const e of readdirSync(ordner, { withFileTypes: true })) {
-        if (e.name.startsWith(".") || e.name.startsWith("~$")) continue;
-        const voll = join(ordner, e.name);
-        if (e.isDirectory()) besuche(voll);
-        else if (e.isFile()) dateien.push(voll);
-      }
-    };
-    besuche(pfad);
-    for (const voll of dateien.sort((a, b) => a.localeCompare(b))) {
-      const rel = relative(pfad, voll).split(sep).join("/");
+    for (const rel of listeDateien(pfad, "")) {
       gefunden.push({
         pfad: externerOrt(name, pruefsumme(rel).slice(0, 12)),
         name,
-        original: voll,
+        original: join(pfad, ...rel.split("/")),
         ort: `${name}/${rel}`,
       });
     }

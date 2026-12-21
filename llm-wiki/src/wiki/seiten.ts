@@ -6,7 +6,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { parse } from "yaml";
-import { CONTENT, absolut } from "../wurzel.ts";
+import { CONTENT, absolut, listeDateien } from "../wurzel.ts";
 import { wertText } from "./wert.ts";
 
 /** Von OKF reservierte Dateinamen; sie sind keine Inhaltsseiten (Concepts). */
@@ -77,17 +77,7 @@ export function ladeSeiten(wurzel: string): Seite[] {
 }
 
 export function markdownDateien(wurzel: string): string[] {
-  const gefunden: string[] = [];
-  const besuche = (ordner: string) => {
-    for (const eintrag of readdirSync(absolut(wurzel, ordner), { withFileTypes: true })) {
-      if (eintrag.name.startsWith(".")) continue;
-      const pfad = `${ordner}/${eintrag.name}`;
-      if (eintrag.isDirectory()) besuche(pfad);
-      else if (eintrag.isFile() && eintrag.name.endsWith(".md")) gefunden.push(pfad);
-    }
-  };
-  besuche(CONTENT);
-  return gefunden.sort((a, b) => a.localeCompare(b));
+  return listeDateien(wurzel, CONTENT).filter((datei) => datei.endsWith(".md"));
 }
 
 /** Alle Ordner unter content/ (relativ zu content/, "" = Wurzel), ohne versteckte. */

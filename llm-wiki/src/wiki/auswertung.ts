@@ -3,11 +3,11 @@
 // Mit --geaendert nur auf Seiten, die sich seit dem letzten Commit geändert haben (oder neu sind).
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { Abbruch } from "../abbruch.ts";
 import { neuerLaufspeicher } from "../auszug/stellen.ts";
-import { CONTENT, absolut } from "../wurzel.ts";
+import { CONTENT, absolut, listeDateien } from "../wurzel.ts";
 import type { Befund, Wiki } from "../pruefen/regel.ts";
 import { excelZeilen } from "./excel-zeilen.ts";
 import { ladeSeiten, type Seite } from "./seiten.ts";
@@ -20,14 +20,10 @@ const AUSGESCHLOSSEN = new Set([".git", ".brain", "node_modules"]);
 const PUFFER_VERSION = 2;
 const PUFFER_DATEI = "werte-aus-puffer.json";
 
-/** Alle Dateien des Brains rekursiv außer .git/.brain/node_modules. */
-function sammleDateien(ordner: string): string[] {
-  if (!existsSync(ordner)) return [];
-  return readdirSync(ordner).flatMap((name) => {
-    if (AUSGESCHLOSSEN.has(name)) return [];
-    const pfad = join(ordner, name);
-    return lstatSync(pfad).isDirectory() ? sammleDateien(pfad) : [pfad];
-  });
+/** Alle Dateien des Brains rekursiv außer .git/.brain/node_modules (sonst auch versteckte, für den Puffer-Hash). */
+function sammleDateien(wurzel: string): string[] {
+  if (!existsSync(wurzel)) return [];
+  return listeDateien(wurzel, "", (name) => AUSGESCHLOSSEN.has(name)).map((rel) => absolut(wurzel, rel));
 }
 
 function hashBeitrag(hash: ReturnType<typeof createHash>, wurzel: string, pfad: string): void {
