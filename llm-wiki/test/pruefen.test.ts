@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { lies, neuesRepo, schreibe, brainCli, registriereFassungen } from "./hilfen.ts";
 import { quellenPfade } from "../src/pruefen/regeln/quellen-pfade.ts";
 import { ladeSeite } from "../src/wiki/seiten.ts";
@@ -102,6 +104,19 @@ test("fehlender sources-Pfad → genau ein Befund", () => {
   assert.equal(liste.length, 1, JSON.stringify(liste));
   assert.equal(liste[0].regel, "quellen-pfade");
   assert.match(liste[0].meldung, /raw\/fassungen\/q\/fehlt\.md/);
+});
+
+test("quellen-pfade sollte eine registrierte Kopie-Fassung ohne Datei in raw/ als nicht auflösbar melden, mit Hinweis auf --materialisieren", () => {
+  const repo = gueltigesWiki();
+  rmSync(join(repo, "raw/fassungen/q/abc.md"));
+
+  const { befunde: liste } = befunde(repo);
+
+  assert.equal(liste.length, 1, JSON.stringify(liste));
+  assert.equal(liste[0].regel, "quellen-pfade");
+  assert.match(liste[0].meldung, /nicht auflösbar/);
+  assert.match(liste[0].meldung, /--materialisieren/);
+  assert.match(liste[0].meldung, /raw\/fassungen\/q\/abc\.md/);
 });
 
 test("quellen-pfade sollte eine URL als Quelle nicht als fehlende Datei melden", () => {
