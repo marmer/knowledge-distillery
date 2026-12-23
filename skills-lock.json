@@ -140,6 +140,13 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "orchestrate": {
+      "commit": "f595e0a6fe822e4ad7b0b60a3851a23eab6b444e",
+      "computedHash": "5467648fae4870a777850227479861732d7c4b1b24eec7837bf05097efa01888",
+      "skillPath": "skills/orchestrate/SKILL.md",
+      "source": "marmer/skills",
+      "sourceType": "github"
+    },
     "perfect-docs": {
       "commit": "9169c92c5e536f285f006f878095963b4afc675e",
       "computedHash": "6221bc87297bacbee693f46d6bb081b5e385ede64017c66a6b40dddddf4ffddf",
