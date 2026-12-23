@@ -141,8 +141,8 @@
       "sourceType": "github"
     },
     "orchestrate": {
-      "commit": "f595e0a6fe822e4ad7b0b60a3851a23eab6b444e",
-      "computedHash": "5467648fae4870a777850227479861732d7c4b1b24eec7837bf05097efa01888",
+      "commit": "1c2424ab4f5672e2a49a3964095d94a7d56d433a",
+      "computedHash": "31a3509fe10d7807e67a22fa04369e87732f6301b8baa5980e9d65ea6107ce9d",
       "skillPath": "skills/orchestrate/SKILL.md",
       "source": "marmer/skills",
       "sourceType": "github"
